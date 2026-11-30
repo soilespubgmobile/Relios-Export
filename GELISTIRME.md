@@ -9,7 +9,7 @@ Ayrıntılı geçmiş, ölçümler ve kararlar `CLAUDE.md` dosyasındadır; bu d
 |---|---|---|
 | `Relios Export.exe` (son sürüm) | Kendi bilgisayarın + bir yedek | Tek başına çalışır: .NET ve FFmpeg içindedir; kurulum, internet, süre sınırı yok. GitHub'daki exe çıktısı 30 günde silinir. |
 | Kaynak kodu | GitHub deposu + `relios-export-<sürüm>-kaynak.zip` + `relios-export-<sürüm>.bundle` (bütün geçmiş) | Depo silinse de devam edilebilir. |
-| Onaylı FFmpeg (`ffmpeg.exe`, `ffprobe.exe`) | Her exe'nin içinde; ayrıca `relios-ffmpeg-n9.0.2-onayli.zip` | Program yalnızca bu dosyalarla doğrulandı. GitHub'daki arşivin süresi doluyor (5. bölüm). |
+| Onaylı FFmpeg (`ffmpeg.exe`, `ffprobe.exe`) | Her exe'nin içinde; ayrıca `relios-ffmpeg-n9.0.3-onayli.zip` | Program yalnızca bu dosyalarla doğrulandı. GitHub'daki arşivin süresi doluyor (5. bölüm). |
 | `CLAUDE.md`, `GELISTIRME.md` | Deponun kökü | Kurallar, varsayılanların nedenleri, doğrulama adımları. |
 
 FFmpeg dosyaları exe'den her zaman çıkarılabilir: `"Relios Export.exe" --ffmpeg-kontrol C:\bir\klasor\sonuc.txt`
@@ -42,7 +42,13 @@ Yerel derleme GitHub'daki denemelerden geçmemiş olur; kalıcı kullanılacak e
   düzeltmesi → son hane (0.16.1 → 0.16.2), yeni özellik ya da varsayılan değişikliği → orta hane (0.17.0). Commit
   mesajı sürümle başlar (`0.16.2: …`).
 - **Ayar değişirse:** `Core/Ayarlar/Varsayilanlar.cs` + `Core/AppSettings.cs` (`Yukselt`: kayıtlı ayarların geçişi,
-  `ProfilAyarlari.GuncelSurum`) + `tools/ReliosExport.Smoke/BirimKontrol.cs` (beklenen komutlar).
+  `ProfilAyarlari.GuncelSurum`) + `tools/ReliosExport.Smoke/BirimKontrol.cs` (beklenen komutlar). Yeni bir ayar alanı
+  eklenirse `Arayuz/AyarFarklari.cs`'e arayüzdeki adı yazılır (Varsayılan menüsü farkları adlarıyla gösterir; arayüz
+  taraması adı olmayan alanı yakalar).
+- **Ayar dosyasının eski sürümlerle uyumu:** 0.16.1 ve öncesi `profiller` / `on_ayarlar`da yalnızca TikTok ve YouTube'u
+  okur; bilmediği bir profil adı görünce dosyanın tamamını okuyamaz. Yeni profiller ve yeni türden kayıtlar yeni alanlara
+  yazılır (`profiller_ek`, `on_ayarlar_ek`, `kendi_varsayilanlar`); bir ayar sınıfına yeni bir liste değeri (enum)
+  eklenirse eski sürüm o dosyayı okuyamaz (okunamayan dosya `ayarlar.okunamayan.json` olarak saklanır).
 - **Kalıcı kurallar** (`CLAUDE.md` → "Kalıcı kurallar"): program tamamen çevrimdışı; arayüzde başka program adı
   geçmez (önerilen ayarların "CapCut" ve "After Effects" adları dışında); video ve ses dili `eng`; bileşenler resmi
   kaynaktan ve en son kararlı sürüm; ön ayar listesine program kendiliğinden bir şey koymaz.
@@ -55,8 +61,8 @@ Yerel derleme GitHub'daki denemelerden geçmemiş olur; kalıcı kullanılacak e
 1. `main`'e gönder → `app-build.yml` (derleme, çift açılış, uçtan uca arayüz denemesi, arayüz taraması, ekran
    görüntüleri).
 2. `gh api -X POST repos/soilespubgmobile/Relios-Export/actions/workflows/ffmpeg-dogrula.yml/dispatches -f ref=main -f inputs[run_id]=<N>`
-   (birim kontrol, deneme videoları, ses dönüşümü, ses yüksekliği, ses zaman çizgisi, iki kopya, tahmini boyut,
-   önerilen ayarlar, x264 seviye).
+   (birim kontrol, deneme videoları, ses dönüşümü, ses yüksekliği, ses zaman çizgisi, iki kopya, HDR → SDR, tahmini
+   boyut, önerilen ayarlar, x264 seviye).
 3. `gh api -X POST repos/soilespubgmobile/Relios-Export/actions/workflows/kombinasyon.yml/dispatches -f ref=main -f inputs[run_id]=<N>`
    (her ayarın her değeri gerçek kodlamayla; 8 parça).
 4. Hepsi "0 fark" olmalı; sayılar günlükten okunur (`gh run view <çalışma> --log`). Sonuçlar `CLAUDE.md`'ye yazılır.
@@ -77,13 +83,13 @@ için: `ffmpeg -v error -i <dosya> -map 0:v:0 -c copy -f md5 -` (ses: `-map 0:a:
 | Ne | Ne zaman | Ne yapılır |
 |---|---|---|
 | Exe çıktısı (Actions → Artifacts) | Derlemeden 30 gün sonra | Exe indirilip saklanır. Gerekirse `app-build.yml` elle yeniden çalıştırılır. |
-| Onaylı FFmpeg arşivi (run 44274951659) | **16 Şubat 2027** | Öncesinde Actions → "Onayli FFmpeg'i sakla" → Run workflow. Aynı arşivi (SHA-256 denetimiyle, derlemeden) 90 gün daha saklar. Çıkan çalışma numarası `ffmpeg-build/ONAYLI_DERLEME`'ye ve `kombinasyon.yml` / `teshis.yml` içindeki varsayılan `run_id`'ye yazılır. |
+| Onaylı FFmpeg arşivi (n9.0.3, run 46517177782) | **28 Şubat 2027** | Öncesinde Actions → "Onayli FFmpeg'i sakla" → Run workflow. Aynı arşivi (SHA-256 denetimiyle, derlemeden) 90 gün daha saklar. Çıkan çalışma numarası `ffmpeg-build/ONAYLI_DERLEME`'ye ve `kombinasyon.yml` / `teshis.yml` içindeki varsayılan `run_id`'ye yazılır. |
 | GitHub'ın derleme ortamı (Windows imajı, .NET 11 SDK, `actions/…@v7` sürümleri) | Zamanla değişir | Derleme kırılırsa iş akışlarındaki sürümler güncellenir. Elindeki exe bundan etkilenmez. |
 
 **Arşivin süresi kaçırılırsa** program GitHub'da derlenemez. İki yol:
 - Elindeki `ffmpeg.exe` / `ffprobe.exe` ile kendi bilgisayarında derle (2. bölüm); ya da
-- FFmpeg'i yeniden derle: Actions → "Relios FFmpeg (win64, nonfree, …)" → Run workflow. Bütün bileşenler o günün en
-  son kararlı sürümüne çekilir (x264 sabit: core 165 r3223 0480cb0). Derleme bitince `ffmpeg-dogrula.yml`
+- FFmpeg'i yeniden derle: Actions → "Relios FFmpeg (win64, nonfree, …)" → Run workflow. FFmpeg 9.0 serisinin, diğer
+  bileşenler o günün en son kararlı sürümüne çekilir (x264 sabit: core 165 r3223 0480cb0). Derleme bitince `ffmpeg-dogrula.yml`
   kendiliğinden çalışır; hepsi 0 fark ise yeni çalışma numarası `ONAYLI_DERLEME`'ye, yeni dosyaların SHA-256'sı
   `ONAYLI_SHA256`'ya yazılır, kombinasyon denemesi ve bilgisayardaki NVENC denemeleri yinelenir. Bu, programın
   FFmpeg'ini değiştirir: çıktılar artık eski exe'ninkilerle bit bit aynı olmayabilir.
@@ -102,13 +108,17 @@ için: `ffmpeg -v error -i <dosya> -map 0:v:0 -c copy -f md5 -` (ses: `-map 0:a:
   - `Core/FfmpegRunner.cs`: `Exporter` (ölçüm, denemeler, kodlama, yarım dosya, çıktının adı), `FfmpegRunner`.
   - `Core/Esitleme.cs`: LUFS eşitleme ve tepe koruması kararları. `Core/BoyutTahmini.cs`, `Core/H264Seviye.cs`,
     `Core/FdkUyumu.cs`, `Core/MediaProbe.cs`, `Core/HataAciklamasi.cs`.
-  - `Core/Ayarlar/`: ayar sınıfları, `Varsayilanlar.cs` (TikTok / YouTube / önerilen ayarlar).
-  - `Core/AppSettings.cs`: `ayarlar.json` (okuma, yazma, sürüm geçişleri). `Core/AppPaths.cs`: klasörler.
+  - `Core/Hdr.cs`: HDR (PQ / HLG) → SDR dönüşümü (tablolar, süzgeç zinciri, en parlak yerin ölçümü).
+  - `Arayuz/AyarFarklari.cs`: Varsayılan menüsündeki farklar (her ayarın arayüzdeki adı ve değerlerin yazılışı).
+  - `Core/Ayarlar/`: ayar sınıfları, `Varsayilanlar.cs` (TikTok / Instagram / YouTube / önerilen ayarlar).
+  - `Core/AppSettings.cs`: `ayarlar.json` (okuma, yazma, sürüm geçişleri, kendi varsayılanlar, eski sürümlerle uyum).
+    `Core/AppPaths.cs`: klasörler.
   - `Arayuz/UctanUca.cs`, `Arayuz/ArayuzTaramasi.cs`: programın içindeki arayüz denemeleri (yalnızca GitHub'da).
 - `tools/` — doğrulama araçları (programın parçası değil): `ReliosExport.Smoke` (kodlama kodunu arayüzsüz
   çalıştırır; `BirimKontrol.cs`), `hedef_kontrol.py`, `ayar_kontrol.py`, `saglamlik_kontrol.py`,
   `ses_donusum_kontrol.py`, `ses_yukseklik_kontrol.py`, `ses_zaman_kontrol.py`, `onerilen_kontrol.py`,
-  `kombinasyon.py`, `onerilen_nvenc_kontrol.py`, `h264_basliklar.py`.
+  `kombinasyon.py`, `onerilen_nvenc_kontrol.py`, `h264_basliklar.py`; HDR: `hdr_kaynaklari.py` (bilinen SDR
+  görüntüden PQ / HLG deneme videoları), `hdr_renk.py` (programdan bağımsız dönüşüm, CIEDE2000), `hdr_kontrol.py`.
 - `.github/workflows/` — `app-build.yml`, `ffmpeg-dogrula.yml`, `kombinasyon.yml`, `ffmpeg-build.yml`,
   `ffmpeg-sakla.yml`, `teshis.yml`, `tiktok-calisma.yml`, `surum-bilgisi.yml`.
 - `ffmpeg-build/` — FFmpeg derlemesi (`README-RELIOS.md`), `ONAYLI_DERLEME`, `ONAYLI_SHA256`.

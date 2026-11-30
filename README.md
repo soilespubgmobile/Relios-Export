@@ -1,10 +1,10 @@
 # Relios Export
 
-TikTok ve YouTube için video dışa aktarma programı (FFmpeg + FDK AAC). Tamamen çevrimdışı.
+TikTok, Instagram ve YouTube için video dışa aktarma programı (FFmpeg + FDK AAC). Tamamen çevrimdışı.
 
 - `app/ReliosExport/` : Program (.NET 11 WPF, tek exe; FFmpeg içinde). Arayüz Relios Vision / Relios Color /
   Relios Audio ile aynı tasarım dilinde.
-  - Her profilin (TikTok, YouTube) kendi ayarları vardır; sağdaki ayar panelinde üç bölüm:
+  - Her profilin (TikTok, Instagram, YouTube) kendi ayarları vardır; sağdaki ayar panelinde üç bölüm:
     Video (çözünürlük, kare hızı, x264 / NVENC), Ses (kaynak, gecikme, seviye, örnekleme, kanal,
     FDK AAC / WAV) ve Anahtar kare. x264, NVENC ve FDK AAC'nin bütün ayarları XviD4PSP'deki gibi
     sekmeli pencerelerde. Ayarlar adıyla ön ayar olarak kaydedilebilir.
@@ -63,7 +63,14 @@ TikTok ve YouTube için video dışa aktarma programı (FFmpeg + FDK AAC). Tamam
     IPBPB); açıkken (varsayılan) kart hızlı sahnelerde B-kare yerine P-kare koyabilir. "Önden bakış" kutusu boşsa kartın
     ön ayarınınki kullanılır: p7'de kart yine önden bakar (sahne değişiminde anahtar kare, uyarlamalı B-kare; kullanıcının
     kartında ölçüldü), kutu eskiden "kapalı" yazıyordu.
-  - Varsayılan düğmesi (0.13.0) ayarlar zaten varsayılandayken kapalıdır, bir ayar değişince açılır.
+  - Varsayılan (0.17.0; Relios Guard'daki gibi): ayarlar kartındaki düğme ayarlar profilin varsayılanındaysa
+    "✓ Varsayılanda", değilse "Varsayılan · n fark" (kehribar) yazar. Tıklanınca açılan menü hangi varsayılan olduğunu
+    ("fabrika ayarı" ya da "kendi varsayılanın · 1 Aralık 2026 01:20"), farkları ayarın arayüzdeki adı ve iki değeriyle
+    ("x264 · CRF: 24 → 22") ve üç seçeneği gösterir: "Varsayılana dön", "Şu anki ayarları varsayılan yap" (profilin
+    kendi varsayılanı olur; "Varsayılana dön" bundan sonra ona döndürür), "Fabrika ayarına dön" (kendi varsayılanı siler,
+    ayarlar programın fabrika ayarı olur). Yapılamayan seçenek sönük, ipucu nedenini söyler; ayarı değiştiren her seçenek
+    önce sorar (değişecek ayarlar listelenir). Kendi varsayılanı `ayarlar.json`'da durur, yeni sürümler ona dokunmaz; ön
+    ayarlar ve önerilen ayarlar etkilenmez.
   - İlerleme çubuğu (0.13.0) kodlanan kare sayısından ilerler: x264 kareleri önden bakış ve B-kareler yüzünden geriden
     kodlar (TikTok ayarında ~266 kare); FFmpeg'in zamanına göre çubuk %85–90'da durup birden bitiyordu.
   - x264'ün açılışta reddettiği ya da çöktüğü birleşimler (0.13.0) kendiliğinden düzeltilip yeniden kodlanır, satırın
@@ -73,6 +80,26 @@ TikTok ve YouTube için video dışa aktarma programı (FFmpeg + FDK AAC). Tamam
   - FDK AAC (0.13.0): FDK'nin kodlayamadığı hız, kanal düzeni, profil ve bit hızı en yakın çalışan ayara çevrilir
     (FDK AAC 3.0.0 ile bütün birleşimler ölçüldü); AAC-LD / ELD yalnızca çalınabildiği 22,05–48 kHz'te. Ses gecikmesi
     dosyanın süresini değiştirmez.
+  - Instagram varsayılanı (0.17.0): x264 veryslow, High, CRF 23, en yüksek bit hızı 12000 kb/s (tampon 24000 kb),
+    4 referans kare, 2 B-kare (diğer x264 ayarları hız ayarının); anahtar kare kare hızının yarısında bir (30 fps'e göre
+    15: 60 fps'te 30), kapalı GOP; çözünürlük, kare hızı ve seviye kaynakla aynı; ses FDK AAC-LC 192 kb/s 48 kHz stereo,
+    LUFS -14, tepe -1 dB; MOV. Kodlayıcı NVENC'e çevrilirse "Her platform · Dengeli"nin ekran kartı ayarları. Instagram'ın
+    yükleme kuralları: H.264, en çok 25 Mb/s, AAC-LC 48 kHz, kapalı GOP. Telefonda Instagram'ın "En yüksek kalitede
+    yükle" ayarı açık olmalı (yoksa uygulama videoyu yüklemeden önce küçültüyor).
+  - HDR (0.17.0): HDR (PQ / HLG) kaynak kendiliğinden SDR'ye (BT.709) çevrilir, açma / kapama kutusu yok; HDR olmayan
+    kaynağa dokunulmaz. Dönüşüm FFmpeg'in kendi süzgeçleriyle ve programın yazdığı tablolarla: R'G'B' kayan noktalı
+    (ölçekleyicinin dönüşümüyle), PQ / HLG doğrusal ışığa (HLG BT.2100'deki gibi 1000 nit ekranın ışığına, renk renk değil
+    parlaklıktan), BT.2020 / P3 renkleri BT.709'a, referans beyaz (203 nit, BT.2408) SDR'nin beyazı; en parlak yer
+    referans beyazın 1,25 katını aşıyorsa üstündeki parlak yerler yumuşakça sıkıştırılır (mobius; altı aynen kalır), en
+    parlak yer kodlamadan önce videonun tamamında ölçülür (8×8'lik ortalamalar, ilerleme çubuğunda "en parlak yer
+    ölçülüyor"). Kaynağın HDR bilgileri (mastering display, MaxCLL, ICC) çıktıya geçmez; çıktı BT.709 etiketli.
+    Dolby Vision 5. profilin renkleri çevrilemez (satırın ipucunda yazar). Program 17 HDR deneme videosuyla (PQ, HLG,
+    HEVC / H.264 10 bit / VP9 / AV1 / ProRes, BT.2020 / P3 / BT.709, tam aralık, döndürülmüş, yalnızca karede HLG)
+    bağımsız bir dönüşümle karşılaştırılıyor: CIEDE2000 ortalama ~0,2.
+  - Matris dönüşümü (0.17.0): kaynağın matrisi BT.709 değilse (etiketsiz SD = BT.601, SDR BT.2020) renk örnekleri tam
+    çözünürlükte aradeğerlenir (`full_chroma_int`): FFmpeg YUV → YUV matris dönüşümünü R'G'B' üzerinden yapıyor, renk
+    kenarlarında kayma kalıyordu. BT.709 kaynakta değişen bir şey yok. SDR BT.2020 kaynakta renkler BT.709'a
+    çevrilmez (yalnızca matris; HDR olmayan BT.2020 video seyrek).
   - Varsayılan kayıt yeri: İndirilenler klasörü.
   - Dikey 9:16 ayarı (1216×2160, 29,97 fps, x264 Main@L5.0 CRF 18, FDK AAC 128 kb/s 48 kHz; önceki TikTok
     varsayılanı) yalnızca kodda durur: YouTube varsayılanının temeli ve GitHub doğrulamasının hedef ayarı.
@@ -135,7 +162,10 @@ TikTok ve YouTube için video dışa aktarma programı (FFmpeg + FDK AAC). Tamam
     aynı klasöre aktarırsa aynı dosyaya yazıp çıktıyı bozabiliyordu), biten dosya ad bu sırada alındıysa sıradaki boş
     ada (`_2`, `_3` …) taşınır.
   - Ayarlar program klasöründeki `ayarlar.json` dosyasında, hata günlükleri `Günlük` klasöründe durur
-    (kurulum yok). Program bir arşivin içinden (WinRAR, 7-Zip, zip) açılırsa arşiv programı exe'yi geçici bir
+    (kurulum yok). 0.17.0'ın yazdığı dosyayı 0.16.1 ve öncesi de okur: Instagram'ın ayarları, ön ayarları ve kendi
+    varsayılanlar eski sürümlerin bilmediği alanlarda durur (eski sürüm onları yok sayar, TikTok ve YouTube'unkileri
+    okur; eski sürüm kaydedince o alanlar düşer). Okunamayan bir ayar dosyası `ayarlar.okunamayan.json` adıyla
+    saklanır, program fabrika ayarlarıyla açılır. Program bir arşivin içinden (WinRAR, 7-Zip, zip) açılırsa arşiv programı exe'yi geçici bir
     klasöre açar ve kapanınca siler; o durumda ayarlar ve günlükler `%LOCALAPPDATA%\Relios Export` klasörüne yazılır.
 - `ffmpeg-build/` : FFmpeg'in (libfdk_aac dahil, ağ desteği kapalı) Windows 64-bit derlemesi.
   GitHub Actions'ta en son kararlı sürümlerle derlenir. Programın içine gömülen onaylı derleme `ONAYLI_DERLEME`'de

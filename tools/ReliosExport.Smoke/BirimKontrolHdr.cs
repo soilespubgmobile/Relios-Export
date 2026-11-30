@@ -273,7 +273,7 @@ internal static partial class BirimKontrol
 
         // Matris BT.709'a çevriliyorsa (SD BT.601, SDR BT.2020) renk örnekleri tam çözünürlükte aradeğerlenir (full_chroma_int):
         // FFmpeg YUV → YUV matris dönüşümünü R'G'B' üzerinden yapıyor (0.17.0).
-        foreach (var (ad, m, beklenen) in new (string, MediaInfo, string)[]
+        foreach (var (ad, kaynak, beklenen) in new (string, MediaInfo, string)[]
                  {
                      ("etiketsiz SD (BT.601 kabul edilir)", new MediaInfo(640, 480, 1, 1, 0, 10, true, 25, null, null, null) { PikselBicimi = "yuv420p" },
                          "flags=lanczos+full_chroma_int:in_color_matrix=bt601:"),
@@ -289,7 +289,7 @@ internal static partial class BirimKontrol
                          "flags=lanczos:in_color_matrix=auto:"),
                  })
         {
-            Iceriyor("Matris dönüşümü: " + ad, Vf(m), beklenen);
+            Iceriyor("Matris dönüşümü: " + ad, Vf(kaynak), beklenen);
         }
 
         var hassas = Varsayilanlar.TikTok();
