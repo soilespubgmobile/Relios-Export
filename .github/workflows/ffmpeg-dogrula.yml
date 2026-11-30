@@ -43,7 +43,7 @@ jobs:
           # sure; olmazsa archive.ubuntu.com, sonra bir kez daha.
           kur() {
             sudo dpkg --configure -a || true
-            timeout 240 sudo apt-get update -qq && timeout 480 sudo apt-get install -y -qq ffmpeg > /dev/null
+            timeout 240 sudo apt-get update -qq && timeout 480 sudo apt-get install -y -qq ffmpeg python3-numpy > /dev/null
           }
           kur || {
             echo "apt aynasi yanit vermedi; archive.ubuntu.com deneniyor"
@@ -54,6 +54,11 @@ jobs:
 
       - name: Deneme videolarini uret
         run: bash tools/test_kaynaklari.sh kaynaklar
+
+      - name: HDR deneme videolarini uret (PQ / HLG; bilinen SDR goruntusunden, BT.2408'e gore)
+        run: |
+          python3 -I tools/hdr_renk.py
+          python3 -I tools/hdr_kaynaklari.py kaynaklar/hdr
 
       - name: Deneme videolarini yukle
         uses: actions/upload-artifact@v7
@@ -136,6 +141,11 @@ jobs:
           dotnet build tools/ReliosExport.EskiKomut -c Release -o eski --nologo -v q
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: numpy (yalnizca HDR denetimi icin)
+        run: |
+          python -m pip install --disable-pip-version-check --quiet numpy
+          python -X utf8 -I tools/hdr_renk.py
+
       - name: Birim kontrol (H.264 seviye hesabi, NVENC komutu, veri klasoru)
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -176,6 +186,11 @@ jobs:
               $normal = $yeniKomut -creplace ':threads=8:', ':threads=7:' -creplace 'x264-params threads=8:', 'x264-params threads=7:' -creplace ' -metadata creation_time=now', ''
               $monoNot = ''
               if ($normal -cmatch 'pan=stereo\|c0=c0\|c1=c0,') { $normal = $normal -creplace 'pan=stereo\|c0=c0\|c1=c0,', ''; $monoNot = ', mono ses iki kanala tam seviyede' }
+              if ($k.hdr) {
+                # HDR kaynak SDR'ye cevrilir (0.17.0): 0.3.0'in komutunda olmayan donusum zinciri cikarilinca ayni olmali.
+                $normal = $normal -creplace 'sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA,.*?setparams=color_primaries=bt709:color_trc=bt709,', ''
+                $monoNot += ', HDR → SDR dönüşümü'
+              }
               if ($normal -ceq $eskiKomut) { $komut = "aynı (iş parçacığı 8, kodlama tarihi$monoNot)" } else {
                 $komut = "FARK"; $komutFarki = $true
                 Write-Host "0.3.0 komutu: $eskiKomut"
@@ -188,7 +203,8 @@ jobs:
               $h = & python -X utf8 -I tools/hedef_kontrol.py $mp4 8 2>&1 | ForEach-Object { "$_" }
               $hrc = $LASTEXITCODE
               $h | ForEach-Object { Write-Host $_ }
-              $s = & python -X utf8 -I tools/saglamlik_kontrol.py $src $mp4 $k.matris $k.aralik ([int][bool]$k.ses) 2>&1 | ForEach-Object { "$_" }
+              $hdrArg = @(); if ($k.hdr) { $hdrArg = @('--hdr', $k.hdr, '--primer', $k.matris) }
+              $s = & python -X utf8 -I tools/saglamlik_kontrol.py $src $mp4 $k.matris $k.aralik ([int][bool]$k.ses) @hdrArg 2>&1 | ForEach-Object { "$_" }
               $src_rc = $LASTEXITCODE
               $s | ForEach-Object { Write-Host $_ }
               $hedef = ((($h | Where-Object { $_ -match '\d+ kontrol, \d+ fark' }) | Select-Object -Last 1) -replace '^.*?(\d+ kontrol, \d+ fark).*$', '$1')
@@ -697,6 +713,113 @@ jobs:
           $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           if ($hatali) { "`n$hatali iki kopya denemesinde sorun var."; exit 1 }
           "`nAyni anda calisan iki kopya ayni adli videoyu ayni klasore aktardi: iki saglam cikti (ad ve ad_2), bit bit ayni; yarim dosya kalmadi."
+          exit 0
+
+      - name: HDR -> SDR denemesi (PQ / HLG; programdan bagimsiz donusumle CIEDE2000, en parlak yer, HDR bilgisi, garip gecici klasor)
+        if: always()
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          # 0.17.0. HDR (PQ / HLG) kaynak SDR'ye (BT.709) cevrilir (app/ReliosExport/Core/Hdr.cs). Kaynaklar
+          # tools/hdr_kaynaklari.py: bilinen SDR goruntusu BT.2408'e gore HDR'ye (a: SDR araligi; b: parlak yerler 1000 nit;
+          # s: kayan parlak nokta; k: parlak serit sol kenarda). Her cikti tools/hdr_kontrol.py ile: programin okudugu
+          # aktarim, olcum, gercek kodlama komutu, etiketler, HDR bilgisi (kap / akis / SEI), boyut, kare sayisi, en parlak
+          # yer (kaynagin butun kareleri bagimsiz olculur), renk (bagimsiz donusumle CIEDE2000; "a"da SDR asliyla).
+          $kok = (Resolve-Path kaynaklar/hdr).Path
+          $man = Get-Content (Join-Path $kok hdr_manifest.json) -Raw -Encoding utf8 | ConvertFrom-Json
+          $smoke = (Resolve-Path ./smoke/ReliosExport.Smoke.exe).Path
+          function Bul($ad) { $man | Where-Object { $_.dosya -eq $ad } | Select-Object -First 1 }
+          # Kayipsiz 4:4:4 cikti: renk kodlama kaybi olmadan karsilastirilir (TikTok varsayilani + High 4:4:4, CRF 0, ultrafast, VBV yok).
+          $hassas = @('--ayarla', 'Video.X264.Profil=high444', '--ayarla', 'Video.X264.Crf=0', '--ayarla', 'Video.X264.OnAyar=ultrafast',
+                      '--ayarla', 'Video.X264.VbvMaks=null', '--ayarla', 'Video.X264.VbvTampon=null')
+          $isler = @()
+          foreach ($k in $man) { $isler += @{ k = $k; ad = 'kayipsiz 4:4:4'; arg = $hassas; renk = 'hassas'; kirp = '0'; ayni = '1' } }
+          foreach ($ad in 'hdr_hlg_a_1080x1920_60.mov', 'hdr_pq_s_1080p60_hdr10.mp4', 'hdr_pq_b_donuk90.mp4', 'hdr_hlg_s_atc.mp4') {
+            $isler += @{ k = (Bul $ad); ad = 'TikTok varsayilani'; arg = @(); renk = 'kodlu'; kirp = '0'; ayni = '1' }
+          }
+          foreach ($ad in 'hdr_hlg_b_1080p30.mp4', 'hdr_pq_b_1080p30_hdr10.mkv') {
+            $isler += @{ k = (Bul $ad); ad = 'YouTube varsayilani'; arg = @('--profil', 'youtube'); renk = 'kodlu'; kirp = '0'; ayni = '1' }
+          }
+          # Dikey 9:16 (ortadan kirpma, 29,97 fps): olcum yalnizca kirpilan yerde; "k"da parlak serit disarida kalir -> ton esleme yok.
+          foreach ($ad in 'hdr_pq_k_1080p30.mkv', 'hdr_pq_b_1080p30_hdr10.mkv') {
+            $isler += @{ k = (Bul $ad); ad = 'dikey 9:16 (kirpma)'; arg = @('--profil', 'tiktok-916'); renk = 'yok'; kirp = '1'; ayni = '0' }
+          }
+          $isler += @{ k = (Bul 'hdr_pq_b_1080p30_hdr10.mkv'); ad = 'x264 2 gecis 4000 kb/s (iki geciste ayni donusum)'
+                       arg = @('--profil', 'tiktok-916', '--ayarla', 'Video.X264.Mod=IkiGecis', '--ayarla', 'Video.X264.BitHizi=4000'); renk = 'yok'; kirp = '1'; ayni = '0'; gecis = 2 }
+          # Gecici klasorun yolu (kullanici adi her sey olabilir): bosluk, kesme isareti, koseli ayrac, virgul, noktali virgul, Turkce harf, %, =.
+          $garip = "C:\t\Relios'ın [geçici], deneme; %ü=1"
+          $isler += @{ k = (Bul 'hdr_pq_b_720p25_vp9.webm'); ad = "garip gecici klasor: $garip"; arg = $hassas; renk = 'hassas'; kirp = '0'; ayni = '1'; temp = $garip }
+          $satirlar = @(); $hatali = 0; $i = 0
+          foreach ($is in $isler) {
+            $i++
+            $k = $is.k
+            $src = Join-Path $kok $k.dosya
+            $dir = Join-Path $PWD "hdr/$i"
+            $logYol = Join-Path $PWD "hdr/$i.log"
+            New-Item -ItemType Directory (Join-Path $PWD 'hdr') -Force | Out-Null
+            Write-Host "::group::$i. $($k.dosya) · $($is.ad) - $($k.aciklama)"
+            $eskiTmp = $env:TMP; $eskiTemp = $env:TEMP
+            if ($is.temp) { [IO.Directory]::CreateDirectory($is.temp) | Out-Null; $env:TMP = $is.temp; $env:TEMP = $is.temp }
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $log = & $smoke $src $dir @($is.arg) 2>&1 | ForEach-Object { "$_" }
+            $rc = $LASTEXITCODE
+            $sure = $sw.Elapsed.TotalSeconds
+            $env:TMP = $eskiTmp; $env:TEMP = $eskiTemp
+            $log | Out-File -Encoding utf8 $logYol
+            $log | Where-Object { $_ -notmatch '^\s+%' -and $_ -notmatch '^KODLAMA_KOMUTU=' } | ForEach-Object { Write-Host $_ }
+            $sorun = @(); $ozet = '-'
+            $okunan = (($log | Where-Object { $_ -like 'HDR_KAYNAK=*' } | Select-Object -First 1) -replace '^HDR_KAYNAK=', '')
+            $tepe = (($log | Where-Object { $_ -match 'HDR_TEPE=' } | Select-Object -First 1) -replace '^.*HDR_TEPE=(\S+).*$', '$1')
+            if ($rc -ne 0) { $sorun += "kodlama basarisiz (kod $rc)" }
+            else {
+              $out = (Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Extension -in '.mov', '.mp4' } | Select-Object -First 1).FullName
+              $c = & python -X utf8 -I tools/hdr_kontrol.py $src $out $logYol --aktarim $k.aktarim --primer $k.primer --tur $k.tur --renk $is.renk --kirp $is.kirp --kare-hizi-ayni $is.ayni 2>&1 | ForEach-Object { "$_" }
+              $crc = $LASTEXITCODE
+              $c | ForEach-Object { Write-Host $_ }
+              $ozet = ((($c | Where-Object { $_ -match '\d+ kontrol, \d+ fark' }) | Select-Object -Last 1) -replace '^.*?(\d+ kontrol, \d+ fark).*$', '$1')
+              $renkSatiri = ($c | Where-Object { $_ -match 'Renk \(' } | Select-Object -First 1)
+              if ($renkSatiri -match 'çıktı: (\S+ / \S+ / \S+)') { $ozet += " · ΔE $($Matches[1])" }
+              if ($crc -ne 0) { $sorun += ($c | Where-Object { $_ -like 'FARK*' }) }
+              if ($is.gecis) {
+                $kk = @($log | Where-Object { $_ -like 'KODLAMA_KOMUTU=*' })
+                $tablolar = @($kk | ForEach-Object { if ($_ -match 'lut1d=file=([^,]*?)hdr1-sdr\.cube') { $Matches[1] } } | Select-Object -Unique)
+                if ($kk.Count -ne $is.gecis) { $sorun += "beklenen $($is.gecis) kodlama komutu, $($kk.Count)" }
+                if ($tablolar.Count -ne 1 -or @($kk | Where-Object { $_ -notmatch 'tonemap=tonemap=mobius' }).Count) { $sorun += 'gecisler ayni donusumle degil' }
+                $ozet += " · $($kk.Count) geçiş aynı dönüşümle"
+              }
+            }
+            if ($is.temp) {
+              $kalan = @(Get-ChildItem -LiteralPath (Join-Path $is.temp 'Relios Export') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'hdr-*' })
+              if ($kalan.Count) { $sorun += "gecici klasorde $($kalan.Count) HDR klasoru kaldi" } else { $ozet += ' · geçici klasör silindi' }
+            }
+            Write-Host "::endgroup::"
+            if ($sorun) { $hatali++; $durum = 'FARK'; $ozet += ' · ' + ($sorun -join ' · ') } else { $durum = 'OK' }
+            $satirlar += "| $i | $($k.dosya) · $($is.ad) | $okunan | $tepe | $ozet | $([math]::Round($sure, 1)) sn | $durum |"
+          }
+          # Karsi deneme: HDR bilgisi donusumsuz kodlamada ciktiya gecer (x264 SEI, MP4 mdcv / clli): denetim onu yakalamali.
+          Write-Host "::group::Karsi deneme (HDR bilgisi temizlenmeden kodlama)"
+          $karsi = Join-Path $PWD 'hdr/karsi.mp4'
+          ffmpeg -hide_banner -loglevel error -nostdin -y -i (Join-Path $kok 'hdr_pq_b_1080p30_hdr10.mkv') -frames:v 5 -c:v libx264 -preset ultrafast $karsi
+          $c = & python -X utf8 -I tools/hdr_kontrol.py --karsi-meta $karsi 2>&1 | ForEach-Object { "$_" }
+          $c | ForEach-Object { Write-Host $_ }
+          Write-Host "::endgroup::"
+          if ($LASTEXITCODE -ne 0) { $hatali++; $satirlar += "| K | Karşı deneme: HDR bilgisi temizlenmeden kodlama | denetim HDR bilgisini bulamadı | | | | FARK |" }
+          else { $satirlar += "| K | Karşı deneme: HDR bilgisi temizlenmeden kodlama | denetim HDR bilgisini buluyor (kap, akış, SEI) | | | | OK |" }
+          # NVENC + ekran kartiyla cozme (kart yok: yalnizca komut): once kaynagin piksel bicimi, sonra donusum.
+          $k = Bul 'hdr_hlg_a_1080x1920_60.mov'
+          $log = & $smoke (Join-Path $kok $k.dosya) (Join-Path $PWD 'hdr/nvenc') --profil tiktok-nvenc --ayarla Video.Nvenc.GpuCozme=True --sadece-komut 2>&1 | ForEach-Object { "$_" }
+          $satir = ($log | Where-Object { $_ -like 'Komut 1/1: *' } | Select-Object -First 1)
+          $eksik = @('-hwaccel cuda', '-vf format=yuv420p10le,sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA', 'lut3d=file=', 'hdr1-hlg-ekran-bt2020.cube', '-c:v h264_nvenc', '-color_trc bt709') | Where-Object { -not $satir.Contains($_) }
+          if ($eksik) { $hatali++; Write-Host $satir; $satirlar += "| N | NVENC + NVDEC komutu (HLG) | eksik: $($eksik -join ', ') | | | | FARK |" }
+          else { $satirlar += "| N | NVENC + NVDEC komutu (HLG; kart yok: yalnızca komut) | -hwaccel cuda, format=yuv420p10le, HDR dönüşümü, h264_nvenc, BT.709 | | | | OK |" }
+          # Butun denemelerden sonra gecici klasorde HDR klasoru kalmamali.
+          $kalan = @(Get-ChildItem -LiteralPath (Join-Path ([IO.Path]::GetTempPath()) 'Relios Export') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'hdr-*' })
+          if ($kalan.Count) { $hatali++; $satirlar += "| T | Geçici klasör | $($kalan.Count) HDR klasörü kaldı | | | | FARK |" } else { $satirlar += "| T | Geçici klasör | HDR klasörü kalmadı | | | | OK |" }
+          $tablo = @("", "| # | HDR kaynagi · ayar | Programin okudugu | Tepe (203 nit = 1) | Kontroller | Sure | Sonuc |", "|---|---|---|---|---|---|---|") + $satirlar
+          "`n===== HDR -> SDR ====="
+          $tablo | ForEach-Object { $_ }
+          $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if ($hatali) { "`n$hatali HDR denemesinde sorun var."; exit 1 }
+          "`nHDR kaynaklarin hepsi SDR'ye dogru cevrildi."
           exit 0
 
       - name: Tahmini boyut denemesi (programin yazdigi tahmin gercek dosyayla karsilastirilir)

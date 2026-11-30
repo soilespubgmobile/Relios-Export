@@ -310,6 +310,101 @@ public static class Exporter
         }
 
         var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, a.Ses, media, input, ct);
+
+        // HDR (PQ / HLG) kaynak SDR'ye çevrilir: dönüşüm tabloları dışa aktarmaya özel geçici klasöre yazılır, videonun en
+        // parlak yeri ölçülür. Klasör dışa aktarma bitince (hata ya da iptalde de) silinir.
+        string? hdrKlasoru = null;
+        try
+        {
+            if (media.IsHdr)
+            {
+                hdrKlasoru = Path.Combine(Path.GetTempPath(), "Relios Export", "hdr-" + Guid.NewGuid().ToString("N"));
+                media = await HdrHazirla(input, hdrKlasoru, profile, a, media, ses, onInfo, onNot, ct);
+            }
+
+            return await DisaAktarAsync(input, outputFolder, profile, a, media, ses, progress, onInfo, ct, onEsitleme, onNot);
+        }
+        finally
+        {
+            if (hdrKlasoru is not null)
+            {
+                KlasoruSil(hdrKlasoru);
+            }
+        }
+    }
+
+    /// <summary>
+    /// HDR kaynağın SDR'ye dönüşümünü hazırlar: dönüşüm tabloları yazılır, videonun en parlak yeri ölçülür (bütün video,
+    /// yalnızca görüntü okunur; ilerlemesi satırda). Ölçülemezse 1000 nit kabul edilir.
+    /// </summary>
+    private static async Task<MediaInfo> HdrHazirla(
+        string input,
+        string klasor,
+        ExportProfile profile,
+        ProfilAyarlari a,
+        MediaInfo media,
+        SesSecimi ses,
+        Action<string>? onInfo,
+        Action<string>? onNot,
+        CancellationToken ct)
+    {
+        Hdr.TablolariYaz(klasor, media);
+        var komut = Hdr.OlcumKomutu(a, media, input, klasor);
+        var cikti = new List<string>();
+        var bilgi = Describe(media, a, ses) + " · en parlak yer ölçülüyor";
+        onInfo?.Invoke(bilgi);
+        IProgress<double>? ilerleme = null;
+        if (onInfo is { } bildir)
+        {
+            ilerleme = new Progress<double>(p => bildir(bilgi + " %" + ((int)(p * 100)).ToString(CultureInfo.InvariantCulture)));
+        }
+
+        try
+        {
+            await FfmpegRunner.RunAsync(komut, media.DurationSeconds, ilerleme, ct, cikti, Hdr.KareSayisi(media));
+        }
+        catch (FfmpegHatasi ex)
+        {
+            // Ölçüm de hata günlüğüne yazılır (satırdaki "Günlük" düğmesi açar).
+            ex.GunlukDosyasi = HataAciklamasi.GunlukYaz(input, GunlukMetni(ex, input, profile, media, a, ses, null, [komut]));
+            throw;
+        }
+
+        var tepe = Hdr.TepeOku(cikti);
+        var plan = new HdrPlani(klasor, tepe ?? (Hdr.VarsayilanTepeNit / Hdr.ReferansBeyaz), tepe is not null);
+        DenemeIzi?.Invoke(string.Create(CultureInfo.InvariantCulture,
+            $"HDR_AKTARIM={Hdr.Ad(media.HdrAktarimi)} HDR_TEPE={plan.Tepe:0.0000} HDR_NIT={plan.TepeNit:0.0} HDR_OLCULDU={plan.Olculdu} HDR_TON={plan.TonEsleme} HDR_KAREDEN={media.HdrKareden}"));
+        onNot?.Invoke(Hdr.Aciklama(media, plan));
+        return media with { HdrPlani = plan };
+    }
+
+    /// <summary>Geçici klasörü siler; silinemezse (bir an kilitli) sonra silinir, asıl sonucu gizlemez.</summary>
+    private static void KlasoruSil(string klasor)
+    {
+        try
+        {
+            Directory.Delete(klasor, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Geçici klasör sonra silinir.
+        }
+    }
+
+    /// <summary><see cref="ExportAsync"/>'in kaynak okunduktan (ve HDR dönüşümü hazırlandıktan) sonraki kısmı.</summary>
+    private static async Task<string> DisaAktarAsync(
+        string input,
+        string outputFolder,
+        ExportProfile profile,
+        ProfilAyarlari a,
+        MediaInfo media,
+        SesSecimi ses,
+        IProgress<double>? progress,
+        Action<string>? onInfo,
+        CancellationToken ct,
+        Action<EsitlemeRaporu>? onEsitleme,
+        Action<string>? onNot)
+    {
         var ekler = new List<string>();
         foreach (var bastaki in Notlar(media, a, ses))
         {
@@ -655,6 +750,8 @@ public static class Exporter
                 var ilerleme = progress is null ? null : new Progress<double>(p => progress.Report(basla + (p / n)));
                 try
                 {
+                    // Tanı için (deneme aracı yazar): kodlamanın gerçek komutu (HDR'de ölçülen tepe ve tabloların yeriyle).
+                    DenemeIzi?.Invoke("KODLAMA_KOMUTU=" + ArgsBuilder.KomutMetni(plan.Gecisler[i]));
                     await FfmpegRunner.RunAsync(plan.Gecisler[i], media.DurationSeconds, ilerleme, ct, toplamKare: ToplamKare(media, a));
                 }
                 catch (FfmpegHatasi ex) when (duzeltmeler < EnCokX264Duzeltmesi)
@@ -816,6 +913,11 @@ public static class Exporter
     public static List<string> Notlar(MediaInfo media, ProfilAyarlari a, SesSecimi ses)
     {
         var notlar = new List<string>();
+        if (Hdr.DolbyVisionNotu(media) is { } dv)
+        {
+            notlar.Add(dv);
+        }
+
         if (ArgsBuilder.X264KayipsizNotu(a, media) is { } kayipsiz)
         {
             // Kayıpsız yalnızca High 4:4:4'te; profil her ayarın önüne geçer.
@@ -867,8 +969,13 @@ public static class Exporter
 
         if (media.IsHdr)
         {
-            // Ton eşleme yapılmaz; HDR kaynak SDR çıktıda soluk görünebilir.
-            text += " · HDR kaynak";
+            // HDR kaynak SDR'ye (BT.709) çevrilir: "HDR (HLG) → SDR".
+            text += " · " + Hdr.BilgiMetni(media);
+        }
+
+        if (Hdr.DolbyVisionNotu(media) is { } dv)
+        {
+            text += " · " + dv;
         }
 
         if (a.AnahtarKare.Birim != AralikBirimi.Kare)

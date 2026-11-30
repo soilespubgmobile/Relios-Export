@@ -100,13 +100,14 @@ f="10_tam_aralik_pc.mp4"
     -ac 2 -c:a aac -b:a 192k "$f"
 add "$f" bt709 pc true "Tam aralik (full range) 1920x1080"
 
-# 11) HDR HLG HEVC 10 bit (ton esleme yok; cokmemeli)
+# 11) HDR HLG HEVC 10 bit: program SDR'ye cevirir (0.17.0; renk saglamlik_kontrol.py --hdr ile bagimsiz donusumle,
+#     ayrintili HDR denetimi tools/hdr_kaynaklari.py + hdr_kontrol.py)
 f="11_hdr_hlg_hevc10.mp4"
 "${FF[@]}" $(video 1920x1080 30 3) -f lavfi -i sine=frequency=350:sample_rate=48000:duration=3 \
     -vf "$(vf bt2020 tv yuv420p10le "$(tags bt2020nc bt2020 arib-std-b67 tv)")" \
     -c:v libx265 -preset ultrafast -crf 14 -x265-params log-level=error -tag:v hvc1 \
     -ac 2 -c:a aac -b:a 192k "$f"
-add "$f" bt2020 tv true "HDR (HLG, BT.2020) HEVC 10 bit"
+add "$f" bt2020 tv true "HDR (HLG, BT.2020) HEVC 10 bit: SDR'ye cevrilir" "" '"hdr": "hlg"'
 
 # 12) Genis 21:9 2560x1080 24 fps (MKV)
 f="12_genis_2560x1080_24.mkv"

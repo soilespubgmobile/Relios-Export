@@ -114,7 +114,13 @@ Console.WriteLine($"Kaynak: {Exporter.Describe(media, ayarlar, ses)}");
 Console.WriteLine($"Video: {ayarlar.Video.Ozet} · {ayarlar.Video.KodlayiciOzeti}");
 Console.WriteLine($"Ses ayarı: {ayarlar.Ses.KaynakOzeti} · {ayarlar.Ses.KodlayiciOzeti}");
 
-var plan = ArgsBuilder.Olustur(ayarlar, media, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar), "GECIS");
+// HDR kaynak: renk bilgisi (doğrulama "HDR_KAYNAK=" satırını okur). Dönüşüm dışa aktarmada hazırlanır (tablolar, ölçülen
+// tepe); komutlar yer tutucuyla (HDR_TABLOLARI, tepe 1000 nit) yazılır.
+Console.WriteLine($"HDR_KAYNAK={Hdr.Ad(media.HdrAktarimi)} KAREDEN={media.HdrKareden} PRIMER={media.ColorPrimaries ?? "-"} MATRIS={media.ColorSpace ?? "-"} ARALIK={media.ColorRange ?? "-"} DV={media.DolbyVisionProfili?.ToString(CultureInfo.InvariantCulture) ?? "-"}");
+var komutMedya = media.IsHdr
+    ? media with { HdrPlani = new HdrPlani("HDR_TABLOLARI", Hdr.VarsayilanTepeNit / Hdr.ReferansBeyaz, false) }
+    : media;
+var plan = ArgsBuilder.Olustur(ayarlar, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar), "GECIS");
 for (var g = 0; g < plan.Gecisler.Count; g++)
 {
     var komut = string.Join(' ', plan.Gecisler[g].Select(a =>

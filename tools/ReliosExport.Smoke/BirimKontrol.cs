@@ -6,7 +6,7 @@ using ReliosExport.Core.Ayarlar;
 /// H.264 seviye hesabı (beklenenler x264'ün kendi seviye seçimiyle 552 durumda doğrulandı),
 /// NVENC ve x264 komutunda seviye / tampon / Baseline ve programın veri klasörü seçimi.
 /// </summary>
-internal static class BirimKontrol
+internal static partial class BirimKontrol
 {
     private static int _ok;
     private static int _fark;
@@ -35,6 +35,7 @@ internal static class BirimKontrol
         Calinabilirlik();
         Sinirlar013();
         OnerilenAyarlar();
+        HdrDonusumu();
         Console.WriteLine();
         Console.WriteLine($"Birim kontrol: {_ok + _fark} kontrol, {_fark} fark.");
         return _fark == 0 ? 0 : 1;

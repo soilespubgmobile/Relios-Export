@@ -2,11 +2,13 @@
 """Relios Export TikTok ciktisinin saglamlik kontrolu (kaynakla karsilastirarak).
 
 Kullanim: python -I saglamlik_kontrol.py <kaynak> <cikti.mp4> <matris> <aralik> <ses 1/0>
-          [--boyut GxY|kaynak] [--fps N/D|kaynak] [--oran kirp|kenar|esnet]
+          [--boyut GxY|kaynak] [--fps N/D|kaynak] [--oran kirp|kenar|esnet] [--hdr pq|hlg [--primer bt2020]]
 
 matris / aralik: kaynagin GERCEK renk matrisi ve araligi (deneme kaynagi uretilirken bilinir).
 --boyut / --fps: ayarlardaki hedef (varsayilan TikTok: 1216x2160, 30000/1001). "kaynak": kaynakla ayni,
 kirpma yok.
+--hdr: kaynak HDR (program SDR'ye cevirir): referans kare programdan bagimsiz donusumle (hdr_renk.py, numpy; en parlak
+yer kaynagin butun karelerinden olculur) uretilir, sonra ayni olcekleme.
 Kontroller: hatasiz cozulme, dondurme bilgisi, ses var/yok, sure, kare sayisi,
 ses-goruntu suresi ve baslangici, renk + kirpma (bagimsiz hesaplanan referans kareyle).
 """
@@ -199,7 +201,48 @@ if ORAN == "kenar" and BOYUT != "kaynak":
 else:
     chain.append(f"scale={W}:{H}:flags=lanczos:in_color_matrix={matris}:in_range={aralik}")
 chain += ["format=gbrp", r"select=eq(n\,15)", f"scale={SW}:{SH}:flags=area", "format=rgb24"]
-ref = rgb_kare(kaynak, ",".join(chain))
+HDR = SECENEK.get("--hdr")
+
+
+def hdr_referans():
+    """HDR kaynak: kare hizi + kirpma sonrasi kareler (kayan noktali R'G'B'), en parlak yer butun karelerden, 15. kare
+    programdan bagimsiz SDR'ye cevrilip ayni olceklemeden gecirilir."""
+    import os
+    import numpy as np
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import hdr_renk
+    on = ([] if FPS_METNI == "kaynak" else [f"fps={FPS_METNI}"]) + (["crop=%d:%d:%d:%d" % crop] if crop else [])
+    cw, ch = (crop[0], crop[1]) if crop else (gw, gh)
+    mat = "bt709" if sv.get("color_space") == "bt709" else "bt2020"
+    rng = "pc" if sv.get("color_range") == "pc" else "tv"
+    vf = ",".join(on + [f"scale=in_color_matrix={mat}:in_range={rng}:flags=lanczos+accurate_rnd+full_chroma_int", "format=gbrpf32le"])
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-nostdin", "-i", kaynak, "-map", "0:v:0", "-vf", vf, "-f", "rawvideo", "-"],
+                         stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    boy, n, tepe, kare = cw * ch * 12, 0, 0.0, None
+    primer = hdr_renk.primer_coz(SECENEK.get("--primer", "bt2020"))
+    while True:
+        b = p.stdout.read(boy)
+        if len(b) < boy:
+            break
+        a = np.frombuffer(b, np.float32).reshape(3, ch, cw)
+        rgb = np.stack([a[2], a[0], a[1]], -1).astype(np.float64)
+        tepe = max(tepe, hdr_renk.tepe(rgb, HDR, primer))
+        if n == 15:
+            kare = rgb
+        n += 1
+    p.wait()
+    if kare is None:
+        return None
+    sdr = hdr_renk.sdr(kare, HDR, tepe, primer).astype(np.float32)
+    son = [f"scale={W}:{H}:flags=lanczos", "format=gbrp", f"scale={SW}:{SH}:flags=area", "format=rgb24"]
+    r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "gbrpf32le", "-s", f"{cw}x{ch}",
+                        "-i", "-", "-vf", ",".join(son), "-frames:v", "1", "-f", "rawvideo", "-"],
+                       input=np.stack([sdr[..., 1], sdr[..., 2], sdr[..., 0]]).tobytes(), capture_output=True)
+    print(f"HDR referans: {HDR}, en parlak yer {tepe:.3f} (referans beyaza göre), {n} kare")
+    return r.stdout if r.returncode == 0 and len(r.stdout) == SW * SH * 3 else None
+
+
+ref = hdr_referans() if HDR and ORAN != "kenar" else rgb_kare(kaynak, ",".join(chain))
 en_iyi = None
 if ref:
     # Kare hizi donusumunde ilk karenin zamanina gore +-1 kare kayma olabilir (senkron ayrica olculur).
@@ -210,6 +253,8 @@ if ref:
             if en_iyi is None or m < en_iyi:
                 en_iyi = m
 kirp = "kırpma %dx%d+%d+%d" % crop if crop else ("siyah kenar" if ORAN == "kenar" else "kırpma yok")
+if HDR:
+    kirp += f", HDR ({HDR}) → SDR bağımsız dönüşümle"
 chk(f"Renk ve kırpma ({kirp})", f"ortanca ≤ {ORTANCA_ESIK}, %90 ≤ {P90_ESIK}",
     "hesaplanamadı" if en_iyi is None else f"ortanca {en_iyi[0]}, %90 {en_iyi[1]}",
     en_iyi is not None and en_iyi[0] <= ORTANCA_ESIK and en_iyi[1] <= P90_ESIK)

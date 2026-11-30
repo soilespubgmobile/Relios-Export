@@ -404,6 +404,10 @@ public static class ArgsBuilder
             filters.Add("fps=" + v.KareHizi);
         }
 
+        // HDR (PQ / HLG) kaynak önce SDR'ye (BT.709) çevrilir: kaynağın boyutunda, kırpmadan sonra, ölçeklemeden önce
+        // (sonuç kayan noktalı R'G'B'; ardından gelen ölçekleme YUV BT.709'a çevirir). SDR kaynakta boş.
+        var hdr = HdrZinciri(a, media);
+
         // Ölçekleme + renk: Limited (TV) aralık, BT.709 matris. Etiketsiz kaynakta ffmpeg BT.601 varsayar;
         // HD görüntüde bu renkleri kaydırır. Bu yüzden etiketsiz HD kaynak BT.709 kabul edilir.
         var flags = "flags=" + v.Olcekleme + (v.HassasYuvarlama ? "+accurate_rnd+full_chroma_int" : string.Empty);
@@ -414,6 +418,7 @@ public static class ArgsBuilder
         {
             // Boyut aynı kalır (kare piksele açılır, çift sayıya yuvarlanır; geçmeli 4:2:0'da yükseklik 4'ün katına);
             // yalnızca renk dönüşür.
+            filters.AddRange(hdr);
             filters.Add($"scale=trunc(iw*sar/2)*2:trunc(ih/{kat})*{kat}:{flags}:{renk}");
         }
         else
@@ -423,20 +428,22 @@ public static class ArgsBuilder
             switch (v.Oran)
             {
                 case OranUyumu.OrtadanKirp:
-                    var crop = PlanCrop(media, HedefOran(w, h));
-                    if (crop.IsNeeded)
+                    if (KirpmaSuzgeci(a, media) is { } kirp)
                     {
-                        filters.Add(string.Create(Inv, $"crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y}"));
+                        filters.Add(kirp);
                     }
 
+                    filters.AddRange(hdr);
                     filters.Add(string.Create(Inv, $"scale={w}:{h}:{flags}:{renk}"));
                     break;
                 case OranUyumu.KenarEkle:
+                    filters.AddRange(hdr);
                     filters.Add(string.Create(Inv,
                         $"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:{flags}:{renk}"));
                     filters.Add(string.Create(Inv, $"pad={w}:{h}:-1:-1:color=black"));
                     break;
                 default:
+                    filters.AddRange(hdr);
                     if (OnOlcek(media.DisplayWidth, media.DisplayHeight, w, h, v.Olcekleme) is { } on)
                     {
                         // Önce küçülen boyut (renk dönüşümsüz), sonra büyütme ve renk.
@@ -455,6 +462,40 @@ public static class ArgsBuilder
         // tek başına etiketsiz kaynakta işe yaramıyor.
         filters.Add("setparams=color_primaries=bt709:color_trc=bt709");
         return filters;
+    }
+
+    /// <summary>
+    /// Ortadan kırpmanın süzgeci (çıktının oranı kaynağınkinden farklıysa; ör. 16:9 → 9:16); kırpılmayacaksa null.
+    /// HDR ölçümü de yalnızca çıktıda kalan yeri ölçer.
+    /// </summary>
+    public static string? KirpmaSuzgeci(ProfilAyarlari a, MediaInfo media)
+    {
+        var v = a.Video;
+        if (v.Cozunurluk == CozunurlukModu.Kaynak || v.Oran != OranUyumu.OrtadanKirp)
+        {
+            return null;
+        }
+
+        var kat = YukseklikKati(a, media);
+        var crop = PlanCrop(media, HedefOran(v.Genislik - (v.Genislik % 2), v.Yukseklik - (v.Yukseklik % kat)));
+        return crop.IsNeeded ? string.Create(Inv, $"crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y}") : null;
+    }
+
+    /// <summary>
+    /// HDR kaynağın SDR'ye dönüşümü (<see cref="Hdr.DonusumZinciri"/>); SDR kaynakta boş. Dönüşüm dışa aktarmada hazırlanır
+    /// (<see cref="MediaInfo.HdrPlani"/>: tablolar, ölçülen tepe); hazırlanmadıysa hata: HDR kaynak hiçbir zaman
+    /// çevrilmeden kodlanmaz.
+    /// </summary>
+    private static List<string> HdrZinciri(ProfilAyarlari a, MediaInfo media)
+    {
+        if (!media.IsHdr)
+        {
+            return [];
+        }
+
+        var plan = media.HdrPlani
+                   ?? throw new InvalidOperationException("HDR kaynağın SDR'ye dönüşümü hazırlanmadı (MediaInfo.HdrPlani).");
+        return Hdr.DonusumZinciri(media, plan, a.Video.Olcekleme);
     }
 
     /// <summary>

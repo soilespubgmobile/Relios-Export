@@ -75,8 +75,26 @@ public sealed record MediaInfo(
     /// <summary>Kaynakta renk matrisi etiketi yoksa true (ffprobe "unknown" ya da hiç yazmaz).</summary>
     public bool ColorSpaceUnknown => ColorSpace is null or "" or "unknown" or "unspecified" or "reserved";
 
-    /// <summary>HDR (PQ / HLG) kaynak mı.</summary>
-    public bool IsHdr => ColorTransfer is "smpte2084" or "arib-std-b67";
+    /// <summary>Kaynağın renk primerleri (ffprobe adı: bt709, bt2020, smpte432...); yoksa null.</summary>
+    public string? ColorPrimaries { get; init; }
+
+    /// <summary>HDR aktarımı (PQ / HLG; <see cref="ColorTransfer"/>'dan).</summary>
+    public HdrAktarim HdrAktarimi => Hdr.AktarimCoz(ColorTransfer);
+
+    /// <summary>HDR (PQ / HLG) kaynak mı: program SDR'ye çevirir (<see cref="Hdr"/>).</summary>
+    public bool IsHdr => HdrAktarimi != HdrAktarim.Yok;
+
+    /// <summary>
+    /// Aktarım karelerden okundu: akışın bilgisi (VUI) SDR (ör. "bt2020-10") diyor, kareler HLG (H.265'in "alternative
+    /// transfer characteristics" SEI'si: yayın ve bazı kameralar HLG'yi böyle işaretler).
+    /// </summary>
+    public bool HdrKareden { get; init; }
+
+    /// <summary>Dolby Vision profili (yapılandırma kaydından, ör. 8 = iPhone HDR); Dolby Vision yoksa null.</summary>
+    public int? DolbyVisionProfili { get; init; }
+
+    /// <summary>HDR dönüşümü için dışa aktarmada hazırlanan bilgi (tablolar, ölçülen tepe); hazırlanmadıysa null.</summary>
+    public HdrPlani? HdrPlani { get; init; }
 
     /// <summary>Döndürme uygulandıktan sonraki görüntü genişliği (piksel).</summary>
     public int DisplayWidth => Rotation is 90 or 270 ? Height : Width;
@@ -93,12 +111,91 @@ public static class MediaProbe
     /// Videoyu okur. Okunamazsa (bozuk, yarım kopyalanmış, silinmiş dosya) <see cref="FfmpegHatasi"/>: Türkçe açıklama
     /// (<see cref="HataAciklamasi"/>) + ffprobe'un son satırları; tam çıktısı hata günlüğüne yazılır.
     /// </summary>
-    public static async Task<MediaInfo> ProbeAsync(string ffprobePath, string inputPath, CancellationToken ct) =>
-        Parse(await RunProbeAsync(ffprobePath, inputPath, ct));
+    public static async Task<MediaInfo> ProbeAsync(string ffprobePath, string inputPath, CancellationToken ct)
+    {
+        var info = Parse(await RunProbeAsync(ffprobePath, ProbeArgumanlari(inputPath), ct));
+        if (KareRengiGerekir(info))
+        {
+            // Akış HDR demiyor ama 10 bit / BT.2020: aktarım kareden okunur (H.265'in ATC SEI'si yalnızca karelerde).
+            try
+            {
+                info = KareRengiUygula(info, await RunProbeAsync(ffprobePath, KareArgumanlari(inputPath), ct));
+            }
+            catch (Exception ex) when (ex is FfmpegHatasi or JsonException or InvalidOperationException)
+            {
+                // Kare okunamadıysa akışın bilgisi kalır.
+            }
+        }
+
+        return info;
+    }
 
     /// <summary>Okuma komutunun bağımsız değişkenleri (hata günlüğünde de yazar).</summary>
     public static IReadOnlyList<string> ProbeArgumanlari(string inputPath) =>
         ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", inputPath];
+
+    /// <summary>İlk karelerin renk bilgisi (ilk 10 paket çözülür).</summary>
+    public static IReadOnlyList<string> KareArgumanlari(string inputPath) =>
+    [
+        "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#10",
+        "-show_entries", "frame=color_transfer,color_primaries,color_space,color_range", "-print_format", "json", inputPath,
+    ];
+
+    /// <summary>
+    /// Akış HDR demiyor ama kaynak HDR olabilir (10 / 12 / 16 bit, BT.2020 primerleri ya da BT.2020 aktarımı): kareye bakılır.
+    /// 8 bit BT.709 kaynakta (OBS kaydı, telefonların SDR videosu, TikTok) bakılmaz.
+    /// </summary>
+    public static bool KareRengiGerekir(MediaInfo m)
+    {
+        if (m.IsHdr)
+        {
+            return false;
+        }
+
+        var p = m.PikselBicimi ?? string.Empty;
+        var yuksekBit = p.Contains("10", StringComparison.Ordinal) || p.Contains("12", StringComparison.Ordinal)
+                        || p.Contains("16", StringComparison.Ordinal) || p.StartsWith("p01", StringComparison.Ordinal);
+        return yuksekBit || m.ColorPrimaries is "bt2020" || m.ColorTransfer is "bt2020-10" or "bt2020-12";
+    }
+
+    /// <summary>
+    /// Kare bilgisi HDR diyorsa (PQ / HLG) aktarım ondan; primer, matris ve aralık akışta yoksa onlar da. Değilse değişmez.
+    /// </summary>
+    public static MediaInfo KareRengiUygula(MediaInfo m, string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("frames", out var kareler) || kareler.ValueKind != JsonValueKind.Array)
+        {
+            return m;
+        }
+
+        foreach (var k in kareler.EnumerateArray())
+        {
+            var aktarim = ReadString(k, "color_transfer");
+            if (Hdr.AktarimCoz(aktarim) == HdrAktarim.Yok)
+            {
+                if (aktarim is null or "unknown" or "unspecified" or "reserved")
+                {
+                    continue;
+                }
+
+                return m;
+            }
+
+            return m with
+            {
+                ColorTransfer = aktarim,
+                HdrKareden = true,
+                ColorPrimaries = Bilinmiyor(m.ColorPrimaries) ? ReadString(k, "color_primaries") ?? m.ColorPrimaries : m.ColorPrimaries,
+                ColorSpace = Bilinmiyor(m.ColorSpace) ? ReadString(k, "color_space") ?? m.ColorSpace : m.ColorSpace,
+                ColorRange = Bilinmiyor(m.ColorRange) ? ReadString(k, "color_range") ?? m.ColorRange : m.ColorRange,
+            };
+        }
+
+        return m;
+
+        static bool Bilinmiyor(string? s) => s is null or "" or "unknown" or "unspecified" or "reserved";
+    }
 
     /// <summary>ffprobe çıkış kodu 0 değilse fırlatılan hata: Türkçe açıklama ilk satırda, ardından son 8 satır.</summary>
     public static FfmpegHatasi OkumaHatasi(string stderr, int kod)
@@ -109,7 +206,7 @@ public static class MediaProbe
         return new FfmpegHatasi(aciklama + Environment.NewLine + string.Join(Environment.NewLine, son), cikti);
     }
 
-    private static async Task<string> RunProbeAsync(string ffprobePath, string inputPath, CancellationToken ct)
+    private static async Task<string> RunProbeAsync(string ffprobePath, IReadOnlyList<string> argumanlar, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(ffprobePath)
         {
@@ -121,7 +218,7 @@ public static class MediaProbe
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
-        foreach (var a in ProbeArgumanlari(inputPath))
+        foreach (var a in argumanlar)
         {
             psi.ArgumentList.Add(a);
         }
@@ -179,6 +276,8 @@ public static class MediaProbe
             ReadString(v, "color_range"))
         {
             SesAkislari = sesler,
+            ColorPrimaries = ReadString(v, "color_primaries"),
+            DolbyVisionProfili = ReadDolbyVision(v),
             VideoCodec = ReadString(v, "codec_name"),
             VideoProfil = ReadString(v, "profile"),
             PikselBicimi = ReadString(v, "pix_fmt"),
@@ -192,7 +291,7 @@ public static class MediaProbe
     /// <summary>Yalnızca ses içeren bir dosyayı (ör. aynı adlı WAV) okur; ses yoksa null.</summary>
     public static async Task<SesAkisi?> ProbeAudioAsync(string ffprobePath, string path, CancellationToken ct)
     {
-        var json = await RunProbeAsync(ffprobePath, path, ct);
+        var json = await RunProbeAsync(ffprobePath, ProbeArgumanlari(path), ct);
         using var doc = JsonDocument.Parse(json);
         foreach (var s in doc.RootElement.GetProperty("streams").EnumerateArray())
         {
@@ -267,6 +366,26 @@ public static class MediaProbe
         }
 
         return (1, 1);
+    }
+
+    /// <summary>Dolby Vision yapılandırma kaydının profili ("DOVI configuration record", dv_profile); yoksa null.</summary>
+    private static int? ReadDolbyVision(JsonElement v)
+    {
+        if (!v.TryGetProperty("side_data_list", out var sdl) || sdl.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        foreach (var sd in sdl.EnumerateArray())
+        {
+            if (sd.ValueKind == JsonValueKind.Object && sd.TryGetProperty("dv_profile", out var p)
+                && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var profil))
+            {
+                return profil;
+            }
+        }
+
+        return null;
     }
 
     private static int ReadRotation(JsonElement v)
