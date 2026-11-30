@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -315,6 +316,68 @@ internal static class UctanUca
         var ttBoyut = ttSatir?.OutputPath is { } ttYol && File.Exists(ttYol) ? new FileInfo(ttYol).Length : (long?)null;
         Kontrol("TikTok: dosya \"en çok\" tahmininin altında", $"<= {ttEnCok?.ToString() ?? "?"} bayt", ttBoyut,
             ttBoyut is { } tb && ttEnCok is { } te && tb <= te);
+
+        // ------------------------------------------------------------------ 6c. Instagram varsayılanıyla kodlama (0.17.0)
+        Bolum("6c. Instagram varsayılanı (x264 veryslow CRF 23, en çok 12000 kb/s, 2 B-kare, yarım saniyede anahtar kare, FDK AAC 192 kb/s 48 kHz) ile kodlama");
+        w.RbInstagram.IsChecked = true;
+        await Task.Delay(300);
+        var igAyar = w.KontrolAyarlari;
+        Esit("Instagram: ayarlar fabrika ayarı", AyarDosyasi.Yaz(Varsayilanlar.Instagram()), AyarDosyasi.Yaz(igAyar));
+        Esit("Instagram x264 (varsayılan)", "X264 Crf 23 veryslow high kaynak · ref 4 · B-kare 2 · en yüksek 12000 · tampon 24000",
+            $"{igAyar.Video.Kodlayici} {igAyar.Video.X264.Mod} {igAyar.Video.X264.Crf} {igAyar.Video.X264.OnAyar} {igAyar.Video.X264.Profil} {igAyar.Video.X264.Seviye} · ref {igAyar.Video.X264.Ref} · B-kare {igAyar.Video.X264.BKare} · en yüksek {igAyar.Video.X264.VbvMaks} · tampon {igAyar.Video.X264.VbvTampon}");
+        Esit("Instagram anahtar kare (varsayılan)", "Kare30 15 False", $"{igAyar.AnahtarKare.Birim} {igAyar.AnahtarKare.EnBuyuk} {igAyar.AnahtarKare.AcikGop}");
+        Esit("Instagram sesi (varsayılan)", "FdkAac 48000 192", $"{igAyar.Ses.Kodlayici} {igAyar.Ses.OrnekHizi} {igAyar.Ses.Fdk.BitHizi}");
+        Esit("Instagram: LUFS eşitleme varsayılan açık", true, igAyar.Ses.Esitleme);
+        if (await Tikla(w.BtnClear, "Temizle"))
+        {
+            Esit("Liste boş", 0, w.KontrolSatirlar.Count);
+        }
+
+        w.KontrolEkle(M("ses_var.mp4"));
+        await Task.Delay(2000);
+        var igTahmin = Durum("ses_var.mp4");
+        Kontrol("Instagram: bekleyen satırda en çok boyut (CRF + en yüksek 12000 kb/s)", "Bekliyor · en çok … MB", igTahmin,
+            igTahmin.StartsWith("Bekliyor · en çok ", StringComparison.Ordinal) && igTahmin.EndsWith(" MB", StringComparison.Ordinal));
+        var igBekleyen = Satir("ses_var.mp4");
+        var igEnCok = igBekleyen is { Medya: { } igMedya }
+            ? BoyutTahmini.Hesapla(igAyar, igMedya, ArgsBuilder.SesSec(igAyar.Ses, igMedya, igBekleyen.Path))?.Bayt
+            : null;
+        var igSeviye = igBekleyen?.Medya is { } igM ? ArgsBuilder.X264Seviyesi(igAyar, igM) : "?";
+        if (await Tikla(w.BtnStart, "Başlat"))
+        {
+            await Bitir("Instagram dışa aktarma (x264)", 600);
+        }
+
+        var igSatir = Satir("ses_var.mp4");
+        Esit("Instagram: durum", ItemState.Done, igSatir?.State);
+        Esit("Instagram: çıktı adı", "ses_var_Instagram.mov", Path.GetFileName(igSatir?.OutputPath));
+        Kontrol("Instagram: satırda -14,0 LUFS", "… · -14,0 LUFS", igSatir?.Status,
+            igSatir?.Status?.Contains("-14,0 LUFS", StringComparison.Ordinal) == true);
+        var igCikti = await Incele(igSatir?.OutputPath);
+        Esit("Instagram: video (H.264 High)", "h264 High", $"{igCikti?.VideoCodec} {igCikti?.VideoProfil}");
+        Esit("Instagram: seviye (programın hesabı)", igSeviye.Replace(".", string.Empty, StringComparison.Ordinal), igCikti?.VideoSeviye?.ToString(CultureInfo.InvariantCulture));
+        Esit("Instagram: ses (FDK AAC, 48 kHz, stereo)", "aac 48000 2",
+            igCikti?.SesAkislari is [var i1] ? $"{i1.Codec} {i1.OrnekHizi} {i1.Kanal}" : "ses izi sayısı " + igCikti?.SesAkislari.Count);
+        Kontrol("Instagram: süre (12 sn)", "12 ± 0,2", igCikti?.DurationSeconds, igCikti is { } ic && Math.Abs(ic.DurationSeconds - 12) <= 0.2);
+        var igBoyut = igSatir?.OutputPath is { } igYol && File.Exists(igYol) ? new FileInfo(igYol).Length : (long?)null;
+        Kontrol("Instagram: dosya \"en çok\" tahmininin altında", $"<= {igEnCok?.ToString(CultureInfo.InvariantCulture) ?? "?"} bayt", igBoyut,
+            igBoyut is { } ib && igEnCok is { } ie && ib <= ie);
+        await Task.Delay(1500);
+        string? igDosyada;
+        try
+        {
+            using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json")));
+            var kok = doc.RootElement;
+            igDosyada = $"profiller: {string.Join(",", kok.GetProperty("profiller").EnumerateObject().Select(o => o.Name))} · profiller_ek: {string.Join(",", kok.GetProperty("profiller_ek").EnumerateObject().Select(o => o.Name))}";
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            igDosyada = "okunamadı: " + ex.Message;
+        }
+
+        Esit("ayarlar.json: Instagram eski sürümlerin okumadığı alanda (0.16.1 dosyayı yine okur)", "profiller: TikTok,YouTube · profiller_ek: Instagram", igDosyada);
+        w.RbTikTok.IsChecked = true;
+        await Task.Delay(300);
 
         // ------------------------------------------------------------------ 7. Temizle, ayar dosyası
         Bolum("7. Temizle; ayarlar diske yazıldı");

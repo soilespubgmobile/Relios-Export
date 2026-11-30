@@ -441,6 +441,7 @@ internal static class ArayuzTaramasi
                 return a;
             }),
             ("TikTok · x264 CRF 24 (en çok 8000 kb/s) · FDK AAC 44,1 kHz (varsayılan)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTok())),
+            ("Instagram · x264 CRF 23 (en çok 12000 kb/s) · FDK AAC 192 kb/s 48 kHz (varsayılan)", ExportProfileId.Instagram, () => Ozel(Varsayilanlar.Instagram())),
             ("TikTok · NVENC CBR · WAV (0.10.0'ın varsayılanı; GitHub'da ekran kartı yok: komut denetlenir)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTokNvenc())),
             ("TikTok · NVENC sabit kalite", ExportProfileId.TikTok, () =>
             {
@@ -464,14 +465,12 @@ internal static class ArayuzTaramasi
 
         async Task BaglamaGec(ExportProfileId profil, ProfilAyarlari a)
         {
-            if (profil == ExportProfileId.YouTube)
+            (profil switch
             {
-                w.RbYouTube.IsChecked = true;
-            }
-            else
-            {
-                w.RbTikTok.IsChecked = true;
-            }
+                ExportProfileId.YouTube => w.RbYouTube,
+                ExportProfileId.Instagram => w.RbInstagram,
+                _ => w.RbTikTok,
+            }).IsChecked = true;
 
             await Bosta(w);
             w.KontrolProfilYukle(a);
@@ -574,52 +573,8 @@ internal static class ArayuzTaramasi
         Esit2("Ondalık kutusunda nokta da ondalık ayırıcı", -3.5, w.KontrolAyarlari.Ses.Seviye);
         Esit2("Ondalık kutusunda Türkçe virgülle görünüyor", "-3,5", seviyeKutusu.Text);
 
-        // ------------------------------------------------------------------ 3. Varsayılan (onay penceresi)
-        Bolum("Varsayılan düğmesi: onay penceresi (Vazgeç / Varsayılana dön)");
-        var degisik = AyarDosyasi.Yaz(w.KontrolAyarlari);
-        var onay = await DiyalogAc<ConfirmDialog>(w, w.BtnVarsayilan);
-        Durumlu("Varsayılan: onay penceresi açıldı", onay is not null, "açıldı", "açılmadı");
-        if (onay is not null)
-        {
-            Esit2("Onay penceresinde varsayılan seçim \"Vazgeç\"", true, onay.BtnNo.IsDefault);
-            Bas(onay.BtnNo);
-            await Kapandi(w, onay);
-            Esit2("Vazgeç: ayarlar değişmedi", degisik, AyarDosyasi.Yaz(w.KontrolAyarlari));
-        }
-
-        onay = await DiyalogAc<ConfirmDialog>(w, w.BtnVarsayilan);
-        if (onay is not null)
-        {
-            Bas(onay.BtnYes);
-            await Kapandi(w, onay);
-            Esit2("Varsayılana dön: YouTube fabrika ayarları", AyarDosyasi.Yaz(Varsayilanlar.YouTube()), AyarDosyasi.Yaz(w.KontrolAyarlari));
-            await Task.Delay(300);
-            var kayitli = AyarDosyasiOku(ExportProfileId.YouTube);
-            Esit2("Varsayılana dön: ayar dosyasına da yazıldı", AyarDosyasi.Yaz(Varsayilanlar.YouTube()), kayitli);
-        }
-
-        // Her şey varsayılandayken düğme sönük (yeniden tıklanmaz); bir ayar değişince tıklanır, geri alınınca yine sönük.
-        await Bosta(w);
-        Esit2("Varsayılan: ayarlar fabrika ayarındayken düğme sönük", false, w.BtnVarsayilan.IsEnabled);
-        Esit2("Varsayılan: sönükken ipucu nedenini söylüyor", "Ayarlar zaten bu profilin fabrika ayarında", w.BtnVarsayilan.ToolTip as string);
-        var fabrikaSeviye = Varsayilanlar.YouTube().Ses.Seviye;
-        w.KontrolAyarlari.Ses.Seviye = fabrikaSeviye + 1;
-        await Bosta(w);
-        Esit2("Varsayılan: bir ayar değişince düğme tıklanır", true, w.BtnVarsayilan.IsEnabled);
-        Esit2("Varsayılan: tıklanırken ipucu", "Bu profilin ayarlarını fabrika ayarına döndür", w.BtnVarsayilan.ToolTip as string);
-        w.KontrolAyarlari.Ses.Seviye = fabrikaSeviye;
-        await Bosta(w);
-        Esit2("Varsayılan: ayar fabrika değerine geri alınınca yine sönük", false, w.BtnVarsayilan.IsEnabled);
-        w.KontrolAyarlari.AnahtarKare.AcikGop = !w.KontrolAyarlari.AnahtarKare.AcikGop;
-        await Bosta(w);
-        Esit2("Varsayılan: anahtar kare ayarı değişince de tıklanır", true, w.BtnVarsayilan.IsEnabled);
-        w.KontrolAyarlari.AnahtarKare.AcikGop = !w.KontrolAyarlari.AnahtarKare.AcikGop;
-        w.KontrolAyarlari.Video.X264.QpMax = (w.KontrolAyarlari.Video.X264.QpMax ?? 50) - 1;
-        await Bosta(w);
-        Esit2("Varsayılan: pencerelerdeki (x264) bir ayar değişince de tıklanır", true, w.BtnVarsayilan.IsEnabled);
-        w.KontrolAyarlari.Video.X264.QpMax = Varsayilanlar.YouTube().Video.X264.QpMax;
-        await Bosta(w);
-        Esit2("Varsayılan: hepsi geri alınınca sönük", false, w.BtnVarsayilan.IsEnabled);
+        // ------------------------------------------------------------------ 3. Varsayılan (düğme, menü, onaylar)
+        await VarsayilaniDene();
 
         // ------------------------------------------------------------------ 4. Ön ayarlar
         await OnAyarlariDene();
@@ -652,6 +607,334 @@ internal static class ArayuzTaramasi
 
         void Esit2(string ad, object? beklenen, object? sonuc) =>
             Kontrol(ad, beklenen, sonuc, Equals(beklenen?.ToString(), sonuc?.ToString()));
+
+        // ------------------------------------------------------------------ Varsayılan menüsü
+        async Task VarsayilaniDene()
+        {
+            Bolum("Varsayılan menüsü: farkların adları ve değerleri");
+
+            // Her ayarın arayüzde bir adı var: bütün ayarlar değiştirilince (sayı +1, açık / kapalı tersine, metin
+            // değişince, boş değer doldurulunca) fark listesinde yol değil ad görünür.
+            static void HepsiniDegistir(System.Text.Json.Nodes.JsonNode? n)
+            {
+                if (n is not System.Text.Json.Nodes.JsonObject o)
+                {
+                    return;
+                }
+
+                foreach (var ad in o.Select(p => p.Key).ToList())
+                {
+                    switch (o[ad])
+                    {
+                        case System.Text.Json.Nodes.JsonObject alt:
+                            HepsiniDegistir(alt);
+                            break;
+                        case null:
+                            o[ad] = 1;
+                            break;
+                        case System.Text.Json.Nodes.JsonValue v:
+                            o[ad] = v.GetValueKind() switch
+                            {
+                                JsonValueKind.True => false,
+                                JsonValueKind.False => true,
+                                JsonValueKind.Number => v.GetValue<double>() + 1,
+                                _ => v.GetValue<string>() + "x",
+                            };
+                            break;
+                    }
+                }
+            }
+
+            var degismis = System.Text.Json.Nodes.JsonNode.Parse(AyarDosyasi.Yaz(Varsayilanlar.TikTok()))!;
+            HepsiniDegistir(degismis);
+            var hepsi = AyarFarklari.BulMetinden(degismis.ToJsonString(), AyarDosyasi.Yaz(Varsayilanlar.TikTok()));
+            Esit2("Bütün ayarlar değişince: arayüzde adı olmayan ayar", "yok",
+                hepsi.Where(f => !AyarFarklari.AdiVar(f.Yol) || f.Ad == f.Yol).Select(f => f.Yol).DefaultIfEmpty("yok").Aggregate((x, y) => x + ", " + y));
+            Esit2("Bütün ayarlar değişince: farklı ayar sayısı (video 10 + x264 65 + NVENC 23 + ses 14 + FDK 11 + anahtar kare 6)", 129, hepsi.Count);
+            Esit2("Sürüm fark sayılmaz", false, hepsi.Any(f => f.Yol == "Surum"));
+            foreach (var (ad, x, y) in new[]
+                     {
+                         ("YouTube / TikTok", Varsayilanlar.YouTube(), Varsayilanlar.TikTok()),
+                         ("Instagram / YouTube", Varsayilanlar.Instagram(), Varsayilanlar.YouTube()),
+                         ("TikTok NVENC / TikTok", Varsayilanlar.TikTokNvenc(), Varsayilanlar.TikTok()),
+                         ("CapCut / Mobil", Varsayilanlar.OnerilenCapCut(), Varsayilanlar.OnerilenMobil()),
+                     })
+            {
+                var fl = AyarFarklari.Bul(x, y);
+                Esit2($"Farklar ({ad}): adı olmayan yok", "yok", fl.Where(f => f.Ad == f.Yol).Select(f => f.Yol).DefaultIfEmpty("yok").Aggregate((p1, p2) => p1 + ", " + p2));
+                Durumlu($"Farklar ({ad}): değerler yazılı", fl.All(f => f.Simdi.Length > 0 && f.Diger.Length > 0 && f.Simdi != f.Diger), "yazılı", string.Join(" | ", fl.Select(f => f.Metin)));
+            }
+
+            var fa = Varsayilanlar.TikTok();
+            var fb = Varsayilanlar.TikTok();
+            Esit2("Aynı ayarlar: fark yok", 0, AyarFarklari.Bul(fa, fb).Count);
+            fa.Video.X264.Crf = 22;
+            fa.Ses.Kodlayici = SesKodlayici.Wav;
+            fa.Ses.Sinirlayici = false;
+            fa.Ses.Seviye = -2.5;
+            fa.Ses.OrnekHizi = null;
+            fa.Video.X264.VbvMaks = null;
+            fa.Video.X264.OnAyar = "placebo";
+            fa.AnahtarKare.EnBuyuk = 4.5;
+            fa.Video.Kap = KapBicimi.Mp4;
+            var fl2 = AyarFarklari.Bul(fa, fb);
+            string Fk(string yol) => fl2.FirstOrDefault(f => f.Yol == yol)?.Metin ?? "fark yok";
+            Esit2("Fark: sayı (varsayılandaki → şu anki)", "x264 · CRF: 24 → 22", Fk("Video.X264.Crf"));
+            Esit2("Fark: liste seçeneği adıyla", "Ses · Kodlayıcı: FDK AAC → WAV (PCM, kayıpsız)", Fk("Ses.Kodlayici"));
+            Esit2("Fark: açık / kapalı", "Ses · Tepe sınırlayıcı: açık → kapalı", Fk("Ses.Sinirlayici"));
+            Esit2("Fark: Türkçe ondalık", "Ses · Değişim (dB): 0 → -2,5", Fk("Ses.Seviye"));
+            Esit2("Fark: boş seçenek listedeki adıyla", "Ses · Örnekleme hızı: 44,1 kHz → Kaynakla aynı", Fk("Ses.OrnekHizi"));
+            Esit2("Fark: boş kutu (yok), sayı kutudaki gibi", "x264 · En yüksek bit hızı (kb/s): 8000 → yok", Fk("Video.X264.VbvMaks"));
+            Esit2("Fark: x264 hız ayarı listedeki adıyla", "x264 · Hız ayarı (preset): veryslow → placebo (en yavaş)", Fk("Video.X264.OnAyar"));
+            Esit2("Fark: anahtar kare ondalık", "Anahtar kare · En fazla: 10 → 4,5", Fk("AnahtarKare.EnBuyuk"));
+            Esit2("Fark: dosya biçimi", "Dosya biçimi: MOV → MP4", Fk("Video.Kap"));
+            Esit2("Fark sayısı", 9, fl2.Count);
+            Esit2("Dönüş metni (şu anki → varsayılandaki)", "x264 · CRF: 22 → 24", fl2.First(f => f.Yol == "Video.X264.Crf").DonusMetni);
+            Esit2("Fark sırası ayar dosyasındaki gibi (video, ses, anahtar kare)",
+                "Video.Kap,Video.X264.OnAyar,Video.X264.Crf,Video.X264.VbvMaks,Ses.Seviye,Ses.OrnekHizi,Ses.Kodlayici,Ses.Sinirlayici,AnahtarKare.EnBuyuk",
+                string.Join(",", fl2.Select(f => f.Yol)));
+
+            Bolum("Varsayılan: düğme, menü (Varsayılana dön / Şu anki ayarları varsayılan yap / Fabrika ayarına dön), onaylar");
+            var dosya = w.KontrolAyarDosyasi;
+            var id = ExportProfileId.YouTube;
+            var fabrika = AyarDosyasi.Yaz(Varsayilanlar.YouTube());
+            dosya.KendiVarsayilaniSil(id);
+            w.KontrolVarsayilanlariUnut();
+
+            string Simdi() => AyarDosyasi.Yaz(w.KontrolAyarlari);
+            string DugmeYazisi() => w.VarsayilanYazisi.Text;
+            string? Ipucu(FrameworkElement e) => e.ToolTip as string;
+            int FarkSayisi() => AyarFarklari.Bul(w.KontrolAyarlari, dosya.Varsayilan(id)).Count;
+
+            async Task<bool> MenuAc()
+            {
+                if (w.VarsayilanMenusu.IsOpen)
+                {
+                    w.VarsayilanMenusu.IsOpen = false;
+                    await Bosta(w);
+                }
+
+                Bas(w.BtnVarsayilan);
+                await Bosta(w);
+                return w.VarsayilanMenusu.IsOpen;
+            }
+
+            // Bölüm 2'den kalan ayarlar (gecikme 300 ms, değişim -3,5 dB ve 180×320) fabrika ayarından farklı.
+            await Bosta(w);
+            var ilkFark = FarkSayisi();
+            Durumlu("Ayarlar fabrika ayarından farklı (bölüm 2'den)", ilkFark > 0, "farklı", "aynı");
+            Esit2("Düğme: fark sayısı", $"Varsayılan · {ilkFark} fark", DugmeYazisi());
+            Esit2("Düğme: farklıyken kehribar (Tag)", "Farkli", w.BtnVarsayilan.Tag);
+            Esit2("Düğme: farklıyken nokta görünür", Visibility.Visible, w.VarsayilanNokta.Visibility);
+            Esit2("Düğme: farklıyken onay işareti gizli", Visibility.Collapsed, w.VarsayilanTamam.Visibility);
+            var farklar = AyarFarklari.Bul(w.KontrolAyarlari, Varsayilanlar.YouTube());
+            Esit2("Farklar: her ayarın arayüzde bir adı var", string.Empty, string.Join(", ", farklar.Where(f => f.Ad == f.Yol).Select(f => f.Yol)));
+            Esit2("Farklar: gecikme adıyla ve değerleriyle", "Ses · Gecikme (ms): 0 → 300", farklar.FirstOrDefault(f => f.Yol == "Ses.Gecikme")?.Metin);
+            Esit2("Farklar: değişim Türkçe ondalıkla", "Ses · Değişim (dB): 0 → -3,5", farklar.FirstOrDefault(f => f.Yol == "Ses.Seviye")?.Metin);
+            Esit2("Farklar: liste seçeneği adıyla (boyut)", "Boyut: Kaynakla aynı → Hedef boyut", farklar.FirstOrDefault(f => f.Yol == "Video.Cozunurluk")?.Metin);
+
+            Durumlu("Menü açıldı", await MenuAc(), "açık", "kapalı");
+            Esit2("Menü: hangi varsayılan", "YouTube varsayılanı: fabrika ayarı (programın önerdiği)", w.VarsayilanBilgi.Text);
+            Durumlu("Menü: farklar yazılı (gecikme)", w.VarsayilanFark.Text.Contains("• Ses · Gecikme (ms): 0 → 300", StringComparison.Ordinal), "yazılı", w.VarsayilanFark.Text);
+            Esit2("Menü: Varsayılana dön tıklanır", true, w.BtnVarsayilanaDon.IsEnabled);
+            Esit2("Menü: Şu anki ayarları varsayılan yap tıklanır", true, w.BtnVarsayilanYap.IsEnabled);
+            Esit2("Menü: kendi varsayılan yokken Fabrika ayarına dön sönük", false, w.BtnFabrikayaDon.IsEnabled);
+            Durumlu("Menü: Fabrika ayarına dön sönükken ipucu nedenini söylüyor", Ipucu(w.BtnFabrikayaDon)?.StartsWith("Kendi varsayılanın yok", StringComparison.Ordinal) == true, "söylüyor", Ipucu(w.BtnFabrikayaDon) ?? "ipucu yok");
+            var menuGenisligi = w.VarsayilanMenuIcerigi.ActualWidth;
+            Durumlu("Menü: içerik çizildi", menuGenisligi > 300, "çizildi", menuGenisligi.ToString(CultureInfo.InvariantCulture));
+            Tus(w.VarsayilanMenuIcerigi, Key.Escape);
+            await Bosta(w);
+            Esit2("Menü: Esc kapatır", false, w.VarsayilanMenusu.IsOpen);
+            Durumlu("Menü kapanınca düğme yine tıklanır (fareyle)", w.BtnVarsayilan.IsHitTestVisible, "tıklanır", "tıklanmıyor");
+
+            // Varsayılana dön: Vazgeç / onay.
+            var degisik = Simdi();
+            await MenuAc();
+            var onay = await DiyalogAc<ConfirmDialog>(w, w.BtnVarsayilanaDon);
+            Durumlu("Varsayılana dön: onay penceresi açıldı", onay is not null, "açıldı", "açılmadı");
+            if (onay is not null)
+            {
+                Esit2("Varsayılana dön: menü kapandı", false, w.VarsayilanMenusu.IsOpen);
+                Esit2("Onay penceresinde varsayılan seçim \"Vazgeç\"", true, onay.BtnNo.IsDefault);
+                Esit2("Varsayılana dön: başlık", "YouTube ayarları varsayılana dönsün mü?", onay.TitleText.Text);
+                Durumlu("Varsayılana dön: değişecek ayarlar yazılı (şu anki → varsayılandaki)", onay.MessageText.Text.Contains("• Ses · Gecikme (ms): 300 → 0", StringComparison.Ordinal), "yazılı", onay.MessageText.Text);
+                Durumlu("Varsayılana dön: fabrika ayarının özeti yazılı", onay.MessageText.Text.Contains("YouTube fabrika ayarı: x264 CRF 18", StringComparison.Ordinal), "yazılı", onay.MessageText.Text);
+                Esit2("Varsayılana dön: düğme kırmızı", "DangerButton", StilAdi(onay, onay.BtnYes.Style));
+                Bas(onay.BtnNo);
+                await Kapandi(w, onay);
+                Esit2("Vazgeç: ayarlar değişmedi", degisik, Simdi());
+            }
+
+            await MenuAc();
+            onay = await DiyalogAc<ConfirmDialog>(w, w.BtnVarsayilanaDon);
+            if (onay is not null)
+            {
+                Bas(onay.BtnYes);
+                await Kapandi(w, onay);
+                Esit2("Varsayılana dön: YouTube fabrika ayarları", fabrika, Simdi());
+                await Task.Delay(300);
+                Esit2("Varsayılana dön: ayar dosyasına da yazıldı", fabrika, AyarDosyasiOku(id));
+            }
+
+            // Her şey varsayılandayken: "Varsayılanda", menüdeki seçenekler sönük, ipuçları nedenini söyler.
+            await Bosta(w);
+            Esit2("Varsayılanda: düğme yazısı", "Varsayılanda", DugmeYazisi());
+            Esit2("Varsayılanda: Tag yok (kehribar değil)", null, w.BtnVarsayilan.Tag);
+            Esit2("Varsayılanda: onay işareti görünür", Visibility.Visible, w.VarsayilanTamam.Visibility);
+            Esit2("Varsayılanda: nokta gizli", Visibility.Collapsed, w.VarsayilanNokta.Visibility);
+            await MenuAc();
+            Esit2("Varsayılanda: menüde farklar", "Şu anki ayarlar varsayılanla aynı.", w.VarsayilanFark.Text);
+            Esit2("Varsayılanda: Varsayılana dön sönük", false, w.BtnVarsayilanaDon.IsEnabled);
+            Esit2("Varsayılanda: Varsayılana dön ipucu", "Ayarlar zaten varsayılanda", Ipucu(w.BtnVarsayilanaDon));
+            Esit2("Varsayılanda: Varsayılan yap sönük", false, w.BtnVarsayilanYap.IsEnabled);
+            Esit2("Varsayılanda: Varsayılan yap ipucu", "Şu anki ayarlar zaten varsayılan", Ipucu(w.BtnVarsayilanYap));
+            w.VarsayilanMenusu.IsOpen = false;
+            await Bosta(w);
+
+            // Bir ayar değişince fark sayısı artar; geri alınınca yine varsayılanda (video, ses, anahtar kare, pencereler).
+            var fabrikaSeviye = Varsayilanlar.YouTube().Ses.Seviye;
+            w.KontrolAyarlari.Ses.Seviye = fabrikaSeviye + 1;
+            await Bosta(w);
+            Esit2("Bir ayar değişince: 1 fark", "Varsayılan · 1 fark", DugmeYazisi());
+            w.KontrolAyarlari.Ses.Seviye = fabrikaSeviye;
+            await Bosta(w);
+            Esit2("Ayar fabrika değerine geri alınınca yine varsayılanda", "Varsayılanda", DugmeYazisi());
+            w.KontrolAyarlari.AnahtarKare.AcikGop = !w.KontrolAyarlari.AnahtarKare.AcikGop;
+            await Bosta(w);
+            Esit2("Anahtar kare ayarı değişince de fark", "Varsayılan · 1 fark", DugmeYazisi());
+            w.KontrolAyarlari.AnahtarKare.AcikGop = !w.KontrolAyarlari.AnahtarKare.AcikGop;
+            w.KontrolAyarlari.Video.X264.QpMax = (w.KontrolAyarlari.Video.X264.QpMax ?? 50) - 1;
+            await Bosta(w);
+            Esit2("Pencerelerdeki (x264) bir ayar değişince de fark", "Varsayılan · 1 fark", DugmeYazisi());
+            w.KontrolAyarlari.Video.X264.QpMax = Varsayilanlar.YouTube().Video.X264.QpMax;
+            await Bosta(w);
+            Esit2("Hepsi geri alınınca yine varsayılanda", "Varsayılanda", DugmeYazisi());
+
+            // Şu anki ayarları varsayılan yap: Vazgeç / onay; sonra "Varsayılana dön" kendi varsayılanına döndürür.
+            w.KontrolAyarlari.Ses.Seviye = fabrikaSeviye + 1;
+            w.KontrolAyarlari.Video.X264.Crf = 20;
+            await Bosta(w);
+            Esit2("İki ayar değişti: 2 fark", "Varsayılan · 2 fark", DugmeYazisi());
+            var kendiAyar = Simdi();
+            await MenuAc();
+            onay = await DiyalogAc<ConfirmDialog>(w, w.BtnVarsayilanYap);
+            Durumlu("Varsayılan yap: onay penceresi açıldı", onay is not null, "açıldı", "açılmadı");
+            if (onay is not null)
+            {
+                Esit2("Varsayılan yap: başlık", "YouTube: şu anki ayarlar varsayılan olsun mu?", onay.TitleText.Text);
+                Durumlu("Varsayılan yap: farklar yazılı (fabrika ayarındaki → şu anki)", onay.MessageText.Text.Contains("• x264 · CRF: 18 → 20", StringComparison.Ordinal), "yazılı", onay.MessageText.Text);
+                Esit2("Varsayılan yap (ilk kez): düğme vurgu renginde (hiçbir şey silinmez)", "PrimaryButton", StilAdi(onay, onay.BtnYes.Style));
+                Bas(onay.BtnNo);
+                await Kapandi(w, onay);
+                Esit2("Varsayılan yap → Vazgeç: kendi varsayılan yok", null, dosya.KendiVarsayilani(id)?.Zaman.ToString());
+            }
+
+            await MenuAc();
+            onay = await DiyalogAc<ConfirmDialog>(w, w.BtnVarsayilanYap);
+            var once = DateTimeOffset.Now.AddSeconds(-2);
+            if (onay is not null)
+            {
+                Bas(onay.BtnYes);
+                await Kapandi(w, onay);
+            }
+
+            var kendi = dosya.KendiVarsayilani(id);
+            Durumlu("Varsayılan yap: kendi varsayılan kaydedildi", kendi is not null, "kaydedildi", "kaydedilmedi");
+            Esit2("Varsayılan yap: kendi varsayılan şu anki ayarlar", kendiAyar, kendi is null ? null : AyarDosyasi.Yaz(kendi.Ayarlar));
+            Durumlu("Varsayılan yap: zamanı şimdi", kendi is not null && kendi.Zaman >= once && kendi.Zaman <= DateTimeOffset.Now.AddSeconds(2), "şimdi", kendi?.Zaman.ToString("O") ?? "yok");
+            Esit2("Varsayılan yap: ayarlar değişmedi", kendiAyar, Simdi());
+            Esit2("Varsayılan yap: düğme \"Varsayılanda\"", "Varsayılanda", DugmeYazisi());
+            await Task.Delay(300);
+            var okunan = AppSettings.Oku(File.ReadAllText(Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json")));
+            Esit2("Varsayılan yap: ayar dosyasına yazıldı (yeniden okununca aynı)", kendiAyar, okunan?.KendiVarsayilani(id) is { } k2 ? AyarDosyasi.Yaz(k2.Ayarlar) : null);
+            Esit2("Varsayılan yap: ayar dosyasında zamanı aynı", kendi?.Zaman.ToString("O"), okunan?.KendiVarsayilani(id)?.Zaman.ToString("O"));
+            await MenuAc();
+            Durumlu("Kendi varsayılanı varken menü bunu söylüyor", w.VarsayilanBilgi.Text.StartsWith("YouTube varsayılanı: kendi varsayılanın · ", StringComparison.Ordinal), "söylüyor", w.VarsayilanBilgi.Text);
+            Esit2("Kendi varsayılanı varken Fabrika ayarına dön tıklanır", true, w.BtnFabrikayaDon.IsEnabled);
+            w.VarsayilanMenusu.IsOpen = false;
+            await Bosta(w);
+
+            w.KontrolAyarlari.Ses.Seviye = fabrikaSeviye + 2;
+            await Bosta(w);
+            Esit2("Kendi varsayılanından farklı: 1 fark", "Varsayılan · 1 fark", DugmeYazisi());
+            await MenuAc();
+            Durumlu("Menü: fark kendi varsayılanına göre (1 → 2)", w.VarsayilanFark.Text.Contains("• Ses · Değişim (dB): 1 → 2", StringComparison.Ordinal), "yazılı", w.VarsayilanFark.Text);
+            onay = await DiyalogAc<ConfirmDialog>(w, w.BtnVarsayilanaDon);
+            if (onay is not null)
+            {
+                Durumlu("Varsayılana dön (kendi): metin kendi varsayılanını söylüyor", onay.MessageText.Text.StartsWith("Ayarlar kendi varsayılanına (", StringComparison.Ordinal), "söylüyor", onay.MessageText.Text);
+                Durumlu("Varsayılana dön (kendi): fabrika özeti yok", !onay.MessageText.Text.Contains("fabrika ayarı:", StringComparison.Ordinal), "yok", onay.MessageText.Text);
+                Bas(onay.BtnYes);
+                await Kapandi(w, onay);
+            }
+
+            Esit2("Varsayılana dön: kendi varsayılanına döndü (fabrika ayarına değil)", kendiAyar, Simdi());
+            Esit2("Varsayılana dön: kendi varsayılan duruyor", kendiAyar, dosya.KendiVarsayilani(id) is { } k3 ? AyarDosyasi.Yaz(k3.Ayarlar) : null);
+
+            // Başka profilin varsayılanı etkilenmez.
+            await BaglamaGec(ExportProfileId.TikTok, Varsayilanlar.TikTok());
+            Esit2("TikTok: varsayılanı fabrika ayarı (YouTube'unki ona geçmedi)", "TikTok varsayılanı: fabrika ayarı (programın önerdiği)", (await MenuAc() ? w.VarsayilanBilgi.Text : "menü açılmadı"));
+            Esit2("TikTok: Varsayılanda", "Varsayılanda", DugmeYazisi());
+            w.VarsayilanMenusu.IsOpen = false;
+            await BaglamaGec(id, Varsayilanlar.YouTube());
+            Esit2("YouTube'a dönünce: fabrika ayarı kendi varsayılanından farklı (2 fark)", "Varsayılan · 2 fark", DugmeYazisi());
+            w.KontrolProfilYukle(AyarDosyasi.Oku(kendiAyar)!);
+            await Bosta(w);
+
+            // Kendi varsayılanını değiştir (önceki silinir: kırmızı düğme).
+            w.KontrolAyarlari.Video.X264.Crf = 21;
+            await Bosta(w);
+            await MenuAc();
+            onay = await DiyalogAc<ConfirmDialog>(w, w.BtnVarsayilanYap);
+            if (onay is not null)
+            {
+                Durumlu("Varsayılan yap (yeniden): önceki kendi varsayılanının yerine geçtiğini söylüyor", onay.MessageText.Text.Contains("Önceki kendi varsayılanın (", StringComparison.Ordinal), "söylüyor", onay.MessageText.Text);
+                Durumlu("Varsayılan yap (yeniden): farklar önceki → şu anki", onay.MessageText.Text.Contains("• x264 · CRF: 20 → 21", StringComparison.Ordinal), "yazılı", onay.MessageText.Text);
+                Esit2("Varsayılan yap (yeniden): düğme kırmızı (önceki silinir)", "DangerButton", StilAdi(onay, onay.BtnYes.Style));
+                Bas(onay.BtnYes);
+                await Kapandi(w, onay);
+            }
+
+            var ikinci = Simdi();
+            Esit2("Varsayılan yap (yeniden): kendi varsayılanı yeni ayarlar", ikinci, dosya.KendiVarsayilani(id) is { } k4 ? AyarDosyasi.Yaz(k4.Ayarlar) : null);
+
+            // Fabrika ayarına dön: Vazgeç / onay.
+            await MenuAc();
+            onay = await DiyalogAc<ConfirmDialog>(w, w.BtnFabrikayaDon);
+            Durumlu("Fabrika ayarına dön: onay penceresi açıldı", onay is not null, "açıldı", "açılmadı");
+            if (onay is not null)
+            {
+                Esit2("Fabrika ayarına dön: başlık", "YouTube fabrika ayarına dönsün mü?", onay.TitleText.Text);
+                Durumlu("Fabrika ayarına dön: kendi varsayılanının silineceğini söylüyor", onay.MessageText.Text.StartsWith("Kendi varsayılanın (", StringComparison.Ordinal), "söylüyor", onay.MessageText.Text);
+                Durumlu("Fabrika ayarına dön: değişecek ayarlar (şu anki → fabrika)", onay.MessageText.Text.Contains("• x264 · CRF: 21 → 18", StringComparison.Ordinal), "yazılı", onay.MessageText.Text);
+                Esit2("Fabrika ayarına dön: düğme kırmızı", "DangerButton", StilAdi(onay, onay.BtnYes.Style));
+                Bas(onay.BtnNo);
+                await Kapandi(w, onay);
+                Esit2("Fabrika → Vazgeç: kendi varsayılan duruyor", ikinci, dosya.KendiVarsayilani(id) is { } k5 ? AyarDosyasi.Yaz(k5.Ayarlar) : null);
+                Esit2("Fabrika → Vazgeç: ayarlar değişmedi", ikinci, Simdi());
+            }
+
+            await MenuAc();
+            onay = await DiyalogAc<ConfirmDialog>(w, w.BtnFabrikayaDon);
+            if (onay is not null)
+            {
+                Bas(onay.BtnYes);
+                await Kapandi(w, onay);
+            }
+
+            Esit2("Fabrika ayarına dön: kendi varsayılan silindi", null, dosya.KendiVarsayilani(id)?.Zaman.ToString("O"));
+            Esit2("Fabrika ayarına dön: ayarlar fabrika ayarı", fabrika, Simdi());
+            Esit2("Fabrika ayarına dön: Varsayılanda", "Varsayılanda", DugmeYazisi());
+            await Task.Delay(300);
+            var sonDosya = File.ReadAllText(Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json"));
+            Durumlu("Fabrika ayarına dön: ayar dosyasında kendi varsayılan yok", !sonDosya.Contains("\"kendi_varsayilanlar\"", StringComparison.Ordinal), "yok", "var");
+            Esit2("Fabrika ayarına dön: ayar dosyasında YouTube fabrika ayarı", fabrika, AyarDosyasiOku(id));
+            await MenuAc();
+            Esit2("Fabrika ayarına dönünce menü: fabrika ayarı", "YouTube varsayılanı: fabrika ayarı (programın önerdiği)", w.VarsayilanBilgi.Text);
+            Esit2("Fabrika ayarına dönünce: Fabrika ayarına dön yine sönük", false, w.BtnFabrikayaDon.IsEnabled);
+            w.VarsayilanMenusu.IsOpen = false;
+            await Bosta(w);
+        }
 
         // ------------------------------------------------------------------ x264 penceresi
         async Task X264PenceresiniDene()
@@ -1504,12 +1787,26 @@ internal static class ArayuzTaramasi
 
     private static async Task Bosta(Window w) => await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
 
+    /// <summary>Düğme stilinin temadaki adı (ör. "DangerButton"); bulunmazsa "?".</summary>
+    private static string StilAdi(FrameworkElement e, Style? stil)
+    {
+        foreach (var ad in new[] { "DangerButton", "PrimaryButton", "SecondaryButton", "GhostButton" })
+        {
+            if (ReferenceEquals(e.TryFindResource(ad), stil))
+            {
+                return ad;
+            }
+        }
+
+        return "?";
+    }
+
     private static string? AyarDosyasiOku(ExportProfileId id)
     {
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json")));
-            var p = doc.RootElement.GetProperty("profiller").GetProperty(id.ToString());
+            var p = doc.RootElement.GetProperty(AppSettings.EskiSurumOkur(id) ? "profiller" : "profiller_ek").GetProperty(id.ToString());
             return AyarDosyasi.Oku(p.GetRawText()) is { } a ? AyarDosyasi.Yaz(a) : null;
         }
         catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)

@@ -231,6 +231,10 @@ public partial class MainWindow : Window
         {
             RbYouTube.IsChecked = true;
         }
+        else if (string.Equals(_settings.Platform, nameof(ExportProfileId.Instagram), StringComparison.OrdinalIgnoreCase))
+        {
+            RbInstagram.IsChecked = true;
+        }
 
         // Ayar değişikliği kısa bir beklemeyle kaydedilir (her tuşta diske yazılmasın).
         _kayit = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(600) };
@@ -282,7 +286,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private ExportProfile SelectedProfile => RbYouTube.IsChecked == true ? Profiles.YouTube : Profiles.TikTok;
+    private ExportProfile SelectedProfile =>
+        RbYouTube.IsChecked == true ? Profiles.YouTube : RbInstagram.IsChecked == true ? Profiles.Instagram : Profiles.TikTok;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -404,27 +409,202 @@ public partial class MainWindow : Window
         VarsayilanDugmesiniYaz();
     }
 
-    /// <summary>Profillerin fabrika ayarı (ayar dosyasındaki hâliyle; Varsayılan düğmesi karşılaştırır).</summary>
-    private readonly Dictionary<ExportProfileId, string> _varsayilanlar = [];
+    /// <summary>Profillerin varsayılanı (kendi varsayılanı ya da fabrika ayarı; Varsayılan düğmesi karşılaştırır). Kendi
+    /// varsayılanı değişince o profilinki silinir.</summary>
+    private readonly Dictionary<ExportProfileId, ProfilAyarlari> _varsayilanlar = [];
+
+    private ProfilAyarlari VarsayilanAyari(ExportProfileId id) =>
+        _varsayilanlar.TryGetValue(id, out var v) ? v : _varsayilanlar[id] = _settings.Varsayilan(id);
+
+    /// <summary>Menüde ve onay pencerelerinde gösterilen en çok fark sayısı (gerisi "… ve n ayar daha").</summary>
+    private const int MenudekiFarklar = 6;
+
+    private const int OnaydakiFarklar = 12;
+
+    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+
+    private static string Sayi(int n) => n.ToString("#,0", Tr);
+
+    /// <summary>Kendi varsayılanının kaydedildiği an, yerel saatle: "1 Aralık 2026 01:20".</summary>
+    private static string ZamanMetni(DateTimeOffset t) => t.ToLocalTime().ToString("d MMMM yyyy HH:mm", Tr);
+
+    /// <summary>Farkların listesi (madde imli satırlar); çoksa ilk <paramref name="enCok"/> tanesi.</summary>
+    private static string FarkListesi(IReadOnlyList<AyarFarki> farklar, int enCok, Func<AyarFarki, string> metin) =>
+        string.Join("\n", farklar.Take(enCok).Select(f => "• " + metin(f)))
+        + (farklar.Count > enCok ? $"\n… ve {Sayi(farklar.Count - enCok)} ayar daha" : string.Empty);
 
     /// <summary>
-    /// Varsayılan düğmesi yalnızca ayarlar profilin fabrika ayarından farklıyken tıklanır: her şey zaten varsayılandaysa
-    /// sönük (ipucu nedenini söyler), ayarlardan biri değişince yeniden tıklanır. Karşılaştırma ayar dosyasındaki
-    /// hâlleriyle (bütün video, ses ve anahtar kare ayarları).
+    /// Ayarlar kartındaki "Varsayılan" düğmesi ve menüsü (Relios Guard'daki gibi): ayarlar profilin varsayılanındaysa
+    /// "✓ Varsayılanda", değilse "Varsayılan · n fark" (kehribar). Varsayılan kullanıcının kendi varsayılanı ("Şu anki
+    /// ayarları varsayılan yap" ile kaydedilir) ya da yoksa fabrika ayarıdır; karşılaştırma ayar dosyasındaki hâlleriyle
+    /// (bütün video, ses ve anahtar kare ayarları). Menü hangi varsayılan olduğunu, farkları (ayarın adı, varsayılandaki ve
+    /// şu anki değeri) ve üç seçeneği gösterir; yapılamayan seçenek sönük, ipucu nedenini söyler.
     /// </summary>
     private void VarsayilanDugmesiniYaz()
     {
         var id = SelectedProfile.Id;
-        if (!_varsayilanlar.TryGetValue(id, out var fabrika))
+        var farklar = AyarFarklari.Bul(_ayarlar, VarsayilanAyari(id));
+        var fark = farklar.Count;
+        var kendi = _settings.KendiVarsayilani(id);
+
+        BtnVarsayilan.Tag = fark > 0 ? "Farkli" : null;
+        VarsayilanTamam.Visibility = fark > 0 ? Visibility.Collapsed : Visibility.Visible;
+        VarsayilanNokta.Visibility = fark > 0 ? Visibility.Visible : Visibility.Collapsed;
+        VarsayilanYazisi.Text = fark > 0 ? $"Varsayılan · {Sayi(fark)} fark" : "Varsayılanda";
+
+        VarsayilanBilgi.Text = kendi is null
+            ? $"{SelectedProfile.DisplayName} varsayılanı: fabrika ayarı (programın önerdiği)"
+            : $"{SelectedProfile.DisplayName} varsayılanı: kendi varsayılanın · {ZamanMetni(kendi.Zaman)}";
+        VarsayilanFark.Text = fark == 0
+            ? "Şu anki ayarlar varsayılanla aynı."
+            : $"Varsayılandan farklı {Sayi(fark)} ayar (varsayılandaki → şu anki):\n" + FarkListesi(farklar, MenudekiFarklar, f => f.Metin);
+
+        BtnVarsayilanaDon.IsEnabled = fark > 0;
+        BtnVarsayilanaDon.ToolTip = fark > 0
+            ? (kendi is null ? "Ayarlar fabrika ayarına döner (önce sorulur)" : "Ayarlar kendi varsayılanına döner (önce sorulur)")
+            : "Ayarlar zaten varsayılanda";
+        BtnVarsayilanYap.IsEnabled = fark > 0;
+        BtnVarsayilanYap.ToolTip = fark > 0
+            ? "Şu anki ayarlar bu profilin varsayılanı olur: \"Varsayılana dön\" bundan sonra bunlara döndürür (önce sorulur)"
+            : "Şu anki ayarlar zaten varsayılan";
+        BtnFabrikayaDon.IsEnabled = kendi is not null;
+        BtnFabrikayaDon.ToolTip = kendi is not null
+            ? "Kendi varsayılanın silinir; ayarlar ve varsayılan programın fabrika ayarı olur (önce sorulur)"
+            : "Kendi varsayılanın yok: varsayılan zaten fabrika ayarı (\"Varsayılana dön\" fabrika ayarına döndürür)";
+    }
+
+    private void OnVarsayilanMenusu(object sender, RoutedEventArgs e)
+    {
+        GirisKutulari.Uygula(this);
+        VarsayilanDugmesiniYaz();
+        if (VarsayilanMenusu.IsOpen)
         {
-            fabrika = _varsayilanlar[id] = AyarDosyasi.Yaz(Varsayilanlar.For(id));
+            VarsayilanMenusu.IsOpen = false;
+            return;
         }
 
-        var varsayilanda = AyarDosyasi.Yaz(_ayarlar) == fabrika;
-        BtnVarsayilan.IsEnabled = !varsayilanda;
-        BtnVarsayilan.ToolTip = varsayilanda
-            ? "Ayarlar zaten bu profilin fabrika ayarında"
-            : "Bu profilin ayarlarını fabrika ayarına döndür";
+        // Menünün sağ kenarı düğmenin sağ kenarıyla hizalı.
+        VarsayilanMenusu.HorizontalOffset = BtnVarsayilan.ActualWidth - VarsayilanMenuIcerigi.Width;
+        VarsayilanMenusu.IsOpen = true;
+    }
+
+    private void OnVarsayilanMenusuAcildi(object? sender, EventArgs e)
+    {
+        // Menü açıkken düğmeye tıklamak yalnızca menüyü kapatır (tıklama düğmeye geçip menüyü yeniden açmaz).
+        BtnVarsayilan.IsHitTestVisible = false;
+        VarsayilanMenuIcerigi.Focus();
+    }
+
+    private void OnVarsayilanMenusuKapandi(object? sender, EventArgs e) => BtnVarsayilan.IsHitTestVisible = true;
+
+    private void OnVarsayilanMenusuTus(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            VarsayilanMenusu.IsOpen = false;
+            BtnVarsayilan.Focus();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Profilin fabrika ayarının özeti (onay pencerelerinde).</summary>
+    private static string FabrikaNotu(ExportProfileId id) => id switch
+    {
+        ExportProfileId.YouTube =>
+            "YouTube fabrika ayarı: x264 CRF 18, Main profil, en yüksek bit hızı 34375 kb/s, tampon 55000 kb; çözünürlük, kare hızı ve seviye kaynakla aynı; anahtar kare 30 fps'e göre 50 / 26; ses FDK AAC 128 kb/s 48 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim); MOV.",
+        ExportProfileId.Instagram =>
+            "Instagram fabrika ayarı: x264 CRF 23, en yüksek bit hızı 12000 kb/s (tampon 24000 kb), veryslow, High profil, 4 referans kare, 2 B-kare (diğer x264 ayarları hız ayarının); boyut, kare hızı ve seviye kaynakla aynı; anahtar kare 30 fps'e göre 15 karede bir (kare hızının yarısı; kapalı GOP); ses FDK AAC 192 kb/s 48 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim); MOV.",
+        _ =>
+            "TikTok fabrika ayarı: x264 CRF 24, en yüksek bit hızı 8000 kb/s (tampon 12000 kb), veryslow, High profil, 16 referans kare, önden bakış 250 (diğer x264 ayarları hız ayarının); boyut, kare hızı ve seviye kaynakla aynı; anahtar kare en çok 10 saniyede bir; ses FDK AAC 128 kb/s 44,1 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim); MOV.",
+    };
+
+    private void OnVarsayilanaDon(object sender, RoutedEventArgs e)
+    {
+        VarsayilanMenusu.IsOpen = false;
+        GirisKutulari.Uygula(this);
+        var p = SelectedProfile;
+        var varsayilan = _settings.Varsayilan(p.Id);
+        var farklar = AyarFarklari.Bul(_ayarlar, varsayilan);
+        if (farklar.Count == 0)
+        {
+            VarsayilanDugmesiniYaz();
+            return;
+        }
+
+        var kendi = _settings.KendiVarsayilani(p.Id);
+        var metin = (kendi is null
+                        ? "Video, ses ve anahtar kare ayarlarının hepsi fabrika ayarına döner."
+                        : $"Ayarlar kendi varsayılanına ({ZamanMetni(kendi.Zaman)}) döner.")
+                    + $"\n\nDeğişecek {Sayi(farklar.Count)} ayar (şu anki → varsayılandaki):\n"
+                    + FarkListesi(farklar, OnaydakiFarklar, f => f.DonusMetni)
+                    + (kendi is null ? "\n\n" + FabrikaNotu(p.Id) : string.Empty);
+        if (!ConfirmDialog.Ask(this, $"{p.DisplayName} ayarları varsayılana dönsün mü?", metin, "Varsayılana dön", "Vazgeç"))
+        {
+            return;
+        }
+
+        _settings.Profiller[p.Id] = varsayilan;
+        AyarlariBagla();
+        KaydetHemen();
+    }
+
+    private void OnVarsayilanYap(object sender, RoutedEventArgs e)
+    {
+        VarsayilanMenusu.IsOpen = false;
+        GirisKutulari.Uygula(this);
+        var p = SelectedProfile;
+        var farklar = AyarFarklari.Bul(_ayarlar, _settings.Varsayilan(p.Id));
+        if (farklar.Count == 0)
+        {
+            VarsayilanDugmesiniYaz();
+            return;
+        }
+
+        var kendi = _settings.KendiVarsayilani(p.Id);
+        var metin = $"\"Varsayılana dön\" bundan sonra {p.DisplayName} ayarlarını bunlara döndürür. Ön ayarlar ve önerilen ayarlar değişmez; programın fabrika ayarı da silinmez (\"Fabrika ayarına dön\" her zaman geri getirir)."
+                    + (kendi is null
+                        ? $"\n\nFabrika ayarından farklı {Sayi(farklar.Count)} ayar (fabrika ayarındaki → şu anki):\n"
+                        : $"\n\nÖnceki kendi varsayılanın ({ZamanMetni(kendi.Zaman)}) bununla değişir. Farklı {Sayi(farklar.Count)} ayar (önceki → şu anki):\n")
+                    + FarkListesi(farklar, OnaydakiFarklar, f => f.Metin);
+        if (!ConfirmDialog.Ask(this, $"{p.DisplayName}: şu anki ayarlar varsayılan olsun mu?", metin, "Varsayılan yap", "Vazgeç", tehlikesiz: kendi is null))
+        {
+            return;
+        }
+
+        _settings.KendiVarsayilaniKaydet(p.Id, _ayarlar, DateTimeOffset.Now);
+        _varsayilanlar.Remove(p.Id);
+        KaydetHemen();
+        VarsayilanDugmesiniYaz();
+    }
+
+    private void OnFabrikayaDon(object sender, RoutedEventArgs e)
+    {
+        VarsayilanMenusu.IsOpen = false;
+        GirisKutulari.Uygula(this);
+        var p = SelectedProfile;
+        if (_settings.KendiVarsayilani(p.Id) is not { } kendi)
+        {
+            VarsayilanDugmesiniYaz();
+            return;
+        }
+
+        var fabrika = Varsayilanlar.For(p.Id);
+        var farklar = AyarFarklari.Bul(_ayarlar, fabrika);
+        var metin = $"Kendi varsayılanın ({ZamanMetni(kendi.Zaman)}) silinir; ayarlar ve varsayılan programın fabrika ayarı olur."
+                    + (farklar.Count == 0
+                        ? "\n\nŞu anki ayarlar zaten fabrika ayarında: yalnızca kendi varsayılanın silinir."
+                        : $"\n\nDeğişecek {Sayi(farklar.Count)} ayar (şu anki → fabrika ayarındaki):\n" + FarkListesi(farklar, OnaydakiFarklar, f => f.DonusMetni))
+                    + "\n\n" + FabrikaNotu(p.Id);
+        if (!ConfirmDialog.Ask(this, $"{p.DisplayName} fabrika ayarına dönsün mü?", metin, "Fabrika ayarına dön", "Vazgeç"))
+        {
+            return;
+        }
+
+        _settings.KendiVarsayilaniSil(p.Id);
+        _varsayilanlar.Remove(p.Id);
+        _settings.Profiller[p.Id] = fabrika;
+        AyarlariBagla();
+        KaydetHemen();
     }
 
     private void KaydetHemen()
@@ -482,27 +662,6 @@ public partial class MainWindow : Window
             new("SES", ses, sesAyrinti),
             new("DOSYA", a.Uzanti == ".mov" ? "MOV" : "MP4", a.KapOzeti),
         ];
-    }
-
-    private void OnVarsayilan(object sender, RoutedEventArgs e)
-    {
-        var p = SelectedProfile;
-        var not = p.Id == ExportProfileId.TikTok
-            ? " TikTok: x264 CRF 24, en yüksek bit hızı 8000 kb/s (tampon 12000 kb), veryslow, High profil, 16 referans kare, önden bakış 250 (diğer x264 ayarları hız ayarının); boyut, kare hızı ve seviye kaynakla aynı; anahtar kare en çok 10 saniyede bir; ses FDK AAC 128 kb/s 44,1 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim); MOV."
-            : " YouTube: x264 CRF 18, Main profil, en yüksek bit hızı 34375 kb/s, tampon 55000 kb; çözünürlük, kare hızı ve seviye kaynakla aynı; anahtar kare 30 fps'e göre 50 / 26; ses FDK AAC 128 kb/s 48 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim); MOV.";
-        if (!ConfirmDialog.Ask(
-                this,
-                $"{p.DisplayName} ayarları varsayılana dönsün mü?",
-                "Video, ses ve anahtar kare ayarlarının hepsi fabrika ayarına döner." + not,
-                "Varsayılana dön",
-                "Vazgeç"))
-        {
-            return;
-        }
-
-        _settings.Profiller[p.Id] = Varsayilanlar.For(p.Id);
-        AyarlariBagla();
-        KaydetHemen();
     }
 
     private void OnOnAyarlar(object sender, RoutedEventArgs e)
@@ -1057,6 +1216,7 @@ public partial class MainWindow : Window
         BtnAdd.IsEnabled = !busy;
         BtnFolder.IsEnabled = !busy;
         RbTikTok.IsEnabled = !busy;
+        RbInstagram.IsEnabled = !busy;
         RbYouTube.IsEnabled = !busy;
         BtnClear.IsEnabled = !busy && _files.Count > 0;
         Taskbar.ProgressValue = 0;
@@ -1195,6 +1355,25 @@ public partial class MainWindow : Window
     }
 
     internal AppSettings KontrolAyarDosyasi => _settings;
+
+    /// <summary>Yalnızca denemelerde: Varsayılan menüsünü açar / kapatır (ekran görüntüsü için).</summary>
+    internal void KontrolVarsayilanMenusu(bool ac)
+    {
+        if (ac)
+        {
+            VarsayilanDugmesiniYaz();
+            VarsayilanMenusu.HorizontalOffset = BtnVarsayilan.ActualWidth - VarsayilanMenuIcerigi.Width;
+        }
+
+        VarsayilanMenusu.IsOpen = ac;
+    }
+
+    /// <summary>Yalnızca denemelerde: varsayılanların önbelleğini siler (kendi varsayılanı dışarıdan değişince).</summary>
+    internal void KontrolVarsayilanlariUnut()
+    {
+        _varsayilanlar.Clear();
+        VarsayilanDugmesiniYaz();
+    }
 
     // ---------------------------------------------------------------- uçtan uca deneme (yalnızca GitHub, --uctan-uca)
 

@@ -4,7 +4,7 @@ Gruplar
   video   x264 ve görüntünün bütün ayarları (her değer çifti en az bir kez birlikte), 12 görüntü kaynağıyla
   ses     sesin bütün ayarları (her değer çifti), 66 ses kaynağıyla (her biçim, hız, kanal düzeni, aynı adlı harici ses)
   capraz  görüntü ve sesin birbirini etkileyen ayarları birlikte
-  varsayilan  her kaynak × TikTok / YouTube / dikey 9:16 varsayılanı (hiç değiştirmeden)
+  varsayilan  her kaynak × TikTok / Instagram / YouTube / dikey 9:16 varsayılanı (hiç değiştirmeden)
   kenar   elle yazılmış uç durumlar (FDK'nin açmadığı birleşimler, 192 kHz, 24 kanal, gecikme ±60 sn, kayıpsız…)
   nvenc   NVENC'in bütün ayarları: GitHub'da ekran kartı yok, yalnızca komut üretilir ve denetlenir
 
@@ -423,7 +423,7 @@ def uret(arg):
     print(f'capraz: {len(testler)} deneme, {toplam} değer çifti')
 
     for k in manifest:
-        for profil in ('tiktok', 'youtube', 'tiktok-916'):
+        for profil in ('tiktok', 'instagram', 'youtube', 'tiktok-916'):
             durumlar.append(dict(ad=f'varsayilan_{profil}_{k["ad"]}', grup='varsayilan', kaynak=k['ad'], profil=profil, ayarla=[]))
 
     testler, toplam, ulasilamaz, alanlar = pairwise(NVENC, lambda t: True, 4, {'kaynak': video_k})

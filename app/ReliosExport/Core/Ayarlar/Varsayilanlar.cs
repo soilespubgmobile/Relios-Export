@@ -313,7 +313,37 @@ public static class Varsayilanlar
         return a;
     }
 
-    public static ProfilAyarlari For(ExportProfileId id) => id == ExportProfileId.TikTok ? TikTok() : YouTube();
+    /// <summary>
+    /// Instagram varsayılanı (0.17.0; 1 Aralık 2026, kullanıcının onayladığı öneri): x264 veryslow, High, CRF 23, en yüksek
+    /// bit hızı 12000 kb/s (tampon 24000 kb), 2 B-kare, 4 referans kare; anahtar kare yarım saniyede bir (30 fps'e göre 15
+    /// kare, kapalı GOP); boyut, kare hızı ve seviye kaynakla aynı; ses FDK AAC-LC 192 kb/s 48 kHz stereo, LUFS -14 (tepe
+    /// -1 dB); MOV. Instagram yüklenen videoyu kendisi yeniden kodlar (yüklemede "en yüksek kalitede yükle" açık olmalı);
+    /// 12 Mb/s 1080p60'ta bile kaynağın kalitesini korur, 25 Mb/s sınırının (Meta'nın yükleme kuralı) altında kalır.
+    /// Ekran kartı (NVENC) seçilirse "Her platform · Dengeli" önerilen ayarının NVENC ayarları: sabit kalite 23, en çok
+    /// 12000 kb/s, p7 hq, High, 2 B-kare, uzamsal AQ.
+    /// </summary>
+    public static ProfilAyarlari Instagram()
+    {
+        var a = OnerilenHerPlatform(yuksek: false);
+        a.Video.Kodlayici = VideoKodlayici.X264;
+        a.Video.Kap = KapBicimi.Mov;
+        var k = a.AnahtarKare;
+        k.Birim = AralikBirimi.Kare30;
+        k.EnBuyuk = 15;
+        k.EnKucuk = null;
+        k.SahneDegisimi = null;
+        k.AcikGop = false;
+        k.IntraYenileme = false;
+        a.Ses.Esitleme = true;
+        return a;
+    }
+
+    public static ProfilAyarlari For(ExportProfileId id) => id switch
+    {
+        ExportProfileId.YouTube => YouTube(),
+        ExportProfileId.Instagram => Instagram(),
+        _ => TikTok(),
+    };
 
     /// <summary>Her platforma uygun önerilen ayarların grubu (ön ayar penceresindeki başlık).</summary>
     public const string GrupHerPlatform = "HER PLATFORM";

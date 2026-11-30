@@ -454,7 +454,61 @@ public partial class App : Application
             EkranGoruntusu.Pencere(w, Path.Combine(ekran, "04-ana-pencere-youtube.png"));
         }
 
+        // Instagram (0.17.0): CRF 23 + en yüksek 12000 kb/s (tampon 24000 kb), ses FDK AAC 192 kb/s:
+        // (12000 + 192) × 60 + 24000 × 0,9 = 753 120 kbit = 94 140 000 bayt = 89,8 MB → "en çok 89,8 MB".
+        w.RbInstagram.IsChecked = true;
+        EkranGoruntusu.Bekle(w.Dispatcher);
+        var igIlk = w.KontrolIlkSatir;
+        rapor.AppendLine("Bekleyen satır (Instagram): " + igIlk);
+        if (igIlk != "Bekliyor · Ses: edit1.wav · en çok 89,8 MB")
+        {
+            throw new InvalidOperationException("Instagram varsayılanında bekleyen satır beklenen gibi değil (en çok 89,8 MB olmalı): " + igIlk);
+        }
+
+        if (ekran is not null)
+        {
+            EkranGoruntusu.Oge(w.AyarPaneli, arka, Path.Combine(ekran, "11-ayar-paneli-instagram.png"));
+        }
+
         w.RbTikTok.IsChecked = true;
+        EkranGoruntusu.Bekle(w.Dispatcher);
+
+        // Varsayılan menüsü: ayarlar varsayılandayken (seçenekler sönük) ve iki ayar değişince (farklar adlarıyla).
+        var tikTokOnce = AyarDosyasi.Yaz(w.KontrolAyarlari);
+        foreach (var (ad, degistir) in new (string, Action<ProfilAyarlari>?)[]
+                 {
+                     ("12-varsayilan-menusu-1-varsayilanda", null),
+                     ("12-varsayilan-menusu-2-farkli", a =>
+                     {
+                         a.Video.X264.Crf = 22;
+                         a.Ses.Kodlayici = SesKodlayici.Wav;
+                     }),
+                 })
+        {
+            w.KontrolProfilYukle(Varsayilanlar.TikTok());
+            degistir?.Invoke(w.KontrolAyarlari);
+            EkranGoruntusu.Bekle(w.Dispatcher);
+            w.KontrolVarsayilanMenusu(true);
+            EkranGoruntusu.Bekle(w.Dispatcher);
+            var dugmeYazisi = w.VarsayilanYazisi.Text;
+            rapor.AppendLine($"Varsayılan düğmesi ({ad}): {dugmeYazisi} · {w.VarsayilanBilgi.Text} · {w.VarsayilanFark.Text.Replace('\n', ' ')}");
+            var beklenen = degistir is null ? "Varsayılanda" : "Varsayılan · 2 fark";
+            if (dugmeYazisi != beklenen)
+            {
+                throw new InvalidOperationException($"Varsayılan düğmesi beklenen gibi değil ({beklenen} olmalı): {dugmeYazisi}");
+            }
+
+            if (ekran is not null)
+            {
+                EkranGoruntusu.Oge(w.VarsayilanMenuIcerigi, null, Path.Combine(ekran, ad + ".png"));
+                EkranGoruntusu.Oge(w.AyarBasligi, arka, Path.Combine(ekran, ad + "-dugme.png"));
+            }
+
+            w.KontrolVarsayilanMenusu(false);
+            EkranGoruntusu.Bekle(w.Dispatcher);
+        }
+
+        w.KontrolProfilYukle(AyarDosyasi.Oku(tikTokOnce)!);
         EkranGoruntusu.Bekle(w.Dispatcher);
 
         // Hepsi bitince Başlat düğmesi "Tekrar işle" olmalı.
@@ -548,6 +602,8 @@ public partial class App : Application
                      ("TikTok NVENC", PencereOrtak.KomutNotu(Varsayilanlar.TikTok(), nvenc: true), "(ör. 60 fps'te 600)."),
                      ("YouTube x264", PencereOrtak.KomutNotu(Varsayilanlar.YouTube()), "(ör. 60 fps'te 100 / 51)."),
                      ("YouTube NVENC", PencereOrtak.KomutNotu(Varsayilanlar.YouTube(), nvenc: true), "(ör. 60 fps'te 100)."),
+                     ("Instagram x264", PencereOrtak.KomutNotu(Varsayilanlar.Instagram()), "(ör. 60 fps'te 30)."),
+                     ("Instagram NVENC", PencereOrtak.KomutNotu(Varsayilanlar.Instagram(), nvenc: true), "(ör. 60 fps'te 30)."),
                  })
         {
             rapor.AppendLine($"Komut notu ({ad}): {not}");

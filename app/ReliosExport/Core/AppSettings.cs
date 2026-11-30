@@ -18,6 +18,17 @@ public sealed class KayitliOnAyar
     public ProfilAyarlari Ayarlar { get; set; } = new();
 }
 
+/// <summary>Kullanıcının bir profil için kaydettiği kendi varsayılanı (Varsayılan menüsü → "Şu anki ayarları varsayılan yap").</summary>
+public sealed class KendiVarsayilan
+{
+    /// <summary>Kaydedildiği an (menüde "Kendi varsayılanın · 1 Aralık 01:20").</summary>
+    [JsonPropertyName("zaman")]
+    public DateTimeOffset Zaman { get; set; }
+
+    [JsonPropertyName("ayarlar")]
+    public ProfilAyarlari Ayarlar { get; set; } = new();
+}
+
 /// <summary>
 /// Programın hatırladığı ayarlar: program klasöründeki "ayarlar.json" (taşınabilir, kurulum yok).
 /// Klasör yazılamıyorsa ayarlar sessizce kaydedilmez; program yine çalışır.
@@ -31,19 +42,134 @@ public sealed class AppSettings
     public string? Platform { get; set; }
 
     /// <summary>Her profilin son kullanılan ayarları.</summary>
-    [JsonPropertyName("profiller")]
+    [JsonIgnore]
     public Dictionary<ExportProfileId, ProfilAyarlari> Profiller { get; set; } = [];
 
-    [JsonPropertyName("on_ayarlar")]
+    /// <summary>Kullanıcının adını verip kaydettiği ön ayarlar (bütün profillerinki).</summary>
+    [JsonIgnore]
     public List<KayitliOnAyar> OnAyarlar { get; set; } = [];
+
+    /// <summary>Kullanıcının kendi varsayılanları (profil başına en çok bir; olmayan profilin varsayılanı fabrika ayarı).</summary>
+    [JsonIgnore]
+    public Dictionary<ExportProfileId, KendiVarsayilan> KendiVarsayilanlar { get; set; } = [];
+
+    // ---------------------------------------------------------------- ayar dosyasındaki hâli
+    //
+    // 0.16.1 ve öncesi "profiller"de yalnızca TikTok ve YouTube anahtarını, "on_ayarlar"da yalnızca bu iki profilin
+    // ön ayarını okuyabilir: başka bir profil adı görünce dosyanın tamamını okuyamaz, fabrika ayarlarıyla açılır ve ilk
+    // kaydedişte kullanıcının bütün ayarlarının yerine onları yazar. Bu yüzden sonradan gelen profiller (0.17.0:
+    // Instagram) ayrı alanlarda durur: eski sürüm onları ve kendi varsayılanları yok sayar (kendi kaydedişinde düşürür),
+    // TikTok ve YouTube'un ayarlarını ve ön ayarlarını okur. Okurken tanınmayan profil adı atlanır.
+
+    /// <summary>0.16.1 ve öncesinin okuyabildiği profil.</summary>
+    internal static bool EskiSurumOkur(ExportProfileId id) => id is ExportProfileId.TikTok or ExportProfileId.YouTube;
+
+    [JsonPropertyName("profiller")]
+    public Dictionary<string, ProfilAyarlari> ProfillerDosyada
+    {
+        get => Profiller.Where(p => EskiSurumOkur(p.Key)).ToDictionary(p => p.Key.ToString(), p => p.Value);
+        set => Ekle(Profiller, value);
+    }
+
+    [JsonPropertyName("profiller_ek")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, ProfilAyarlari>? EkProfillerDosyada
+    {
+        get => BosIse(Profiller.Where(p => !EskiSurumOkur(p.Key)).ToDictionary(p => p.Key.ToString(), p => p.Value));
+        set => Ekle(Profiller, value);
+    }
+
+    [JsonPropertyName("on_ayarlar")]
+    public List<KayitliOnAyar> OnAyarlarDosyada
+    {
+        get => OnAyarlar.Where(o => EskiSurumOkur(o.Profil)).ToList();
+        set => Ekle(OnAyarlar, value);
+    }
+
+    [JsonPropertyName("on_ayarlar_ek")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<KayitliOnAyar>? EkOnAyarlarDosyada
+    {
+        get => BosIse(OnAyarlar.Where(o => !EskiSurumOkur(o.Profil)).ToList());
+        set => Ekle(OnAyarlar, value);
+    }
+
+    [JsonPropertyName("kendi_varsayilanlar")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, KendiVarsayilan>? KendiVarsayilanlarDosyada
+    {
+        get => BosIse(KendiVarsayilanlar.ToDictionary(p => p.Key.ToString(), p => p.Value));
+        set => Ekle(KendiVarsayilanlar, value?.Where(p => p.Value?.Ayarlar is not null).ToDictionary(p => p.Key, p => p.Value));
+    }
+
+    private static void Ekle<T>(Dictionary<ExportProfileId, T> hedef, Dictionary<string, T>? kaynak)
+        where T : class
+    {
+        foreach (var (ad, deger) in kaynak ?? [])
+        {
+            if (deger is not null && ProfilAdi(ad) is { } id)
+            {
+                hedef[id] = deger;
+            }
+        }
+    }
+
+    private static void Ekle(List<KayitliOnAyar> hedef, List<KayitliOnAyar>? kaynak)
+    {
+        foreach (var o in kaynak ?? [])
+        {
+            if (o is not null)
+            {
+                o.Ad ??= string.Empty;
+                o.Ayarlar ??= new ProfilAyarlari();
+                hedef.Add(o);
+            }
+        }
+    }
+
+    /// <summary>Dosyadaki profil adı ("TikTok", "Instagram", "YouTube"); tanınmayan ad (ör. sonraki bir sürümün) ya da
+    /// sayı null.</summary>
+    internal static ExportProfileId? ProfilAdi(string? ad) =>
+        Enum.GetNames<ExportProfileId>().FirstOrDefault(n => string.Equals(n, ad, StringComparison.OrdinalIgnoreCase)) is { } ad2
+            ? Enum.Parse<ExportProfileId>(ad2)
+            : null;
+
+    private static Dictionary<string, T>? BosIse<T>(Dictionary<string, T> d) => d.Count == 0 ? null : d;
+
+    private static List<T>? BosIse<T>(List<T> l) => l.Count == 0 ? null : l;
 
     private static string FilePath => Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json");
 
-    /// <summary>Profilin ayarları; kayıt yoksa ya da bozuksa fabrika ayarları.</summary>
+    /// <summary>Okunamayan ayar dosyasının kopyası: program fabrika ayarlarıyla açılır, ilk kaydedişte dosyanın yerine
+    /// yenisini yazar; eski dosya bu adla durur (ör. sonraki bir sürümün yazdığı dosya, o sürüme dönülünce geri alınabilir).</summary>
+    public static string OkunamayanDosya => Path.Combine(AppPaths.VeriKlasoru, "ayarlar.okunamayan.json");
+
+    // ---------------------------------------------------------------- varsayılan
+
+    /// <summary>
+    /// Profilin varsayılanı: kullanıcının kendi varsayılanı varsa o (kaydedildiği gibi; ön ayar gibi yalnızca bugünkü
+    /// sürümün okuyabileceği hâle getirilir), yoksa fabrika ayarı. Her çağrı yeni bir kopya döndürür.
+    /// </summary>
+    public ProfilAyarlari Varsayilan(ExportProfileId id) =>
+        KendiVarsayilanlar.TryGetValue(id, out var k)
+            ? Yukselt(id, k.Ayarlar.Kopya(), onAyar: true)
+            : Varsayilanlar.For(id);
+
+    /// <summary>Profilin kendi varsayılanı (yoksa null).</summary>
+    public KendiVarsayilan? KendiVarsayilani(ExportProfileId id) => KendiVarsayilanlar.GetValueOrDefault(id);
+
+    /// <summary>Şu anki ayarları profilin kendi varsayılanı yapar (eskisinin yerine).</summary>
+    public void KendiVarsayilaniKaydet(ExportProfileId id, ProfilAyarlari a, DateTimeOffset zaman) =>
+        KendiVarsayilanlar[id] = new KendiVarsayilan { Zaman = zaman, Ayarlar = a.Kopya() };
+
+    /// <summary>Profilin kendi varsayılanını siler (varsayılanı yeniden fabrika ayarı olur).</summary>
+    public bool KendiVarsayilaniSil(ExportProfileId id) => KendiVarsayilanlar.Remove(id);
+
+    /// <summary>Profilin ayarları; kayıt yoksa varsayılanı (kendi varsayılanı ya da fabrika ayarı), bozuksa fabrika ayarı.</summary>
     public ProfilAyarlari ProfilAyari(ExportProfileId id)
     {
         Profiller.TryGetValue(id, out var kayit);
-        var a = Yukselt(id, kayit, onAyar: false);
+        var a = kayit is null ? Varsayilan(id) : Yukselt(id, kayit, onAyar: false);
         if (!ReferenceEquals(a, kayit))
         {
             Profiller[id] = a;
@@ -199,13 +325,40 @@ public sealed class AppSettings
         {
             if (File.Exists(FilePath))
             {
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), AyarDosyasi.Secenekler)
-                       ?? new AppSettings();
+                return Oku(File.ReadAllText(FilePath)) ?? Okunamadi();
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Bozuk ya da okunamayan dosya: varsayılanlarla devam.
+            // Okunamayan dosya (ör. başka bir program açık tutuyor): varsayılanlarla devam.
+        }
+
+        return new AppSettings();
+    }
+
+    /// <summary>Ayar dosyasının içeriği; bozuksa null.</summary>
+    public static AppSettings? Oku(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<AppSettings>(json, AyarDosyasi.Secenekler) ?? new AppSettings();
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Bozuk ya da bu sürümün okuyamadığı dosya: kopyası saklanır, program fabrika ayarlarıyla açılır.</summary>
+    private static AppSettings Okunamadi()
+    {
+        try
+        {
+            File.Copy(FilePath, OkunamayanDosya, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Kopyalanamadı: yine varsayılanlarla devam.
         }
 
         return new AppSettings();

@@ -3,7 +3,7 @@ using ReliosExport.Core;
 using ReliosExport.Core.Ayarlar;
 
 // Relios Export'un kodlama kodunu (app/ReliosExport/Core) arayüz olmadan çalıştıran deneme aracı.
-// Kullanım: ReliosExport.Smoke.exe <kaynak video> <çıktı klasörü> [--profil tiktok|tiktok-nvenc|tiktok-916|youtube|onerilen-<anahtar>] [--ayar ayar.json]
+// Kullanım: ReliosExport.Smoke.exe <kaynak video> <çıktı klasörü> [--profil tiktok|tiktok-nvenc|tiktok-916|instagram|youtube|onerilen-<anahtar>] [--ayar ayar.json]
 //           [--ayarla Yol=Deger ...] [--sadece-komut]
 //           ReliosExport.Smoke.exe --birim-kontrol   (video gerektirmeyen kontroller)
 //   --ayar          profil ayarlarını JSON dosyasından alır (yoksa profilin fabrika ayarları)
@@ -33,7 +33,7 @@ if (args.Length >= 1 && args[0] == "--ayar-alanlari")
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Kullanım: ReliosExport.Smoke <kaynak> <çıktı klasörü> [--profil tiktok|tiktok-nvenc|tiktok-916|youtube] [--ayar dosya.json] [--sadece-komut]");
+    Console.Error.WriteLine("Kullanım: ReliosExport.Smoke <kaynak> <çıktı klasörü> [--profil tiktok|tiktok-nvenc|tiktok-916|instagram|youtube] [--ayar dosya.json] [--sadece-komut]");
     return 2;
 }
 
@@ -49,7 +49,12 @@ for (var i = 2; i < args.Length; i++)
     {
         case "--profil" when i + 1 < args.Length:
             var ad = args[++i].ToLowerInvariant();
-            profil = ad == "youtube" ? Profiles.YouTube : Profiles.TikTok;
+            profil = ad switch
+            {
+                "youtube" => Profiles.YouTube,
+                "instagram" => Profiles.Instagram,
+                _ => Profiles.TikTok,
+            };
             if (ad == "tiktok-916")
             {
                 // Hazır ön ayar: dikey 9:16 (x264, 1216x2160, 29,97 fps) — doğrulama bunu kullanır.

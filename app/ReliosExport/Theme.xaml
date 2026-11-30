@@ -46,6 +46,14 @@
     <SolidColorBrush x:Key="TextMuted" Color="#566476"/>
 
     <FontFamily x:Key="UiFont">Segoe UI</FontFamily>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+    <!-- Simge (Segoe Fluent Icons; Windows 10'da Segoe MDL2 Assets) -->
+    <Style x:Key="Glif" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
 
     <!-- ===================== Düğmeler ===================== -->
     <Style x:Key="ButtonBase" TargetType="Button">
@@ -137,6 +145,65 @@
             <Trigger Property="IsPressed" Value="True">
                 <Setter Property="Background" Value="{StaticResource DangerPressed}"/>
                 <Setter Property="BorderBrush" Value="{StaticResource DangerPressed}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Ayarlar kartındaki "Varsayılan": ayarlar varsayılandan farklıyken kehribar çerçeve ve yazı (Tag="Farkli") -->
+    <Style x:Key="VarsayilanDugmeStili" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="Farkli">
+                <Setter Property="BorderBrush" Value="{StaticResource AccentLine}"/>
+                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Açılan küçük menüdeki seçenekler (sola yaslı, tam genişlik) -->
+    <Style x:Key="MenuDugmesi" TargetType="Button">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource BgHover}"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{StaticResource BgPressed}"/>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Background" Value="{StaticResource BgHover}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+                <Setter Property="Opacity" Value="0.6"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Menüde geri alınamayan seçenek (kendi varsayılanını siler): kırmızı yazı -->
+    <Style x:Key="MenuTehlikeDugmesi" TargetType="Button" BasedOn="{StaticResource MenuDugmesi}">
+        <Setter Property="Foreground" Value="{StaticResource Danger}"/>
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+                <Setter Property="Opacity" Value="0.6"/>
+                <Setter Property="Cursor" Value="Arrow"/>
             </Trigger>
         </Style.Triggers>
     </Style>
