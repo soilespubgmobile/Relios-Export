@@ -271,6 +271,35 @@ internal static partial class BirimKontrol
             "scale=trunc(iw*sar/2)*2:trunc(ih/2)*2:flags=lanczos:in_color_matrix=auto:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
             sdrVf);
 
+        // Matris BT.709'a çevriliyorsa (SD BT.601, SDR BT.2020) renk örnekleri tam çözünürlükte aradeğerlenir (full_chroma_int):
+        // FFmpeg YUV → YUV matris dönüşümünü R'G'B' üzerinden yapıyor (0.17.0).
+        foreach (var (ad, m, beklenen) in new (string, MediaInfo, string)[]
+                 {
+                     ("etiketsiz SD (BT.601 kabul edilir)", new MediaInfo(640, 480, 1, 1, 0, 10, true, 25, null, null, null) { PikselBicimi = "yuv420p" },
+                         "flags=lanczos+full_chroma_int:in_color_matrix=bt601:"),
+                     ("BT.601 etiketli", new MediaInfo(720, 576, 1, 1, 0, 10, true, 25, "smpte170m", "bt709", "tv") { PikselBicimi = "yuv420p" },
+                         "flags=lanczos+full_chroma_int:in_color_matrix=auto:"),
+                     ("SDR BT.2020 10 bit", new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "bt2020nc", "bt2020-10", "tv") { ColorPrimaries = "bt2020", PikselBicimi = "yuv420p10le" },
+                         "flags=lanczos+full_chroma_int:in_color_matrix=auto:"),
+                     ("etiketsiz HD (BT.709 kabul edilir: dönüşmez)", new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, null, null, null) { PikselBicimi = "yuv420p" },
+                         "flags=lanczos:in_color_matrix=bt709:"),
+                     ("BT.709 (dönüşmez)", new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "bt709", "bt709", "tv") { PikselBicimi = "yuv420p" },
+                         "flags=lanczos:in_color_matrix=auto:"),
+                     ("RGB kaynak (dönüşmez: R'G'B' → YUV)", new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "gbr", "bt709", "pc") { PikselBicimi = "gbrp" },
+                         "flags=lanczos:in_color_matrix=auto:"),
+                 })
+        {
+            Iceriyor("Matris dönüşümü: " + ad, Vf(m), beklenen);
+        }
+
+        var hassas = Varsayilanlar.TikTok();
+        hassas.Video.HassasYuvarlama = true;
+        Iceriyor("Hassas yuvarlama açıkken her kaynakta",
+            Vf(new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "bt709", "bt709", "tv") { PikselBicimi = "yuv420p" }, hassas),
+            "flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=auto:");
+        Kontrol("HDR kaynakta matris dönüşümü sayılmaz (dönüşüm zinciri R'G'B' verir)", "False",
+            ArgsBuilder.MatrisCevriliyor(HdrKaynak("smpte2084")).ToString());
+
         string hata;
         try
         {
@@ -300,7 +329,7 @@ internal static partial class BirimKontrol
             olcumKomutu,
             @"setparams=color_primaries=bt709:color_trc=linear,colorchannelmixer=rr=0.0203:gg=0.0203:bb=0.0203,scale=iw/8:ih/8:flags=area,"
             + @"lut1d=file=C\\:/T/h/hdr1-olcum.cube:interp=cubic,"
-            + @"lut3d=file=C\\:/T/h/hdr1-enbuyuk.cube:interp=tetrahedral,scale=out_range=pc,format=yuv444p16le,signalstats,"
+            + @"lut3d=file=C\\:/T/h/hdr1-enbuyuk.cube:interp=tetrahedral,format=gbrp16le,mergeplanes=format=yuv444p16le,signalstats,"
             + "metadata=mode=print:key=lavfi.signalstats.YMAX -progress pipe:1 -stats_period 0.5 -f null -");
         Icermiyor("Ölçüm komutu: tablolar dışında silme yok", olcumKomutu, "sidedata");
         Iceriyor("Ölçüm komutu: kırpılacaksa yalnızca kalan yer",

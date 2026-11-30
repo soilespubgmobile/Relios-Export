@@ -410,7 +410,12 @@ public static class ArgsBuilder
 
         // Ölçekleme + renk: Limited (TV) aralık, BT.709 matris. Etiketsiz kaynakta ffmpeg BT.601 varsayar;
         // HD görüntüde bu renkleri kaydırır. Bu yüzden etiketsiz HD kaynak BT.709 kabul edilir.
-        var flags = "flags=" + v.Olcekleme + (v.HassasYuvarlama ? "+accurate_rnd+full_chroma_int" : string.Empty);
+        // Matris BT.709'a çevriliyorsa (etiketsiz SD = BT.601, SDR BT.2020 …) renk örnekleri tam çözünürlükte aradeğerlenir
+        // (full_chroma_int): FFmpeg YUV → YUV matris dönüşümünü RGB üzerinden yapıyor, yoksa renk kenarlarında kayma
+        // kalıyordu (0.17.0; BT.2020 SDR deneme videosunda CIEDE2000 ortalama 0,84 / en çok 21,5 → 0,30 / 2,1; FFmpeg 6.1 ve
+        // 9.0.3 aynı). BT.709 kaynakta matris dönüşmez: değişen bir şey yok.
+        var flags = "flags=" + v.Olcekleme
+                    + (v.HassasYuvarlama ? "+accurate_rnd+full_chroma_int" : MatrisCevriliyor(media) ? "+full_chroma_int" : string.Empty);
         var renk = $"in_color_matrix={InputMatrix(media)}:out_range=tv:out_color_matrix=bt709";
 
         var kat = YukseklikKati(a, media);
@@ -2147,6 +2152,21 @@ public static class ArgsBuilder
     }
 
     /// <summary>Kaynak renk matrisi: etiket varsa ffmpeg okur (auto), yoksa çözünürlüğe göre BT.709 / BT.601.</summary>
+    /// <summary>
+    /// Görüntünün matrisi BT.709'a çevriliyor mu: YUV kaynağın matrisi (etiketi ya da etiketsizse boyuta göre varsayılan)
+    /// BT.709 değil (ör. BT.601, BT.2020). HDR kaynakta dönüşüm zinciri R'G'B' verir (matris orada çevrilir): hayır.
+    /// </summary>
+    public static bool MatrisCevriliyor(MediaInfo m)
+    {
+        if (m.IsHdr)
+        {
+            return false;
+        }
+
+        var matris = InputMatrix(m) == "auto" ? m.ColorSpace : InputMatrix(m);
+        return matris is not (null or "" or "bt709" or "gbr" or "rgb");
+    }
+
     public static string InputMatrix(MediaInfo m)
     {
         if (!m.ColorSpaceUnknown)

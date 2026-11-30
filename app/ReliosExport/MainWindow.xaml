@@ -286,8 +286,18 @@
                             <Button x:Name="BtnOnAyarlar" Grid.Column="2" Content="Ön ayarlar" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Click="OnOnAyarlar"
                                     ToolTip="Ayarları adıyla kaydet, kayıtlı ayarı yükle ya da sil"/>
                             <Grid Grid.Column="3" Margin="4,0,0,0">
-                                <Button x:Name="BtnVarsayilan" Style="{StaticResource VarsayilanDugmeStili}" Height="28" Padding="10,0" Click="OnVarsayilanMenusu"
+                                <Button x:Name="BtnVarsayilan" Height="28" Padding="10,0" Click="OnVarsayilanMenusu"
                                         ToolTip="Varsayılan: bu profilin varsayılanına dön, şu anki ayarları varsayılan yap ya da fabrika ayarına dön">
+                                    <Button.Style>
+                                        <!-- Menü açıkken düğmeye tıklamak yalnızca menüyü kapatır (tıklama düğmeye geçip menüyü yeniden açmaz). -->
+                                        <Style TargetType="Button" BasedOn="{StaticResource VarsayilanDugmeStili}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOpen, ElementName=VarsayilanMenusu}" Value="True">
+                                                    <Setter Property="IsHitTestVisible" Value="False"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="VarsayilanTamam" Text="&#xE73E;" Style="{StaticResource Glif}" FontSize="11"/>
                                         <Ellipse x:Name="VarsayilanNokta" Width="7" Height="7" Fill="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed"/>
@@ -297,7 +307,7 @@
                                 </Button>
                                 <Popup x:Name="VarsayilanMenusu" PlacementTarget="{Binding ElementName=BtnVarsayilan}" Placement="Bottom" StaysOpen="False"
                                        AllowsTransparency="True" VerticalOffset="6" PopupAnimation="Fade"
-                                       Opened="OnVarsayilanMenusuAcildi" Closed="OnVarsayilanMenusuKapandi">
+                                       Opened="OnVarsayilanMenusuAcildi">
                                     <Border x:Name="VarsayilanMenuIcerigi" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderActive}" BorderThickness="1"
                                             CornerRadius="10" Padding="10,10,10,8" Width="380" Focusable="True" FocusVisualStyle="{x:Null}"
                                             KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnVarsayilanMenusuTus">

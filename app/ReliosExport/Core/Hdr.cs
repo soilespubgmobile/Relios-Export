@@ -518,7 +518,7 @@ public static class Hdr
     /// (FFmpeg'in ölçekleyicisi kayan noktalı değerleri 0..1'e kırpıyor: referans beyaza göre 1'in üstü kayboluyordu),
     /// 8×8'lik ortalamalar (doğrusal ışıkta; tek pikselin gürültüsü ve renk kenarlarındaki taşmalar sayılmaz: 4×4'te
     /// parlak yeri olmayan görüntü %4 parlak ölçülüyordu, 8×8'de en çok %0,5), PQ'ye kodlanıp R, G, B'nin en büyüğü,
-    /// karenin en büyüğü (signalstats YMAX, 16 bit). Ölçekleyici kodlamadakiyle aynı. Kırpılacaksa yalnızca çıktıda kalan
+    /// karenin en büyüğü (16 bit RGB'nin bir düzlemi YUV gibi okunur: signalstats YMAX). Ölçekleyici kodlamadakiyle aynı. Kırpılacaksa yalnızca çıktıda kalan
     /// yer ölçülür. Ekran kartıyla çözme açıksa ölçüm de öyle (aynı kareler).
     /// </summary>
     public static List<string> OlcumKomutu(ProfilAyarlari a, MediaInfo media, string input, string klasor)
@@ -547,8 +547,11 @@ public static class Hdr
         vf.Add("scale=iw/8:ih/8:flags=area");
         vf.Add($"lut1d=file={Dosya(klasor, OlcumAdi)}:interp=cubic");
         vf.Add($"lut3d=file={Dosya(klasor, EnBuyukAdi)}:interp=tetrahedral");
-        vf.Add("scale=out_range=pc");
-        vf.Add("format=yuv444p16le");
+        // 16 bit tamsayıya RGB olarak, sonra düzlemler dönüştürülmeden YUV'a (signalstats yalnızca YUV okur): Y = G = R = B =
+        // en büyük, 0..65535. Ölçekleyicinin tam aralıklı YUV'u kullanılmaz: FFmpeg 9.0'da kayan noktalı RGB'den tam aralıklı
+        // 16 bit YUV'a 1,0 → 65535 yerine 65792 (%0,4 fazla; 1000 nit'te en parlak yer %2,7 fazla ölçülüyordu; 6.1'de 65535).
+        vf.Add("format=gbrp16le");
+        vf.Add("mergeplanes=format=yuv444p16le");
         vf.Add("signalstats");
         vf.Add("metadata=mode=print:key=lavfi.signalstats.YMAX");
         args.AddRange(["-vf", string.Join(',', vf), "-progress", "pipe:1", "-stats_period", "0.5", "-f", "null", "-"]);

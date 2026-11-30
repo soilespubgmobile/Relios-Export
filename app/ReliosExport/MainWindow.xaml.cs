@@ -488,14 +488,8 @@ public partial class MainWindow : Window
         VarsayilanMenusu.IsOpen = true;
     }
 
-    private void OnVarsayilanMenusuAcildi(object? sender, EventArgs e)
-    {
-        // Menü açıkken düğmeye tıklamak yalnızca menüyü kapatır (tıklama düğmeye geçip menüyü yeniden açmaz).
-        BtnVarsayilan.IsHitTestVisible = false;
-        VarsayilanMenuIcerigi.Focus();
-    }
-
-    private void OnVarsayilanMenusuKapandi(object? sender, EventArgs e) => BtnVarsayilan.IsHitTestVisible = true;
+    /// <summary>Menü açılınca klavye odağı menüde: Tab seçenekler arasında dolaşır, Esc kapatır.</summary>
+    private void OnVarsayilanMenusuAcildi(object? sender, EventArgs e) => VarsayilanMenuIcerigi.Focus();
 
     private void OnVarsayilanMenusuTus(object sender, KeyEventArgs e)
     {

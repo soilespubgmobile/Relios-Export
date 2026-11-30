@@ -746,6 +746,11 @@ internal static class ArayuzTaramasi
             await Bosta(w);
             Esit2("Menü: Esc kapatır", false, w.VarsayilanMenusu.IsOpen);
             Durumlu("Menü kapanınca düğme yine tıklanır (fareyle)", w.BtnVarsayilan.IsHitTestVisible, "tıklanır", "tıklanmıyor");
+            await MenuAc();
+            Durumlu("Menü açıkken düğme fareyle tıklanmaz (tıklama yalnızca menüyü kapatır)", !w.BtnVarsayilan.IsHitTestVisible, "tıklanmaz", "tıklanır");
+            w.VarsayilanMenusu.IsOpen = false;
+            await Bosta(w);
+            Durumlu("Menü kapanınca (dışarı tıklanınca) düğme yine tıklanır", w.BtnVarsayilan.IsHitTestVisible, "tıklanır", "tıklanmıyor");
 
             // Varsayılana dön: Vazgeç / onay.
             var degisik = Simdi();
