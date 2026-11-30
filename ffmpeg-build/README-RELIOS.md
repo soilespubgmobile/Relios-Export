@@ -5,13 +5,15 @@ BtbN/FFmpeg-Builds tabanli, kisisel kullanim icin sadelestirilmis derleme.
 - Hedef: Windows 64-bit, statik, `nonfree` (libfdk_aac dahil)
 - Tum bilesenler derleme aninda `relios/pin_stable.sh` ile en son KARARLI
   surum etiketine sabitlenir (rc/beta/gelistirme dallari kullanilmaz).
+  FFmpeg: 9.0 serisinin en son kararli surumu (1 Aralik 2026'dan beri; kullanicinin karari: program
+  9.0 serisiyle dogrulandi, 9.1 yeni bir ozellik serisi).
   x264: XviD4PSP 8.2.14'teki surumun aynisi (core 165 r3223 0480cb0), sabit commit;
   videoya XviD4PSP gibi "x264 core 165 r3223 0480cb0" yazar: kaynak resmi depodan tam gecmisiyle
   indirilir ve bu etiketi x264'un kendi version.sh'i hesaplar (elle yazilan bir deger yok).
 - Icerik (yalnizca kullanilanlar): x264 (core 165 r3223) + NVENC ile H.264 kodlama
   (HEVC ve AV1 NVENC kodlayicilari derlenmez; NVDEC ile ekran karti cozme tum bicimlerde var),
   FDK AAC ve PCM/WAV (16/24/32 bit) ses, soxr ile 44.1/48 kHz ornekleme,
-  dav1d ile AV1 kaynak cozme, zlib. FFmpeg'in kendi cozuculeri (H.264, HEVC,
+  dav1d ile AV1 kaynak cozme, zimg ile HDR (PQ / HLG) kaynaklari SDR'ye cevirme (zscale; 0.17.0), zlib. FFmpeg'in kendi cozuculeri (H.264, HEVC,
   VP9, ProRes, AAC, Opus, MP3, FLAC, PCM...) her kaynak icin icinde.
 
 Lisans notu: libfdk_aac iceren bu derleme yeniden DAGITILAMAZ; yalnizca kisisel kullanim icindir.

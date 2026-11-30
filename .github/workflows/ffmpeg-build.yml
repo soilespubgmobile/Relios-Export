@@ -46,4 +46,4 @@ jobs:
         with:
           name: relios-ffmpeg-${{ steps.pin.outputs.fftag }}-win64-nonfree
           path: ffmpeg-build/artifacts/*.zip
-          retention-days: 30
+          retention-days: 90

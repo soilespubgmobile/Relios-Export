@@ -53,8 +53,10 @@ if [[ "$ONLY" == all || "$ONLY" == github ]]; then
     # NVENC basliklari: gelistirme dali yerine en son surum etiketi (nX.Y.Z.W)
     pin 50-ffnvcodec '^n[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'
 
-    # FFmpeg: en son kararli surum etiketi (nX.Y.Z)
-    FFTAG="$(latest_tag https://github.com/FFmpeg/FFmpeg.git '^n[0-9]+\.[0-9]+(\.[0-9]+)?$')"
+    # FFmpeg: 9.0 serisinin en son kararli surum etiketi (n9.0.X). Kullanicinin karari (1 Aralik 2026): program
+    # 9.0 serisinin davranisiyla dogrulandi; 9.0.3 (28 Kasim 2026) o serinin hata duzeltme surumu. 9.1 (20 Kasim
+    # 2026) yeni bir ozellik serisi, henuz duzeltme surumu yok. Seri degisecekse bu satir ve addins/<seri>.sh.
+    FFTAG="$(latest_tag https://github.com/FFmpeg/FFmpeg.git '^n9\.0(\.[0-9]+)?$')"
     FFVER="$(sed -E 's/^n([0-9]+\.[0-9]+).*/\1/' <<<"$FFTAG")"
     [[ -f "addins/${FFVER}.sh" ]] || { echo "HATA: addin yok: $FFVER"; exit 1; }
     echo "GIT_BRANCH=\"$FFTAG\"" > "addins/${FFVER}.sh"
@@ -65,6 +67,8 @@ fi
 
 if [[ "$ONLY" == all ]]; then
     pin 50-dav1d   '^[0-9]+\.[0-9]+\.[0-9]+$'
+    # zimg: HDR (PQ / HLG) kaynaklari SDR'ye cevirmek icin (zscale suzgeci); resmi depo, en son kararli surum etiketi
+    pin 50-zimg    '^release-[0-9]+\.[0-9]+(\.[0-9]+)*$'
     # x264: kullanicinin istegiyle XviD4PSP 8.2.14'teki surumun birebir aynisi
     # (H.264 x264 core 165 r3223 0480cb0). Bu commit sabit tutulur, kendiliginden degismez.
     X264SHA="0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee"
