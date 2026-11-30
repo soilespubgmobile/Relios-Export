@@ -67,8 +67,6 @@ fi
 
 if [[ "$ONLY" == all ]]; then
     pin 50-dav1d   '^[0-9]+\.[0-9]+\.[0-9]+$'
-    # zimg: HDR (PQ / HLG) kaynaklari SDR'ye cevirmek icin (zscale suzgeci); resmi depo, en son kararli surum etiketi
-    pin 50-zimg    '^release-[0-9]+\.[0-9]+(\.[0-9]+)*$'
     # x264: kullanicinin istegiyle XviD4PSP 8.2.14'teki surumun birebir aynisi
     # (H.264 x264 core 165 r3223 0480cb0). Bu commit sabit tutulur, kendiliginden degismez.
     X264SHA="0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee"

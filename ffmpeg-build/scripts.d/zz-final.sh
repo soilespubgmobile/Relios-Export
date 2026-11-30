@@ -3,14 +3,13 @@
 SCRIPT_SKIP="1"
 
 ffbuild_depends() {
-    # Relios: yalnizca H.264 (x264 + NVENC), FDK AAC, PCM/WAV, gereken cozuculer ve zimg (HDR -> SDR)
+    # Relios: yalnizca H.264 (x264 + NVENC), FDK AAC, PCM/WAV ve gereken cozuculer
     echo zlib
     echo dav1d
     echo fdk-aac
     echo ffnvcodec
     echo soxr
     echo x264
-    echo zimg
 }
 
 ffbuild_enabled() {

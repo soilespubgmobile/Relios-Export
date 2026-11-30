@@ -13,7 +13,8 @@ BtbN/FFmpeg-Builds tabanli, kisisel kullanim icin sadelestirilmis derleme.
 - Icerik (yalnizca kullanilanlar): x264 (core 165 r3223) + NVENC ile H.264 kodlama
   (HEVC ve AV1 NVENC kodlayicilari derlenmez; NVDEC ile ekran karti cozme tum bicimlerde var),
   FDK AAC ve PCM/WAV (16/24/32 bit) ses, soxr ile 44.1/48 kHz ornekleme,
-  dav1d ile AV1 kaynak cozme, zimg ile HDR (PQ / HLG) kaynaklari SDR'ye cevirme (zscale; 0.17.0), zlib. FFmpeg'in kendi cozuculeri (H.264, HEVC,
+  dav1d ile AV1 kaynak cozme, zlib. HDR (PQ / HLG) kaynaklari program FFmpeg'in kendi lut3d suzgeciyle
+  SDR'ye cevirir (0.17.0; zimg gerekmez: zimg HLG'yi BT.2100'den farkli, renk renk cozuyor). FFmpeg'in kendi cozuculeri (H.264, HEVC,
   VP9, ProRes, AAC, Opus, MP3, FLAC, PCM...) her kaynak icin icinde.
 
 Lisans notu: libfdk_aac iceren bu derleme yeniden DAGITILAMAZ; yalnizca kisisel kullanim icindir.
