@@ -58,6 +58,46 @@ def yan_bilgiler(s):
     return [d.get("side_data_type", "") for d in (s.get("side_data_list") or [])]
 
 
+# H.264 SEI mesajlarinin HDR turleri (ITU-T H.264 D.1): bitstream'in kendisinden okunur (cozucunun bunu kareye mi akisa mi
+# koydugundan bagimsiz; FFmpeg 9.0'da kare yan bilgisinde gorunmuyor).
+HDR_SEI = {137: "mastering display (137)", 144: "content light level (144)", 148: "ambient viewing (148)"}
+
+
+def sei_turleri(yol):
+    """H.264 akisindaki SEI mesajlarinin turleri (butun kareler)."""
+    r = run(["ffmpeg", "-v", "error", "-nostdin", "-i", yol, "-map", "0:v:0", "-c:v", "copy", "-bsf:v", "h264_mp4toannexb",
+             "-f", "h264", "-"], metin=False)
+    veri = r.stdout if r.returncode == 0 else b""
+    turler = set()
+    bas = [m.end() for m in re.finditer(b"\x00\x00\x01", veri)]
+    for k, b in enumerate(bas):
+        e = bas[k + 1] - 3 if k + 1 < len(bas) else len(veri)
+        if b >= len(veri) or veri[b] & 0x1F != 6:
+            continue
+        rbsp = re.sub(b"\x00\x00\x03", b"\x00\x00", veri[b + 1:e])
+        p = 0
+        while p < len(rbsp) and rbsp[p] != 0x80:
+            tur = 0
+            while p < len(rbsp) and rbsp[p] == 0xFF:
+                tur += 255
+                p += 1
+            if p >= len(rbsp):
+                break
+            tur += rbsp[p]
+            p += 1
+            boy = 0
+            while p < len(rbsp) and rbsp[p] == 0xFF:
+                boy += 255
+                p += 1
+            if p >= len(rbsp):
+                break
+            boy += rbsp[p]
+            p += 1
+            turler.add(tur)
+            p += boy
+    return turler
+
+
 def kare_yan_bilgileri(yol, adet=3):
     j = probe(yol, "-select_streams", "v:0", "-read_intervals", f"%+#{adet}", "-show_entries", "frame=side_data_list")
     tur = []
@@ -181,22 +221,28 @@ ESIK = {"hassas": (0.5, 1.5, 3.0), "kodlu": (2.0, 5.0, 9.0)}   # ortalama, %95, 
 ASLI = {"hassas": (0.8, 2.0), "kodlu": (2.5, 6.0)}
 
 
-def karsi_meta(cikti):
+def karsi_meta(cikti, zorla=None):
+    """Karsi deneme: HDR bilgisi temizlenmeden kodlanan dosyada denetim onu bulmali. cikti: kaynaktan dogrudan kodlama
+    (kap ve akis); zorla: x264'e HDR SEI'si acikca verilerek kodlama (gorüntüdeki SEI'yi bulan denetimin kendisi)."""
     s, _ = video_akisi(cikti)
     akis = [t for t in yan_bilgiler(s or {}) if t in HDR_YAN]
-    kare = [t for t in kare_yan_bilgileri(cikti) if t in HDR_YAN]
     ek = os.path.splitext(cikti)[1].lower()
     kut = ornek_girdisi_kutulari(cikti)[0] if ek in (".mp4", ".mov") else []
     kutu = [t for t in kut if t in ("mdcv", "clli", "amve")]
     chk("Karşı deneme: HDR bilgisi kapta (mdcv / clli)", "var", ",".join(kutu) or "yok", bool(kutu))
     chk("Karşı deneme: HDR bilgisi akışın yan bilgisinde", "var", ",".join(akis) or "yok", bool(akis))
-    chk("Karşı deneme: HDR bilgisi görüntüde (SEI)", "var", ",".join(sorted(set(kare))) or "yok", bool(kare))
+    sei = sorted(HDR_SEI[t] for t in sei_turleri(cikti) if t in HDR_SEI)
+    print(f"Bilgi: temizlenmeden kodlamada görüntüdeki HDR SEI: {', '.join(sei) or 'yok'}")
+    if zorla:
+        zsei = sorted(HDR_SEI[t] for t in sei_turleri(zorla) if t in HDR_SEI)
+        chk("Karşı deneme: x264'e verilen HDR SEI'si görüntüde bulunuyor", "137, 144",
+            ", ".join(zsei) or "yok", {137, 144} <= sei_turleri(zorla))
 
 
 def main():
     a = sys.argv[1:]
     if a and a[0] == "--karsi-meta":
-        karsi_meta(a[1])
+        karsi_meta(a[1], a[2] if len(a) > 2 else None)
         return bitir()
     kaynak, cikti, gunluk = a[:3]
     sec = dict(zip(a[3::2], a[4::2]))
@@ -243,7 +289,8 @@ def main():
     chk("Çıktı H.264", "h264", vs.get("codec_name"), vs.get("codec_name") == "h264")
     akis = [t for t in yan_bilgiler(vs) if t in HDR_YAN]
     chk("Akışta HDR bilgisi yok", "yok", ",".join(akis) or "yok", not akis)
-    kare = sorted(set(t for t in kare_yan_bilgileri(cikti) if t in HDR_YAN))
+    kare = sorted(set(t for t in kare_yan_bilgileri(cikti) if t in HDR_YAN)
+                  | set(HDR_SEI[t] for t in sei_turleri(cikti) if t in HDR_SEI))
     chk("Görüntüde (SEI) HDR bilgisi yok", "yok", ",".join(kare) or "yok", not kare)
     if os.path.splitext(cikti)[1].lower() in (".mp4", ".mov"):
         kut, colr = ornek_girdisi_kutulari(cikti)
@@ -285,7 +332,12 @@ def main():
         if tur == "a" or (tur == "k" and kirp):
             chk(f"Ton eşleme gerekmez (tepe ≤ {R.ESIK})", f"≤ {R.ESIK}", f"{tepe_prog:.4f}", tepe_prog <= R.ESIK)
         else:
-            chk("Parlak yer 1000 nit (tepe ≈ 4,93, ±%5)", f"{K.TEPE:.3f}", f"{tepe_prog:.4f}", abs(tepe_prog / K.TEPE - 1) <= 0.05)
+            # Kucuk / ince parlak yerlerde (kayan nokta, kenar seridi) kaynagin kendi sikistirmasi (x265, 4:2:0) parlak
+            # yerin 8x8 ortalamasini ~%8'e kadar yukseltiyor (GitHub'daki kaynaklarda bagimsiz olcum 1072 nit); programin
+            # olcumu bagimsiz olcumle ayrica ±%2 denetlenir.
+            pay = 0.05 if tur == "b" else 0.10
+            chk(f"Parlak yer 1000 nit (tepe ≈ 4,93, ±%{pay * 100:.0f})", f"{K.TEPE:.3f}", f"{tepe_prog:.4f}",
+                abs(tepe_prog / K.TEPE - 1) <= pay)
 
     # 5) Renk: ciktinin kareleri bagimsiz donusumle (ayni kareler)
     if renk != "yok" and not kirp and ayni_hiz:

@@ -263,10 +263,12 @@ jobs:
                ayar = @('kap=mov', 'vcodec=h264', 'profil=High', 'seviye=5.1', 'x264:crf=24.0', 'x264:vbv_maxrate=8000', 'x264:vbv_bufsize=12000', 'x264:ref=16', 'x264:bframes=8', 'x264:b_pyramid=2', 'x264:b_adapt=2', 'x264:me=umh', 'x264:subme=10', 'x264:trellis=2', 'x264:8x8dct=1', 'x264:rc_lookahead=250', 'x264:keyint=600', 'x264:scenecut=40', 'x264:threads=8', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=44100', 'ac=2') },
             @{ ad = 'TikTok varsayilani: 1080x1920 29.97 fps H.264 High@4.0 (seviye 5.1, anahtar kare 300 kare = 10 sn)'; k = '02_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
                ayar = @('kap=mov', 'profil=High', 'seviye=5.1', 'x264:crf=24.0', 'x264:vbv_maxrate=8000', 'x264:vbv_bufsize=12000', 'x264:ref=16', 'x264:keyint=300', 'x264:scenecut=40', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=44100', 'ac=2') },
+            # Instagram: x264 onden bakisi VBV tamponunun suresine kisar (en cok max(anahtar kare, tampon / en yuksek x fps)):
+            # tampon 2 sn -> 60 fps'te 60 (hiz ayarinin), 29,97'de 59.
             @{ ad = 'Instagram varsayilani (0.17.0): 1080p60 yatay H.264 High@4.2 (x264 veryslow CRF 23, en cok 12000 kb/s / tampon 24000, High, 4 referans, 2 B-kare, anahtar kare kare hizinin yarisi (30), kapali GOP; FDK AAC 192 kb/s 48 kHz)'; k = '01_'; arg = @('--profil', 'instagram'); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
-               ayar = @('kap=mov', 'vcodec=h264', 'profil=High', 'seviye=4.2', 'x264:crf=23.0', 'x264:vbv_maxrate=12000', 'x264:vbv_bufsize=24000', 'x264:ref=4', 'x264:bframes=2', 'x264:b_pyramid=2', 'x264:b_adapt=2', 'x264:me=umh', 'x264:subme=10', 'x264:trellis=2', 'x264:8x8dct=1', 'x264:rc_lookahead=30', 'x264:keyint=30', 'x264:keyint_min=3', 'x264:scenecut=40', 'x264:open_gop=0', 'x264:threads=8', 'acodec=aac', 'aprofil=LC', 'abit=192000±5%', 'ar=48000', 'ac=2') },
+               ayar = @('kap=mov', 'vcodec=h264', 'profil=High', 'seviye=4.2', 'x264:crf=23.0', 'x264:vbv_maxrate=12000', 'x264:vbv_bufsize=24000', 'x264:ref=4', 'x264:bframes=2', 'x264:b_pyramid=2', 'x264:b_adapt=2', 'x264:me=umh', 'x264:subme=10', 'x264:trellis=2', 'x264:8x8dct=1', 'x264:rc_lookahead=60', 'x264:keyint=30', 'x264:keyint_min=3', 'x264:scenecut=40', 'x264:open_gop=0', 'x264:threads=8', 'acodec=aac', 'aprofil=LC', 'abit=192000±5%', 'ar=48000', 'ac=2') },
             @{ ad = 'Instagram varsayilani: 1080x1920 29.97 fps H.264 High@4.0 (seviye 4.0, anahtar kare 15 kare = yarim saniye)'; k = '02_'; arg = @('--profil', 'instagram'); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
-               ayar = @('kap=mov', 'profil=High', 'seviye=4.0', 'x264:crf=23.0', 'x264:vbv_maxrate=12000', 'x264:vbv_bufsize=24000', 'x264:ref=4', 'x264:bframes=2', 'x264:rc_lookahead=15', 'x264:keyint=15', 'x264:keyint_min=1', 'x264:open_gop=0', 'acodec=aac', 'aprofil=LC', 'abit=192000±5%', 'ar=48000', 'ac=2') },
+               ayar = @('kap=mov', 'profil=High', 'seviye=4.0', 'x264:crf=23.0', 'x264:vbv_maxrate=12000', 'x264:vbv_bufsize=24000', 'x264:ref=4', 'x264:bframes=2', 'x264:rc_lookahead=59', 'x264:keyint=15', 'x264:keyint_min=1', 'x264:open_gop=0', 'acodec=aac', 'aprofil=LC', 'abit=192000±5%', 'ar=48000', 'ac=2') },
             @{ ad = 'x264 2 gecis 4000 kb/s'; k = '12_'; arg = @('--profil', 'tiktok-916', '--ayarla', 'Video.X264.Mod=IkiGecis', '--ayarla', 'Video.X264.BitHizi=4000'); sag = @()
                ayar = @('x264:rc=2pass', 'x264:bitrate=4000', 'vbit=4000000±30%') },
             @{ ad = 'x264 3 gecis 4000 kb/s'; k = '12_'; arg = @('--profil', 'tiktok-916', '--ayarla', 'Video.X264.Mod=UcGecis', '--ayarla', 'Video.X264.BitHizi=4000'); sag = @()
@@ -804,15 +806,19 @@ jobs:
             if ($sorun) { $hatali++; $durum = 'FARK'; $ozet += ' · ' + ($sorun -join ' · ') } else { $durum = 'OK' }
             $satirlar += "| $i | $($k.dosya) · $($is.ad) | $okunan | $tepe | $ozet | $([math]::Round($sure, 1)) sn | $durum |"
           }
-          # Karsi deneme: HDR bilgisi donusumsuz kodlamada ciktiya gecer (x264 SEI, MP4 mdcv / clli): denetim onu yakalamali.
+          # Karsi deneme: HDR bilgisi donusumsuz kodlamada ciktiya gecer (MP4 mdcv / clli, akisin yan bilgisi): denetim onu
+          # yakalamali. Goruntudeki SEI'yi bulan denetim, x264'e HDR SEI'si acikca verilen bir kodlamayla sinanir (SEI
+          # bitstream'den okunur; FFmpeg 9.0'in cozucusu onu kare yan bilgisine koymuyor).
           Write-Host "::group::Karsi deneme (HDR bilgisi temizlenmeden kodlama)"
           $karsi = Join-Path $PWD 'hdr/karsi.mp4'
+          $zorla = Join-Path $PWD 'hdr/karsi_sei.mp4'
           ffmpeg -hide_banner -loglevel error -nostdin -y -i (Join-Path $kok 'hdr_pq_b_1080p30_hdr10.mkv') -frames:v 5 -c:v libx264 -preset ultrafast $karsi
-          $c = & python -X utf8 -I tools/hdr_kontrol.py --karsi-meta $karsi 2>&1 | ForEach-Object { "$_" }
+          ffmpeg -hide_banner -loglevel error -nostdin -y -i (Join-Path $kok 'hdr_pq_b_1080p30_hdr10.mkv') -frames:v 5 -c:v libx264 -preset ultrafast -x264-params 'mastering-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):cll=1000,400' $zorla
+          $c = & python -X utf8 -I tools/hdr_kontrol.py --karsi-meta $karsi $zorla 2>&1 | ForEach-Object { "$_" }
           $c | ForEach-Object { Write-Host $_ }
           Write-Host "::endgroup::"
           if ($LASTEXITCODE -ne 0) { $hatali++; $satirlar += "| K | Karşı deneme: HDR bilgisi temizlenmeden kodlama | denetim HDR bilgisini bulamadı | | | | FARK |" }
-          else { $satirlar += "| K | Karşı deneme: HDR bilgisi temizlenmeden kodlama | denetim HDR bilgisini buluyor (kap, akış, SEI) | | | | OK |" }
+          else { $satirlar += "| K | Karşı deneme: HDR bilgisi temizlenmeden kodlama | denetim HDR bilgisini buluyor (kap, akış; SEI x264'e verilince) | | | | OK |" }
           # NVENC + ekran kartiyla cozme (kart yok: yalnizca komut): once kaynagin piksel bicimi, sonra donusum.
           $k = Bul 'hdr_hlg_a_1080x1920_60.mov'
           $log = & $smoke (Join-Path $kok $k.dosya) (Join-Path $PWD 'hdr/nvenc') --profil tiktok-nvenc --ayarla Video.Nvenc.GpuCozme=True --sadece-komut 2>&1 | ForEach-Object { "$_" }
