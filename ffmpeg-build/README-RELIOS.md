@@ -31,8 +31,9 @@ GitHub derleme ciktilarini sinirli sure saklar (FFmpeg derlemesi 30 gun; en cok 
 derleme silinmeden once "Onayli FFmpeg'i sakla" is akisi (`ffmpeg-sakla.yml`) elle calistirilir:
 AYNI arsivi (dosyalar SHA-256 ile dogrulanir, hicbir sey derlenmez) 90 gun saklanacak yeni bir
 cikti olarak yukler; sonra `ONAYLI_DERLEME`'ye o calismanin numarasi yazilir. Onayli derleme:
-13 Kasim 2026 (run 43369861243); 18 Kasim 2026'da yeniden yuklendi (run 44274951659, 16 Subat
-2027'ye kadar). Arsiv silinirse FFmpeg yeniden derlenip (butun bilesenler o gunun en son kararli
+n9.0.3, 30 Kasim 2026 (run 46517177782, 28 Subat 2027'ye kadar; 1 Aralik 2026'da dogrulandi, program
+0.17.0'dan beri bununla). 0.16.1'e kadar n9.0.2: 13 Kasim 2026 (run 43369861243); 18 Kasim 2026'da
+yeniden yuklendi (run 44274951659, 16 Subat 2027'ye kadar). Arsiv silinirse FFmpeg yeniden derlenip (butun bilesenler o gunun en son kararli
 surumune cekilir) bastan dogrulanmali, `ONAYLI_DERLEME` ve `ONAYLI_SHA256` guncellenmelidir.
 Ayni dosyalar verilen her "Relios Export.exe"nin icindedir (ilk acilista gecici klasore acilir;
 `"Relios Export.exe" --ffmpeg-kontrol sonuc.txt` klasoru yazar): GELISTIRME.md.

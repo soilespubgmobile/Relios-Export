@@ -173,10 +173,11 @@ TikTok, Instagram ve YouTube için video dışa aktarma programı (FFmpeg + FDK 
   bununla karşılaştırır (farklıysa derleme durur). GitHub derleme çıktılarını en çok 90 gün saklar; onaylı arşiv
   `ffmpeg-sakla.yml` ile (aynı dosyalar, yeniden derlemeden) yeniden yüklenir.
 - `tools/` : GitHub'daki doğrulama araçları (deneme videoları, çıktı kontrolleri, 0.3.0 komut karşılaştırması,
-  kombinasyon denemesi: her ayarın her değeri ve değer çiftleri 73 kaynakla gerçek kodlamayla, 4747 deneme; önerilen
+  kombinasyon denemesi: her ayarın her değeri ve değer çiftleri 78 kaynakla gerçek kodlamayla, 4825 deneme; önerilen
   ayarların (beşi) beklenen kodlamalarla karşılaştırılması; ekran kartıyla kodlanmış önerilen ayar çıktılarını kullanıcının
   bilgisayarında denetleyen `onerilen_nvenc_kontrol.py` ve H.264 başlık özetçisi `h264_basliklar.py`; çıktının ses
-  izinin zaman çizgisini denetleyen `ses_zaman_kontrol.py`).
+  izinin zaman çizgisini denetleyen `ses_zaman_kontrol.py`; HDR deneme videoları ve programdan bağımsız HDR → SDR
+  dönüşümü: `hdr_kaynaklari.py`, `hdr_renk.py`, `hdr_kontrol.py`).
 - `GELISTIRME.md` : programı ileride geliştirmek için gerekenler (derleme, doğrulama, saklanması gereken dosyalar,
   süresi dolan şeyler).
 

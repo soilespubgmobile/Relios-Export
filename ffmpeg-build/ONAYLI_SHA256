@@ -1,7 +1,8 @@
 # Onaylı FFmpeg derlemesinin (ffmpeg-build/ONAYLI_DERLEME) içindeki dosyaların SHA-256'sı.
 # Programın içine yalnızca bu dosyalar gömülür: app-build.yml indirdiği dosyaları bununla karşılaştırır, farklıysa
 # derleme durur. FFmpeg yeniden derlenip doğrulanırsa (README-RELIOS.md) bu dosya da ONAYLI_DERLEME ile birlikte
-# güncellenir. FFmpeg n9.0.2, win64, nonfree (FDK AAC 3.0.0, x264 core 165 r3223 0480cb0): 13 Kasım 2026'da derlendi
-# (run 43369861243); aynı arşiv 18 Kasım 2026'da ffmpeg-sakla.yml ile yeniden yüklendi (run 44274951659).
-90f9c9369329864fc7336c46e587ecd6d3dc9729f85a7d5e62b43f219f55be63  ffmpeg.exe
-c5c9ab3c8733e1bf6b1bd5ab7ae4bde5b4faa7835b76123f955fdfd41304f515  ffprobe.exe
+# güncellenir. FFmpeg n9.0.3, win64, nonfree (FDK AAC commit a68a51a, x264 core 165 r3223 0480cb0): 30 Kasım 2026'da
+# derlendi (run 46517177782), 1 Aralık 2026'da doğrulandı (ffmpeg-dogrula 46545123242, kombinasyon 46539514428).
+# 0.16.1'e kadar n9.0.2 (run 43369861243 / 44274951659): ffmpeg.exe 90f9c936…f55be63, ffprobe.exe c5c9ab3c…1304f515.
+396ea8c553b04c917b9061c7fa88844bdcf2a1d151c78e4b5acc0ce730a99c86  ffmpeg.exe
+3d2715596da8832c57706cf4d4219cbdf4c2f7ba41275280d2764c4a4fe7fa2a  ffprobe.exe
