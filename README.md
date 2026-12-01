@@ -96,10 +96,13 @@ TikTok, Instagram ve YouTube için video dışa aktarma programı (FFmpeg + FDK 
     Dolby Vision 5. profilin renkleri çevrilemez (satırın ipucunda yazar). Program 17 HDR deneme videosuyla (PQ, HLG,
     HEVC / H.264 10 bit / VP9 / AV1 / ProRes, BT.2020 / P3 / BT.709, tam aralık, döndürülmüş, yalnızca karede HLG)
     bağımsız bir dönüşümle karşılaştırılıyor: CIEDE2000 ortalama ~0,2.
-  - Matris dönüşümü (0.17.0): kaynağın matrisi BT.709 değilse (etiketsiz SD = BT.601, SDR BT.2020) renk örnekleri tam
-    çözünürlükte aradeğerlenir (`full_chroma_int`): FFmpeg YUV → YUV matris dönüşümünü R'G'B' üzerinden yapıyor, renk
-    kenarlarında kayma kalıyordu. BT.709 kaynakta değişen bir şey yok. SDR BT.2020 kaynakta renkler BT.709'a
-    çevrilmez (yalnızca matris; HDR olmayan BT.2020 video seyrek).
+  - Matris dönüşümü (0.17.1): kaynağın matrisi BT.709 değilse (etiketsiz SD = BT.601, BT.601 etiketli, SDR BT.2020) ve
+    çıktı 4:4:4 ise (High 4:4:4 profil) renk örnekleri tam çözünürlükte aradeğerlenir, yuvarlama hassas
+    (`accurate_rnd+full_chroma_int`): FFmpeg YUV → YUV matris dönüşümünü R'G'B' üzerinden yapıyor, renk kenarlarında
+    büyük hata kalıyordu (kayıpsız 4:4:4'te CIEDE2000 ortalama / %99: SD BT.601 0,80 / 9,1 → 0,23 / 0,75). 4:2:0 çıktıda
+    (bütün varsayılanlar) 0.16.1'deki gibi: 0.17.0'daki yalnızca `full_chroma_int` orada 10 bit kaynakta renkleri biraz
+    kötüleştiriyordu (SDR BT.2020: 0,58 → 0,74; gözle görülmez), 8 bit kaynakta etkisizdi. BT.709 kaynakta değişen bir
+    şey yok. SDR BT.2020 kaynakta renkler BT.709'a çevrilmez (yalnızca matris; HDR olmayan BT.2020 video seyrek).
   - Varsayılan kayıt yeri: İndirilenler klasörü.
   - Dikey 9:16 ayarı (1216×2160, 29,97 fps, x264 Main@L5.0 CRF 18, FDK AAC 128 kb/s 48 kHz; önceki TikTok
     varsayılanı) yalnızca kodda durur: YouTube varsayılanının temeli ve GitHub doğrulamasının hedef ayarı.

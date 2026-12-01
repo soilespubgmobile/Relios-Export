@@ -165,6 +165,11 @@ KAYNAKLAR = [
      "PQ, parlak serit yalnizca sol kenarda (9:16'ya kirpilinca disarida: ton esleme gerekmez)"),
     ("sdr_bt2020_10bit.mkv", 1920, 1080, 30, 12, "a", "sdr", "bt2020", "bt2020", "tv", HEVC, {"trc": "bt2020-10"},
      "SDR BT.2020 10 bit (HDR degil: cevrilmemeli)"),
+    # 0.17.1: 8 bit BT.601 kaynakta matris donusumu (kayipsiz 4:4:4 ciktida tam cozunurluklu renk; 0.17.0'daki yalnizca
+    # full_chroma_int 8 bitte etkisizdi: ortalama / %99 0,80 / 9,1).
+    ("sdr_bt601_8bit_sd.mkv", 720, 576, 25, 12, "a", "sdr", "smpte170m", "bt601", "tv",
+     {"arg": ["-c:v", "libx264", "-preset", "fast", "-qp", "0"], "pix": "yuv420p"}, None,
+     "SDR BT.601 8 bit SD 720x576 25 fps, kayipsiz H.264 (HDR degil; matris BT.709'a cevrilir)"),
 ]
 
 
@@ -184,6 +189,21 @@ def sdr_kodla_2020(dosya, w, h, fps, adet, kod):
         raise SystemExit(f"kodlanamadi: {dosya}")
 
 
+def sdr_kodla_601(dosya, w, h, fps, adet, kod):
+    """SDR BT.601 (SD): BT.709 sahnesinin R'G'B' sinyali BT.601 matrisiyle (program renkleri degil yalnizca matrisi cevirir)."""
+    vf = f"scale=out_color_matrix=bt601:out_range=tv:flags=accurate_rnd+full_chroma_int+bitexact,format={kod['pix']}"
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gbrpf32le", "-s", f"{w}x{h}",
+           "-r", str(fps), "-i", "-", "-vf", vf, *kod["arg"], "-color_primaries", "smpte170m", "-color_trc", "smpte170m",
+           "-colorspace", "smpte170m", "-color_range", "tv", dosya]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    for n in range(adet):
+        sig = sahne(w, h, n, adet).astype(np.float32)
+        p.stdin.write(np.stack([sig[..., 1], sig[..., 2], sig[..., 0]]).tobytes())
+    p.stdin.close()
+    if p.wait():
+        raise SystemExit(f"kodlanamadi: {dosya}")
+
+
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
@@ -191,7 +211,7 @@ def main():
     for (dosya, w, h, fps, adet, tur, aktarim, primer, matris, aralik, kod, etiket, aciklama) in KAYNAKLAR:
         yol = os.path.join(out, dosya)
         if aktarim == "sdr":
-            sdr_kodla_2020(yol, w, h, fps, adet, kod)
+            (sdr_kodla_601 if matris == "bt601" else sdr_kodla_2020)(yol, w, h, fps, adet, kod)
         else:
             kodla(yol, w, h, fps, adet, tur, aktarim, primer, matris, aralik, kod, etiket)
         liste.append(dict(dosya=dosya, w=w, h=h, fps=fps, kare=adet, tur=tur, aktarim=aktarim, primer=primer,

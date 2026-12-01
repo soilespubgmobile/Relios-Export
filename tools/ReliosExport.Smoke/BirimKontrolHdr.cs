@@ -271,26 +271,55 @@ internal static partial class BirimKontrol
             "scale=trunc(iw*sar/2)*2:trunc(ih/2)*2:flags=lanczos:in_color_matrix=auto:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
             sdrVf);
 
-        // Matris BT.709'a çevriliyorsa (SD BT.601, SDR BT.2020) renk örnekleri tam çözünürlükte aradeğerlenir (full_chroma_int):
-        // FFmpeg YUV → YUV matris dönüşümünü R'G'B' üzerinden yapıyor (0.17.0).
-        foreach (var (ad, kaynak, beklenen) in new (string, MediaInfo, string)[]
+        // Matris BT.709'a çevriliyorsa (SD BT.601, SDR BT.2020) ve çıktı 4:4:4 ise renk örnekleri tam çözünürlükte
+        // aradeğerlenir, yuvarlama hassas (accurate_rnd+full_chroma_int; 0.17.1). 4:2:0 / 4:2:2 çıktıda 0.16.1'deki gibi
+        // (0.17.0'daki yalnızca full_chroma_int 4:2:0'da 10 bitte renkleri biraz kötüleştiriyordu).
+        var sd = new MediaInfo(640, 480, 1, 1, 0, 10, true, 25, null, null, null) { PikselBicimi = "yuv420p" };
+        var sd601 = new MediaInfo(720, 576, 1, 1, 0, 10, true, 25, "smpte170m", "bt709", "tv") { PikselBicimi = "yuv420p" };
+        var sdr2020 = new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "bt2020nc", "bt2020-10", "tv") { ColorPrimaries = "bt2020", PikselBicimi = "yuv420p10le" };
+        var hd = new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, null, null, null) { PikselBicimi = "yuv420p" };
+        var hd709 = new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "bt709", "bt709", "tv") { PikselBicimi = "yuv420p" };
+        var rgbKaynak = new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "gbr", "bt709", "pc") { PikselBicimi = "gbrp" };
+        ProfilAyarlari X264Profil(string profil)
+        {
+            var profilAyari = Varsayilanlar.TikTok();
+            profilAyari.Video.X264.Profil = profil;
+            return profilAyari;
+        }
+
+        var nvenc444 = Varsayilanlar.TikTok();
+        nvenc444.Video.Kodlayici = VideoKodlayici.Nvenc;
+        nvenc444.Video.Nvenc.Profil = "high444p";
+        var nvenc420 = Varsayilanlar.TikTok();
+        nvenc420.Video.Kodlayici = VideoKodlayici.Nvenc;
+        const string Tam = "+accurate_rnd+full_chroma_int";
+        foreach (var (ad, kaynak, ayar, beklenen) in new (string, MediaInfo, ProfilAyarlari?, string)[]
                  {
-                     ("etiketsiz SD (BT.601 kabul edilir)", new MediaInfo(640, 480, 1, 1, 0, 10, true, 25, null, null, null) { PikselBicimi = "yuv420p" },
-                         "flags=lanczos+full_chroma_int:in_color_matrix=bt601:"),
-                     ("BT.601 etiketli", new MediaInfo(720, 576, 1, 1, 0, 10, true, 25, "smpte170m", "bt709", "tv") { PikselBicimi = "yuv420p" },
-                         "flags=lanczos+full_chroma_int:in_color_matrix=auto:"),
-                     ("SDR BT.2020 10 bit", new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "bt2020nc", "bt2020-10", "tv") { ColorPrimaries = "bt2020", PikselBicimi = "yuv420p10le" },
-                         "flags=lanczos+full_chroma_int:in_color_matrix=auto:"),
-                     ("etiketsiz HD (BT.709 kabul edilir: dönüşmez)", new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, null, null, null) { PikselBicimi = "yuv420p" },
-                         "flags=lanczos:in_color_matrix=bt709:"),
-                     ("BT.709 (dönüşmez)", new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "bt709", "bt709", "tv") { PikselBicimi = "yuv420p" },
-                         "flags=lanczos:in_color_matrix=auto:"),
-                     ("RGB kaynak (dönüşmez: R'G'B' → YUV)", new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "gbr", "bt709", "pc") { PikselBicimi = "gbrp" },
-                         "flags=lanczos:in_color_matrix=auto:"),
+                     ("etiketsiz SD (BT.601 kabul edilir) · 4:2:0: 0.16.1'deki gibi", sd, null, "flags=lanczos:in_color_matrix=bt601:"),
+                     ("BT.601 etiketli · 4:2:0: 0.16.1'deki gibi", sd601, null, "flags=lanczos:in_color_matrix=auto:"),
+                     ("SDR BT.2020 10 bit · 4:2:0: 0.16.1'deki gibi", sdr2020, null, "flags=lanczos:in_color_matrix=auto:"),
+                     ("SDR BT.2020 10 bit · High 10 (4:2:0, 10 bit): 0.16.1'deki gibi", sdr2020, X264Profil("high10"), "flags=lanczos:in_color_matrix=auto:"),
+                     ("BT.601 etiketli · High 4:2:2: 0.16.1'deki gibi", sd601, X264Profil("high422"), "flags=lanczos:in_color_matrix=auto:"),
+                     ("BT.601 etiketli · NVENC 4:2:0: 0.16.1'deki gibi", sd601, nvenc420, "flags=lanczos:in_color_matrix=auto:"),
+                     ("etiketsiz SD · x264 High 4:4:4: tam çözünürlüklü renk", sd, X264Profil("high444"), $"flags=lanczos{Tam}:in_color_matrix=bt601:"),
+                     ("BT.601 etiketli · x264 High 4:4:4: tam çözünürlüklü renk", sd601, X264Profil("high444"), $"flags=lanczos{Tam}:in_color_matrix=auto:"),
+                     ("SDR BT.2020 10 bit · x264 High 4:4:4: tam çözünürlüklü renk", sdr2020, X264Profil("high444"), $"flags=lanczos{Tam}:in_color_matrix=auto:"),
+                     ("BT.601 etiketli · NVENC High 4:4:4: tam çözünürlüklü renk", sd601, nvenc444, $"flags=lanczos{Tam}:in_color_matrix=auto:"),
+                     ("etiketsiz HD (BT.709 kabul edilir: dönüşmez)", hd, null, "flags=lanczos:in_color_matrix=bt709:"),
+                     ("etiketsiz HD · High 4:4:4 (dönüşmez)", hd, X264Profil("high444"), "flags=lanczos:in_color_matrix=bt709:"),
+                     ("BT.709 (dönüşmez)", hd709, null, "flags=lanczos:in_color_matrix=auto:"),
+                     ("BT.709 · High 4:4:4 (dönüşmez)", hd709, X264Profil("high444"), "flags=lanczos:in_color_matrix=auto:"),
+                     ("RGB kaynak (dönüşmez: R'G'B' → YUV)", rgbKaynak, null, "flags=lanczos:in_color_matrix=auto:"),
+                     ("RGB kaynak · High 4:4:4 (dönüşmez)", rgbKaynak, X264Profil("high444"), "flags=lanczos:in_color_matrix=auto:"),
                  })
         {
-            Iceriyor("Matris dönüşümü: " + ad, Vf(kaynak), beklenen);
+            Iceriyor("Matris dönüşümü: " + ad, Vf(kaynak, ayar), beklenen);
         }
+
+        // 4:2:0 çıktıda 0.16.1'in zinciri (bütün süzgeç dizisi; 0.17.0'da "+full_chroma_int" vardı).
+        Kontrol("Matris dönüşümü: etiketsiz SD · 4:2:0 süzgeç dizisi 0.16.1'inkiyle aynı",
+            "scale=trunc(iw*sar/2)*2:trunc(ih/2)*2:flags=lanczos:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
+            Vf(sd));
 
         var hassas = Varsayilanlar.TikTok();
         hassas.Video.HassasYuvarlama = true;

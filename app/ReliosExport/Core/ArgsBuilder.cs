@@ -410,12 +410,16 @@ public static class ArgsBuilder
 
         // Ölçekleme + renk: Limited (TV) aralık, BT.709 matris. Etiketsiz kaynakta ffmpeg BT.601 varsayar;
         // HD görüntüde bu renkleri kaydırır. Bu yüzden etiketsiz HD kaynak BT.709 kabul edilir.
-        // Matris BT.709'a çevriliyorsa (etiketsiz SD = BT.601, SDR BT.2020 …) renk örnekleri tam çözünürlükte aradeğerlenir
-        // (full_chroma_int): FFmpeg YUV → YUV matris dönüşümünü RGB üzerinden yapıyor, yoksa renk kenarlarında kayma
-        // kalıyordu (0.17.0; BT.2020 SDR deneme videosunda CIEDE2000 ortalama 0,84 / en çok 21,5 → 0,30 / 2,1; FFmpeg 6.1 ve
-        // 9.0.3 aynı). BT.709 kaynakta matris dönüşmez: değişen bir şey yok.
-        var flags = "flags=" + v.Olcekleme
-                    + (v.HassasYuvarlama ? "+accurate_rnd+full_chroma_int" : MatrisCevriliyor(media) ? "+full_chroma_int" : string.Empty);
+        // Matris BT.709'a çevriliyorsa (etiketsiz SD = BT.601, BT.601 etiketli, SDR BT.2020 …) ve çıktı 4:4:4 ise renk
+        // örnekleri tam çözünürlükte aradeğerlenir, yuvarlama hassas (accurate_rnd+full_chroma_int; 0.17.1): FFmpeg YUV → YUV
+        // matris dönüşümünü R'G'B' üzerinden yapıyor; yoksa renk kenarlarında büyük hata kalıyor (kayıpsız 4:4:4, CIEDE2000
+        // ortalama / %99 / en çok: SD BT.601 8 bit 0,80 / 9,1 / 33,6 → 0,23 / 0,75 / 2,2; SDR BT.2020 10 bit 0,85 / 3,2 / 21,5
+        // → 0,30 / 0,94 / 2,1). Yalnızca full_chroma_int (0.17.0) 8 bitte etkisiz, 10 bitte bununla bit bit aynı.
+        // 4:2:0 / 4:2:2 çıktıda 0.16.1'deki gibi: orada yalnızca full_chroma_int 10 bitte daha kötüydü (renk düzlemlerinde
+        // -0,5 kayma; SDR BT.2020 0,58 → 0,74), accurate_rnd ile ortalama hata düşüyor ama keskin renk kenarlarında büyük
+        // hata artıyor (renk örneklemesi zaten yarıda). BT.709 kaynakta matris dönüşmez: değişen bir şey yok.
+        var tamRenk = v.HassasYuvarlama || (MatrisCevriliyor(media) && PikselBicimi(a, media) == "yuv444p");
+        var flags = "flags=" + v.Olcekleme + (tamRenk ? "+accurate_rnd+full_chroma_int" : string.Empty);
         var renk = $"in_color_matrix={InputMatrix(media)}:out_range=tv:out_color_matrix=bt709";
 
         var kat = YukseklikKati(a, media);

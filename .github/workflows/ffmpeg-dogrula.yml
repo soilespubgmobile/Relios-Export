@@ -186,11 +186,8 @@ jobs:
               $normal = $yeniKomut -creplace ':threads=8:', ':threads=7:' -creplace 'x264-params threads=8:', 'x264-params threads=7:' -creplace ' -metadata creation_time=now', ''
               $monoNot = ''
               if ($normal -cmatch 'pan=stereo\|c0=c0\|c1=c0,') { $normal = $normal -creplace 'pan=stereo\|c0=c0\|c1=c0,', ''; $monoNot = ', mono ses iki kanala tam seviyede' }
-              if ($normal -cmatch '\+full_chroma_int:in_color_matrix=') {
-                # Matris BT.709'a cevriliyorsa renk ornekleri tam cozunurlukte aradegerlenir (0.17.0; etiketsiz SD = BT.601).
-                $normal = $normal -creplace '\+full_chroma_int:in_color_matrix=', ':in_color_matrix='
-                $monoNot += ', renk örnekleri tam çözünürlükte (BT.601 → 709)'
-              }
+              # Matris donusumu (etiketsiz SD = BT.601): 4:2:0 ciktida 0.16.1'deki gibi (0.17.1; 0.17.0'da "+full_chroma_int"
+              # vardi): komut 0.3.0'inkiyle istisnasiz ayni olmali.
               if ($k.hdr) {
                 # HDR kaynak SDR'ye cevrilir (0.17.0): 0.3.0'in komutunda olmayan donusum zinciri cikarilinca ayni olmali.
                 $normal = $normal -creplace 'sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA,.*?setparams=color_primaries=bt709:color_trc=bt709,', ''
