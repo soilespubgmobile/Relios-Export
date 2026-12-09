@@ -111,7 +111,7 @@ internal static class ArayuzTaramasi
         async Task<string> Komut(ProfilAyarlari a)
         {
             var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, a.Ses, media, kaynak, CancellationToken.None);
-            var plan = ArgsBuilder.Olustur(a, media, kaynak, ses, CiktiYolu(a), gecis);
+            var plan = ArgsBuilder.Olustur(a, media, kaynak, ses, CiktiYolu(a), gecis, hazirVideo: a.Video.Hevc ? "HEVC.mp4" : null);
             return string.Join("\n", plan.Gecisler.Select(g => ArgsBuilder.KomutMetni(g)));
         }
 
@@ -450,6 +450,12 @@ internal static class ArayuzTaramasi
             ("TikTok · x264 CRF 24 (en çok 8000 kb/s) · FDK AAC 44,1 kHz (varsayılan)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTok())),
             ("Instagram · x264 CRF 23 (en çok 12000 kb/s) · FDK AAC 192 kb/s 48 kHz (varsayılan)", ExportProfileId.Instagram, () => Ozel(Varsayilanlar.Instagram())),
             ("TikTok · NVENC CBR · WAV (0.10.0'ın varsayılanı; GitHub'da ekran kartı yok: komut denetlenir)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTokNvenc())),
+            ("HEVC · işlemci · kalite ve bit derinliği", ExportProfileId.TikTok, () =>
+            {
+                var a = Ozel(Varsayilanlar.TikTok());
+                a.Video.Kodlayici = VideoKodlayici.X265;
+                return a;
+            }),
             ("TikTok · NVENC sabit kalite", ExportProfileId.TikTok, () =>
             {
                 var a = Ozel(Varsayilanlar.TikTokNvenc());

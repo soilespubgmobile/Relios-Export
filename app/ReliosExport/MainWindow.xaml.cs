@@ -633,6 +633,7 @@ public partial class MainWindow : Window
             ? "Kaynakla aynı"
             : $"{boyut} · {fps}";
 
+        if (v.Kodlayici == VideoKodlayici.Kopyala) video = "Kaynak görüntü · kopya";
         var kodlayici = v.Hevc || v.Kodlayici == VideoKodlayici.Kopyala ? v.KodlayiciOzeti : v.Kodlayici == VideoKodlayici.X264 ? "x264 · " + v.X264.ModOzeti : "NVENC · " + v.Nvenc.ModOzeti;
 
         var s = a.Ses;

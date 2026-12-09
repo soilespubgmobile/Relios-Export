@@ -961,7 +961,7 @@ public static class Exporter
     public static List<string> Notlar(MediaInfo media, ProfilAyarlari a, SesSecimi ses)
     {
         var notlar = new List<string>();
-        if (Hdr.DolbyVisionNotu(media) is { } dv)
+        if (a.Video.Kodlayici != VideoKodlayici.Kopyala && Hdr.DolbyVisionNotu(media) is { } dv)
         {
             notlar.Add(dv);
         }
@@ -1021,7 +1021,7 @@ public static class Exporter
             text += " · " + Hdr.BilgiMetni(media);
         }
 
-        if (Hdr.DolbyVisionNotu(media) is { } dv)
+        if (a.Video.Kodlayici != VideoKodlayici.Kopyala && Hdr.DolbyVisionNotu(media) is { } dv)
         {
             text += " · " + dv;
         }

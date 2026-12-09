@@ -117,7 +117,7 @@ if (!Tools.Available)
 }
 
 var media = await MediaProbe.ProbeAsync(Tools.Ffprobe, input, CancellationToken.None);
-var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, ayarlar.Ses, media, input, CancellationToken.None);
+var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, ayarlar.Ses, media, input, CancellationToken.None, hariciSes);
 Console.WriteLine($"Profil: {profil.DisplayName}");
 Console.WriteLine($"Kaynak: {Exporter.Describe(media, ayarlar, ses)}");
 Console.WriteLine($"Video: {ayarlar.Video.Ozet} · {ayarlar.Video.KodlayiciOzeti}");
@@ -129,7 +129,7 @@ Console.WriteLine($"HDR_KAYNAK={Hdr.Ad(media.HdrAktarimi)} KAREDEN={media.HdrKar
 var komutMedya = media.IsHdr
     ? media with { HdrPlani = new HdrPlani("HDR_TABLOLARI", Hdr.VarsayilanTepeNit / Hdr.ReferansBeyaz, false) }
     : media;
-var plan = ArgsBuilder.Olustur(ayarlar, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar), "GECIS");
+var plan = ArgsBuilder.Olustur(ayarlar, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar), "GECIS", hazirVideo: ayarlar.Video.Hevc ? "HEVC.mp4" : null);
 for (var g = 0; g < plan.Gecisler.Count; g++)
 {
     var komut = string.Join(' ', plan.Gecisler[g].Select(a =>

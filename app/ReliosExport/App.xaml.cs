@@ -78,7 +78,8 @@ public partial class App : Application
                 : Path.Combine(AppPaths.AppFolder, "kontrol.txt");
             var ek = Array.IndexOf(e.Args, "--ekran");
             var ekran = ek >= 0 && ek + 1 < e.Args.Length ? e.Args[ek + 1] : null;
-            RunCheck(path, window: ff < 0, ekran);
+            var ab = Array.IndexOf(e.Args, "--ab-kaynak");
+            RunCheck(path, window: ff < 0, ekran, ab >= 0 && ab + 1 < e.Args.Length ? e.Args[ab + 1] : null);
             return;
         }
 
@@ -309,7 +310,7 @@ public partial class App : Application
     [DllImport("user32.dll")]
     private static extern IntPtr GetLastActivePopup(IntPtr hWnd);
 
-    private void RunCheck(string path, bool window, string? ekran)
+    private void RunCheck(string path, bool window, string? ekran, string? ornek)
     {
         try
         {
@@ -330,6 +331,22 @@ public partial class App : Application
                 try
                 {
                     text += await PencereleriDeneAsync(w, ekran);
+                    if (ornek != null)
+                    {
+                        var item = new FileItem(ornek) { Medya = await MediaProbe.ProbeAsync(Tools.Ffprobe, ornek, default) };
+                        var ab = new SahnePenceresi(item, Profiles.YouTube, Varsayilanlar.YouTube()) { Owner = w };
+                        ab.Show();
+                        try
+                        {
+                            ab.Sol.SelectedValue = VideoKodlayici.X264;
+                            ab.Sag.SelectedValue = VideoKodlayici.X265;
+                            ab.Basla.Text = "1";
+                            await ab.KarsilastirAsync();
+                            if (!ab.SecA.IsEnabled || !ab.SecB.IsEnabled) throw new InvalidOperationException(ab.Bilgi.Text);
+                            text += "A/B: " + ab.Bilgi.Text + "\n";
+                        }
+                        finally { ab.Close(); }
+                    }
                     File.WriteAllText(path, text);
                     Shutdown(0);
                 }

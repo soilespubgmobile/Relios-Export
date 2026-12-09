@@ -262,6 +262,8 @@ public static class ArgsBuilder
         bool sinirla = false, string? hazirVideo = null)
     {
         var v = a.Video;
+        if (v.Hevc && hazirVideo is null)
+            throw new InvalidOperationException("HEVC için önce kodlanan video izi gerekiyor.");
         var gecisSayisi = v.Kodlayici == VideoKodlayici.X264
             ? v.X264.Mod switch { X264Modu.IkiGecis => 2, X264Modu.UcGecis => 3, _ => 1 }
             : 1;

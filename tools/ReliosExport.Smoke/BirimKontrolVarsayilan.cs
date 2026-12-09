@@ -68,6 +68,33 @@ internal static partial class BirimKontrol
 
     private static void Instagram()
     {
+        var ayarlar = new AppSettings();
+        var temel = ayarlar.ProfilAyari(Profiles.YouTube);
+        var ozel = ayarlar.ProfilEkle("Arşiv", Profiles.YouTube);
+        var ar = ayarlar.ProfilAyari(ozel);
+        ar.Video.Kodlayici = VideoKodlayici.X265;
+        ar.Video.Hevc10Bit = true;
+        ar.Video.HedefMb = 80;
+        Kontrol("Özel profil kaynak profilden bağımsız", "X264", temel.Video.Kodlayici.ToString());
+        ayarlar.KendiVarsayilaniKaydet(ozel, ar, DateTimeOffset.Now);
+        var fabrika = ar.Kopya();
+        fabrika.Video.HevcKalite = 18;
+        ayarlar.FabrikaKaydet(ozel, new KendiVarsayilan { Ayarlar = fabrika });
+        ayarlar.Platform = ozel.Kimlik;
+        var yeniden = AppSettings.Oku(JsonSerializer.Serialize(ayarlar, AyarDosyasi.Secenekler))!;
+        var sekme = yeniden.TumProfiller().Single(x => x.Kimlik == yeniden.Platform);
+        Kontrol("Yeni sekme adı ve dosya eki yeniden açılınca", "Arşiv _Arşiv", sekme.DisplayName + " " + sekme.FileSuffix);
+        var gec = yeniden.ProfilAyari(sekme).Video;
+        Kontrol("HEVC derinlik ve boyut ayarı dosyadan döner", "X265 True 80", $"{gec.Kodlayici} {gec.Hevc10Bit} {gec.HedefMb}");
+        Kontrol("Fabrika ve kişisel varsayılan bağımsız", "18 23", $"{yeniden.Fabrika(sekme).Video.HevcKalite} {yeniden.Varsayilan(sekme).Video.HevcKalite}");
+        yeniden.KendiVarsayilaniSil(sekme);
+        Kontrol("Kişisel varsayılan silinince seçilen fabrika", "18", yeniden.Varsayilan(sekme).Video.HevcKalite.ToString());
+        var tekrar = false;
+        try { yeniden.ProfilEkle("  Arşiv  ", sekme); } catch (ArgumentException) { tekrar = true; }
+        Kontrol("Aynı isimle ikinci sekme engellenir", "True", tekrar.ToString());
+        Kontrol("UNC yolu yerel diskten önce reddedilir", "False", YerelYol.Uygun(@"\\sunucu\paylasim\video.mp4").ToString());
+        Kontrol("URL dosya olarak kabul edilmez", "False", YerelYol.Uygun("https:" + "//example.invalid/video.mp4").ToString());
+
         Console.WriteLine();
         Console.WriteLine("--- Instagram profili (0.17.0): varsayılan, komut, tahmini boyut");
         Kontrol("Profillerin sırası (arayüzdeki gibi)", "TikTok,Instagram,YouTube", string.Join(",", Profiles.All.Select(p => p.DisplayName)));

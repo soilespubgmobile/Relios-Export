@@ -45,7 +45,9 @@ public partial class SahnePenceresi : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private async void OnHazirla(object sender, RoutedEventArgs e)
+    private async void OnHazirla(object sender, RoutedEventArgs e) => await KarsilastirAsync();
+
+    internal async Task KarsilastirAsync()
     {
         if (_iptal != null) { _iptal.Cancel(); return; }
         var sure = _dosya.Medya!.VideoSuresi > 0 ? _dosya.Medya.VideoSuresi : _dosya.Medya.DurationSeconds;

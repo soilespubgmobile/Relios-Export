@@ -230,7 +230,13 @@ public static class MediaProbe
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Video okuyucu (ffprobe) başlatılamadı.");
         var stdoutTask = p.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = p.StandardError.ReadToEndAsync(ct);
-        await p.WaitForExitAsync(ct);
+        try { await p.WaitForExitAsync(ct); }
+        catch (OperationCanceledException)
+        {
+            if (!p.HasExited) p.Kill(entireProcessTree: true);
+            await p.WaitForExitAsync();
+            throw;
+        }
         var json = await stdoutTask;
         var err = await stderrTask;
         if (p.ExitCode != 0)

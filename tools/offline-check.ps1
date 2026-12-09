@@ -26,7 +26,10 @@ $targets = @($AppExe,$SmokeExe) + @($names|ForEach-Object {Join-Path $motor $_;J
 $rules = @()
 try {
     if($Firewall){
-        $group = 'ReliosOffline-' + [Guid]::NewGuid().ToString('N')
+        # Sadece bu iş için oluşturulan geçici GitHub Windows makinesinde çalışır.
+        if ($env:GITHUB_ACTIONS -ne 'true') {throw 'Güvenlik duvarı deneyi GitHub test makinesine özeldir.'}
+        Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
+        $group = 'ReliosOffline-'  + [Guid]::NewGuid().ToString('N')
         foreach($prog in $targets){
             $rules += New-NetFirewallRule -DisplayName $group -Direction Outbound -Program $prog -Action Block -Profile Any
         }
@@ -37,6 +40,10 @@ try {
         if($LASTEXITCODE -ne 0){throw 'Bağlantı denetimi etkinleştirilemedi'}
         $since = Get-Date
     }
+    $netApis = 'System\.Net\b|WinHttp(Open|Connect)|Internet(Open|Connect)|WSAStartup|TcpClient|UdpClient|HttpClient|WebRequest'
+    $src = Join-Path $PSScriptRoot '../app/ReliosExport'
+    $hits = Get-ChildItem $src -Recurse -Filter '*.cs' | Where-Object {$_.FullName -notmatch '[\\/](bin|obj)[\\/]'} | Select-String -Pattern $netApis
+    if($hits){throw ("Uygulama kodunda ağ API kullanımı: " + ($hits -join ', '))}
     foreach($name in $names){
         $binary=Join-Path $motor $name
         $version=& $binary -version
@@ -48,7 +55,7 @@ try {
     $ses=Join-Path $dir 'elle seçilen.wav'
     Invoke-TestProgram $ff @('-loglevel','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=30','-t','3','-c:v','libx264',$kaynak)
     Invoke-TestProgram $ff @('-loglevel','error','-y','-f','lavfi','-i','sine=frequency=700','-t','1','-c:a','pcm_s16le',$ses)
-    Invoke-TestProgram $AppExe @('--pencere-kontrol',(Join-Path $dir 'arayuz.txt'))
+    Invoke-TestProgram $AppExe @('--pencere-kontrol',(Join-Path $dir 'arayuz.txt'),'--ab-kaynak',$kaynak)
     foreach($codec in 'X264','X265','Kopyala'){
         $dest=Join-Path $dir $codec
         $args2=@($kaynak,$dest,'--ses',$ses,'--ayarla',"Video.Kodlayici=$codec",'--ayarla','Video.Hevc10Bit=True')
@@ -70,6 +77,8 @@ try {
     }
     if($Firewall){
         $paths=@($targets|ForEach-Object {$_.Substring(2).ToLowerInvariant()})
+        # Olay erişimini ayrıca doğrula. Hiç bağlantı denemesi olmayan bir çalışmada olay filtresi boş dönebilir.
+        $null = Get-WinEvent -ListLog Security -ErrorAction Stop
         $events=Get-WinEvent -FilterHashtable @{LogName='Security';Id=5156,5157;StartTime=$since} -ErrorAction SilentlyContinue
         foreach($event in $events){
             $xml=[xml]$event.ToXml()
