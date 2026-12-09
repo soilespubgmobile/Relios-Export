@@ -460,7 +460,7 @@ public partial class MainWindow : Window
         VarsayilanYazisi.Text = fark > 0 ? $"Varsayılan · {Sayi(fark)} fark" : "Varsayılanda";
 
         VarsayilanBilgi.Text = kendi is null
-            ? $"{SelectedProfile.DisplayName} varsayılanı: {((_settings.FabrikaKaydi(id) != null) ? "kaydettiğin fabrika ayarı" : "programın fabrika ayarı")}"
+            ? $"{SelectedProfile.DisplayName} varsayılanı: {(_settings.FabrikaKaydi(id) != null ? "kaydettiğin fabrika ayarı" : "fabrika ayarı (programın önerdiği)")}"
             : $"{SelectedProfile.DisplayName} varsayılanı: kendi varsayılanın · {ZamanMetni(kendi.Zaman)}";
         VarsayilanFark.Text = fark == 0
             ? "Şu anki ayarlar varsayılanla aynı."
@@ -474,9 +474,11 @@ public partial class MainWindow : Window
         BtnVarsayilanYap.ToolTip = fark > 0
             ? "Şu anki ayarlar bu profilin varsayılanı olur: \"Varsayılana dön\" bundan sonra bunlara döndürür (önce sorulur)"
             : "Şu anki ayarlar zaten varsayılan";
-        BtnFabrikayaDon.IsEnabled = kendi is not null || fark > 0;
+        BtnFabrikayaDon.IsEnabled = kendi is not null;
         BtnFabrikaYap.IsEnabled = AyarFarklari.Bul(_ayarlar, _settings.Fabrika(id)).Count > 0;
-        BtnFabrikayaDon.ToolTip = "Bu profilin kayıtlı fabrika ayarlarını uygula";
+        BtnFabrikayaDon.ToolTip = kendi is null
+            ? "Kendi varsayılanın yok. Varsayılana dön seçeneği bu profilin fabrika ayarını uygular."
+            : "Kendi varsayılanını kaldırır ve profilin fabrika ayarını uygular.";
     }
 
     private void OnVarsayilanMenusu(object sender, RoutedEventArgs e)

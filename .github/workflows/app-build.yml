@@ -68,7 +68,7 @@ jobs:
 
       - name: Doğrulanan kaynaklardan derlenen HEVC motorunun önbelleği
         id: hevc-cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: app/ReliosExport/ffmpeg/hevc.exe
           key: hevc-win64-stable-${{ hashFiles('tools/build-hevc.sh') }}
@@ -86,6 +86,13 @@ jobs:
         run: |
           mkdir -p /tmp/relios-hevc
           bash tools/build-hevc.sh /tmp/relios-hevc "$PWD/app/ReliosExport/ffmpeg"
+
+      - name: Derlenen HEVC motorunu sonraki deneme için sakla
+        if: steps.hevc-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: app/ReliosExport/ffmpeg/hevc.exe
+          key: ${{ steps.hevc-cache.outputs.cache-primary-key }}
 
       # WPF'in DirectWriteForwarder.dll'i C++/CLI: paketin icinden yuklenemez, diske acilmasi gerekir.
       # IncludeAllContentForSelfExtract ffmpeg.exe ve ffprobe.exe'yi de ilk acilista ayni yere acar.

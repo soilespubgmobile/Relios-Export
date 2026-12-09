@@ -90,10 +90,10 @@ public partial class MainWindow
         menu.IsOpen = true;
     }
 
-    private async Task OrnektenKaydet(FileItem item)
+    internal static async Task<(ProfilAyarlari Ayar, List<string> Alanlar)> OrnegiOku(FileItem item, ProfilAyarlari temel)
     {
         var m = item.Medya ??= await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, default);
-        var a = _ayarlar.Kopya();
+        var a = temel.Kopya();
         var v = a.Video;
         v.HedefMb = 0;
         v.Genislik = m.DisplayWidth;
@@ -153,6 +153,13 @@ public partial class MainWindow
                 alanlar.Add($"Ölçülen anahtar kare aralığı {aralik[0]} kare");
             }
         }
+        return (a, alanlar);
+    }
+
+    private async Task OrnektenKaydet(FileItem item)
+    {
+        GirisKutulari.Uygula(this);
+        var (a, alanlar) = await OrnegiOku(item, _ayarlar);
         if (!ConfirmDialog.Ask(this, "Örnekten ön ayar oluştur?", string.Join("\n", alanlar)
             + "\n\nCRF ve hız ayarı gibi dosyadan kesin okunamayan değerler seçili profilden gelir.", "Ad ver ve kaydet", "Vazgeç", true)) return;
         var dlg = new OnAyarPenceresi(_settings, SelectedProfile, a) { Owner = this };

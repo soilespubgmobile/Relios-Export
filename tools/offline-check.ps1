@@ -30,16 +30,33 @@ try {
         if ($env:GITHUB_ACTIONS -ne 'true') {throw 'Güvenlik duvarı deneyi GitHub test makinesine özeldir.'}
         Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
         $group = 'ReliosOffline-'  + [Guid]::NewGuid().ToString('N')
-        foreach($prog in $targets){
-            $rules += New-NetFirewallRule -DisplayName $group -Direction Outbound -Program $prog -Action Block -Profile Any
-        }
-        $aktif = Get-NetFirewallRule -PolicyStore ActiveStore -DisplayName $group |Where-Object {$_.Enabled -eq 'True' -and $_.Action -eq 'Block'}
-        if(@($aktif).Count -ne $targets.Count){throw 'Giden bağlantı engelleri doğrulanamadı'}
+        # Kısa çevrimdışı deneyinde ayrılmış runner'ın tüm süreçlerini engelle.
+        # Böylece Windows bileşenleri veya başka bir alt süreç de uygulama adına ağa çıkamaz.
+        $rules += New-NetFirewallRule -Name $group -DisplayName $group -Direction Outbound -Action Block -Profile Any
+        $aktif = Get-NetFirewallRule -PolicyStore ActiveStore -Name $group
+        if($aktif.Enabled -ne 'True' -or $aktif.Action -ne 'Block' -or $aktif.Direction -ne 'Outbound'){throw 'Giden bağlantı engeli doğrulanamadı'}
         if(@(Get-NetFirewallProfile -PolicyStore ActiveStore |Where-Object {!$_.Enabled}).Count){throw 'Windows güvenlik duvarı profili kapalı'}
         auditpol /set '/subcategory:{0CCE9226-69AE-11D9-BED3-505054503030}' /success:enable /failure:enable | Out-Host
         if($LASTEXITCODE -ne 0){throw 'Bağlantı denetimi etkinleştirilemedi'}
         $since = Get-Date
+        # Yalnızca test aracında çalışan kontrol. RFC 5737 dokümantasyon adresi kullanılır.
+        $probe = [Net.Sockets.TcpClient]::new()
+        try {
+            try {
+                $t = $probe.ConnectAsync('192.0.2.1', 443)
+                if ($t.Wait(1500) -and $probe.Connected) {throw 'Denetim bağlantısı engellenmedi'}
+            } catch [AggregateException] { }
+        } finally { $probe.Dispose() }
     }
+    $assembly = Join-Path (Split-Path $motor) 'Relios Export.dll'
+    $stream = [IO.File]::OpenRead($assembly)
+    try {
+        $pe = [Reflection.PortableExecutable.PEReader]::new($stream)
+        $md = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+        $refs = @($md.AssemblyReferences | ForEach-Object {$md.GetString($md.GetAssemblyReference($_).Name)})
+        if(!$refs.Count -or $refs -like 'System.Net*'){throw 'Uygulama derlemesinde ağ kitaplığı başvurusu bulundu.'}
+        Write-Output "Uygulama: $($refs.Count) doğrudan derleme başvurusu, 0 System.Net başvurusu."
+    } finally {if($pe){$pe.Dispose()};$stream.Dispose()}
     $netApis = 'System\.Net\b|WinHttp(Open|Connect)|Internet(Open|Connect)|WSAStartup|TcpClient|UdpClient|HttpClient|WebRequest'
     $src = Join-Path $PSScriptRoot '../app/ReliosExport'
     $hits = Get-ChildItem $src -Recurse -Filter '*.cs' | Where-Object {$_.FullName -notmatch '[\\/](bin|obj)[\\/]'} | Select-String -Pattern $netApis
@@ -56,6 +73,8 @@ try {
     Invoke-TestProgram $ff @('-loglevel','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=30','-t','3','-c:v','libx264',$kaynak)
     Invoke-TestProgram $ff @('-loglevel','error','-y','-f','lavfi','-i','sine=frequency=700','-t','1','-c:a','pcm_s16le',$ses)
     Invoke-TestProgram $AppExe @('--pencere-kontrol',(Join-Path $dir 'arayuz.txt'),'--ab-kaynak',$kaynak)
+    $arayuz = Get-Content (Join-Path $dir 'arayuz.txt') -Raw
+    if($arayuz -notmatch 'A/B: A' -or $arayuz -notmatch 'Örnek ön ayar:'){throw 'A/B veya örnek ön ayar sınaması tamamlanmadı'}
     foreach($codec in 'X264','X265','Kopyala'){
         $dest=Join-Path $dir $codec
         $args2=@($kaynak,$dest,'--ses',$ses,'--ayarla',"Video.Kodlayici=$codec",'--ayarla','Video.Hevc10Bit=True')
@@ -80,11 +99,15 @@ try {
         # Olay erişimini ayrıca doğrula. Hiç bağlantı denemesi olmayan bir çalışmada olay filtresi boş dönebilir.
         $null = Get-WinEvent -ListLog Security -ErrorAction Stop
         $events=Get-WinEvent -FilterHashtable @{LogName='Security';Id=5156,5157;StartTime=$since} -ErrorAction SilentlyContinue
+        $kontrolGoruldu = $false
         foreach($event in $events){
             $xml=[xml]$event.ToXml()
             $app=($xml.Event.EventData.Data|Where-Object Name -eq 'Application').'#text'
+            $dst=($xml.Event.EventData.Data|Where-Object Name -eq 'DestAddress').'#text'
+            if($event.Id -eq 5157 -and $dst -eq '192.0.2.1' -and $app -like '*\pwsh.exe'){ $kontrolGoruldu = $true }
             if($app -and @($paths|Where-Object {$app.EndsWith($_,[StringComparison]::OrdinalIgnoreCase)}).Count){throw "Ağ girişimi: $app olay $($event.Id)"}
         }
+        if(!$kontrolGoruldu){throw 'Engellenen denetim bağlantısının 5157 olayı görülmedi.'}
         Write-Output 'Giden bağlantılar engelliyken pencere ve export testleri geçti. Denetim günlüğünde uygulama ve motorlarına ait bağlantı olayı yok.'
     }
 } finally {foreach($rule in $rules){$rule|Remove-NetFirewallRule}}

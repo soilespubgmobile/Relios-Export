@@ -663,7 +663,7 @@ internal static class ArayuzTaramasi
             var hepsi = AyarFarklari.BulMetinden(degismis.ToJsonString(), AyarDosyasi.Yaz(Varsayilanlar.TikTok()));
             Esit2("Bütün ayarlar değişince: arayüzde adı olmayan ayar", "yok",
                 hepsi.Where(f => !AyarFarklari.AdiVar(f.Yol) || f.Ad == f.Yol).Select(f => f.Yol).DefaultIfEmpty("yok").Aggregate((x, y) => x + ", " + y));
-            Esit2("Bütün ayarlar değişince: farklı ayar sayısı (video 10 + x264 65 + NVENC 23 + ses 14 + FDK 11 + anahtar kare 6)", 129, hepsi.Count);
+            Esit2("Bütün ayarlar değişince: farklı ayar sayısı (video 13 + x264 65 + NVENC 23 + ses 14 + FDK 11 + anahtar kare 6)", 132, hepsi.Count);
             Esit2("Sürüm fark sayılmaz", false, hepsi.Any(f => f.Yol == "Surum"));
             foreach (var (ad, x, y) in new[]
                      {
