@@ -9,6 +9,8 @@ public sealed class FfmpegHatasi(string mesaj, string gunluk, int? cikisKodu = n
     /// <summary>ffmpeg'in hata çıktısı (uzunsa başı ve sonu).</summary>
     public string Gunluk { get; } = gunluk;
 
+    public string? CalistirilanKomut { get; init; }
+
     /// <summary>ffmpeg'in çıkış kodu (biliniyorsa). Windows'ta çökmede NTSTATUS: ör. 0xC0000005 erişim ihlali.</summary>
     public int? CikisKodu { get; } = cikisKodu;
 

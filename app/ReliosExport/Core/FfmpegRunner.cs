@@ -199,7 +199,10 @@ public sealed class FfmpegRunner
 
             var aciklama = HataAciklamasi.Bul(gunluk)
                            ?? (HataAciklamasi.CokmeMi(p.ExitCode) ? HataAciklamasi.CokmeAciklamasi(p.ExitCode) : $"ffmpeg hata verdi (kod {p.ExitCode}).");
-            throw new FfmpegHatasi(aciklama + Environment.NewLine + string.Join(Environment.NewLine, son), gunluk, p.ExitCode);
+            throw new FfmpegHatasi(aciklama + Environment.NewLine + string.Join(Environment.NewLine, son), gunluk, p.ExitCode)
+            {
+                CalistirilanKomut = $"\"{psi.FileName}\" " + ArgsBuilder.KomutMetni(args)
+            };
         }
 
         onProgress?.Report(1);
@@ -332,7 +335,7 @@ public static class Exporter
         }
         catch (FfmpegHatasi ex)
         {
-            ex.GunlukDosyasi = HataAciklamasi.GunlukYaz(input, ex.Gunluk);
+            ex.GunlukDosyasi = HataAciklamasi.GunlukYaz(input, GunlukMetni(ex, input, profile, media, a, ses, null, []));
             throw;
         }
 
@@ -900,6 +903,10 @@ public static class Exporter
         sb.AppendLine("Bilgi  : " + Describe(media, a, ses, rapor));
         sb.AppendLine("Açıklama: " + ex.Message);
         sb.AppendLine();
+        if (komutlar.Count == 0 && ex.CalistirilanKomut is { } komut)
+        {
+            sb.AppendLine("Komut 1/1: " + komut);
+        }
         for (var i = 0; i < komutlar.Count; i++)
         {
             sb.AppendLine($"Komut {i + 1}/{komutlar.Count}: \"{Tools.Ffmpeg}\" " + ArgsBuilder.KomutMetni(komutlar[i]));
