@@ -119,7 +119,7 @@ internal static class ArayuzTaramasi
         // Sonuç: null = çalıştı (ya da atlandı), değilse hata yazısı.
         async Task<string?> Kodla(ProfilAyarlari a)
         {
-            if (a.Video.Kodlayici == VideoKodlayici.Nvenc)
+            if (a.Video.Kodlayici is VideoKodlayici.Nvenc or VideoKodlayici.HevcNvenc)
             {
                 atlanan++;
                 return Atlandi;
@@ -128,6 +128,13 @@ internal static class ArayuzTaramasi
             var cikis = CiktiYolu(a);
             try
             {
+                if (a.Video.Hevc || a.Video.HedefMb > 0)
+                {
+                    var dosya = await Exporter.ExportAsync(kaynak, cikti, Profiles.TikTok, a, null, null, default);
+                    SessizSil(dosya);
+                    calisan++;
+                    return null;
+                }
                 var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, a.Ses, media, kaynak, CancellationToken.None);
                 var plan = ArgsBuilder.Olustur(a, media, kaynak, ses, cikis, gecis);
                 foreach (var g in plan.Gecisler)

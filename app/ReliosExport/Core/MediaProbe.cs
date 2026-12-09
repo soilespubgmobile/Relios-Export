@@ -9,6 +9,7 @@ public sealed record SesAkisi(int Indeks, string Codec, int OrnekHizi, int Kanal
 {
     /// <summary>Kanal düzeni (ffprobe adı: "stereo", "5.1(side)", "quad"...); bilinmiyorsa null.</summary>
     public string? Duzen { get; init; }
+    public double Sure { get; init; }
 
     /// <summary>Ör. "PCM 16 bit · 44,1 kHz · 2 kanal".</summary>
     public string Ozet
@@ -52,6 +53,8 @@ public sealed record MediaInfo(
     string? ColorRange)
 {
     /// <summary>Kaynak video codec'i (ffprobe adı: h264, hevc, av1, prores...).</summary>
+    public string? KareOrani { get; init; }
+    public int? VideoKbps { get; init; }
     public string? VideoCodec { get; init; }
 
     /// <summary>Kaynak videonun profili (ffprobe adı: "High", "Main", "Constrained Baseline"...).</summary>
@@ -113,6 +116,7 @@ public static class MediaProbe
     /// </summary>
     public static async Task<MediaInfo> ProbeAsync(string ffprobePath, string inputPath, CancellationToken ct)
     {
+        YerelYol.Denetle(inputPath);
         var info = Parse(await RunProbeAsync(ffprobePath, ProbeArgumanlari(inputPath), ct));
         if (KareRengiGerekir(info))
         {
@@ -206,7 +210,7 @@ public static class MediaProbe
         return new FfmpegHatasi(aciklama + Environment.NewLine + string.Join(Environment.NewLine, son), cikti);
     }
 
-    private static async Task<string> RunProbeAsync(string ffprobePath, IReadOnlyList<string> argumanlar, CancellationToken ct)
+    internal static async Task<string> RunProbeAsync(string ffprobePath, IReadOnlyList<string> argumanlar, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(ffprobePath)
         {
@@ -276,6 +280,9 @@ public static class MediaProbe
             ReadString(v, "color_range"))
         {
             SesAkislari = sesler,
+            KareOrani = new[] { ReadString(v, "avg_frame_rate"), ReadString(v, "r_frame_rate") }
+                .FirstOrDefault(x => x?.Split('/') is [var n, var d] && int.TryParse(n, out var u) && u > 0 && int.TryParse(d, out var b) && b > 0),
+            VideoKbps = int.TryParse(ReadString(v, "bit_rate"), out var bps) && bps >= 1000 ? bps / 1000 : null,
             ColorPrimaries = ReadString(v, "color_primaries"),
             DolbyVisionProfili = ReadDolbyVision(v),
             VideoCodec = ReadString(v, "codec_name"),
@@ -291,13 +298,15 @@ public static class MediaProbe
     /// <summary>Yalnızca ses içeren bir dosyayı (ör. aynı adlı WAV) okur; ses yoksa null.</summary>
     public static async Task<SesAkisi?> ProbeAudioAsync(string ffprobePath, string path, CancellationToken ct)
     {
+        YerelYol.Denetle(path);
         var json = await RunProbeAsync(ffprobePath, ProbeArgumanlari(path), ct);
         using var doc = JsonDocument.Parse(json);
         foreach (var s in doc.RootElement.GetProperty("streams").EnumerateArray())
         {
             if (s.TryGetProperty("codec_type", out var t) && t.GetString() == "audio")
             {
-                return ReadAudio(s);
+                var sure = ReadStreamDuration(s);
+                return ReadAudio(s) with { Sure = sure > 0 ? sure : ReadDuration(doc.RootElement, s) };
             }
         }
 

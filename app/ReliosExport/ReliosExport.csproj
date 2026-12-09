@@ -9,7 +9,7 @@
     <AssemblyName>Relios Export</AssemblyName>
     <RootNamespace>ReliosExport</RootNamespace>
     <Product>Relios Export</Product>
-    <Version>0.17.1</Version>
+    <Version>0.18.0</Version>
     <Company>Relios</Company>
     <Description>TikTok ve YouTube için video dışa aktarma</Description>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -19,6 +19,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
+  <ItemGroup><Using Remove="System.Net.Http" /></ItemGroup>
+
   <!-- Tek exe: GitHub'daki derleme onaylı FFmpeg'i (ffmpeg.exe + ffprobe.exe) bu klasöre koyar ve
        programın içine gömer. Program ilk açılışta onları kendi geçici klasörüne açar. -->
   <ItemGroup Condition="Exists('ffmpeg\ffmpeg.exe') And Exists('ffmpeg\ffprobe.exe')">
@@ -27,6 +29,7 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
     </Content>
+    <Content Include="ffmpeg\hevc.exe" Condition="Exists('ffmpeg\hevc.exe')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="false" />
   </ItemGroup>
 
 </Project>

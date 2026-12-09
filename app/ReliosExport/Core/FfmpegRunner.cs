@@ -59,10 +59,11 @@ public sealed class FfmpegRunner
         IProgress<double>? onProgress,
         CancellationToken ct,
         List<string>? tumCikti = null,
-        double toplamKare = 0)
+        double toplamKare = 0, string? motor = null, Stream? girdi = null)
     {
-        var psi = new ProcessStartInfo(Tools.Ffmpeg)
+        var psi = new ProcessStartInfo(motor ?? Tools.Ffmpeg)
         {
+            RedirectStandardInput = girdi != null,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
@@ -146,6 +147,14 @@ public sealed class FfmpegRunner
             throw new InvalidOperationException("ffmpeg başlatılamadı.");
         }
 
+        async Task Aktar()
+        {
+            if (girdi is null) return;
+            using var hedef = p.StandardInput.BaseStream;
+            try { await girdi.CopyToAsync(hedef, 262144, ct).ConfigureAwait(false); }
+            catch (IOException) when (p.HasExited && p.ExitCode != 0) { }
+        }
+        var aktarma = Aktar();
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
 
@@ -169,6 +178,8 @@ public sealed class FfmpegRunner
             throw;
         }
 
+        try { await aktarma; }
+        catch (IOException) when (p.ExitCode != 0) { }
         if (p.ExitCode != 0)
         {
             string gunluk;
@@ -293,9 +304,12 @@ public static class Exporter
         Action<string>? onInfo,
         CancellationToken ct,
         Action<EsitlemeRaporu>? onEsitleme = null,
-        Action<string>? onNot = null)
+        Action<string>? onNot = null, string? elleSes = null, OnKontrol? onKontrol = null)
     {
         // Kodlama sürerken arayüzde ayar değişse bile bu video başladığı ayarlarla biter.
+        YerelYol.Denetle(input);
+        YerelYol.Denetle(outputFolder);
+        if (elleSes != null) YerelYol.Denetle(elleSes);
         var a = ayarlar.Kopya();
         MediaInfo media;
         try
@@ -309,20 +323,40 @@ public static class Exporter
             throw;
         }
 
-        var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, a.Ses, media, input, ct);
+        if (elleSes != null && a.Ses.Kaynak != SesKaynagi.Sessiz && !File.Exists(elleSes))
+            throw new FileNotFoundException("Seçilen harici ses dosyası bulunamadı: " + elleSes, elleSes);
+        var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, a.Ses, media, input, ct, elleSes);
+        try
+        {
+            await (onKontrol ?? new OnKontrol()).Calistir(outputFolder, a, media, ses, onInfo, onNot, ct);
+        }
+        catch (FfmpegHatasi ex)
+        {
+            ex.GunlukDosyasi = HataAciklamasi.GunlukYaz(input, ex.Gunluk);
+            throw;
+        }
 
         // HDR (PQ / HLG) kaynak SDR'ye çevrilir: dönüşüm tabloları dışa aktarmaya özel geçici klasöre yazılır, videonun en
         // parlak yeri ölçülür. Klasör dışa aktarma bitince (hata ya da iptalde de) silinir.
         string? hdrKlasoru = null;
         try
         {
-            if (media.IsHdr)
+            if (media.IsHdr && a.Video.Kodlayici != VideoKodlayici.Kopyala)
             {
                 hdrKlasoru = Path.Combine(Path.GetTempPath(), "Relios Export", "hdr-" + Guid.NewGuid().ToString("N"));
                 media = await HdrHazirla(input, hdrKlasoru, profile, a, media, ses, onInfo, onNot, ct);
             }
 
-            return await DisaAktarAsync(input, outputFolder, profile, a, media, ses, progress, onInfo, ct, onEsitleme, onNot);
+            try
+            {
+                return await DisaAktarAsync(input, outputFolder, profile, a, media, ses, progress, onInfo, ct, onEsitleme, onNot);
+            }
+            catch (BoyutAsildi ex)
+            {
+                var pay = 0.85 * a.Video.HedefMb * 1000000 / ex.Bayt;
+                onInfo?.Invoke("Boyut sınırı için daha düşük bit hızıyla yeniden kodlanıyor");
+                return await DisaAktarAsync(input, outputFolder, profile, a, media, ses, progress, onInfo, ct, onEsitleme, onNot, pay);
+            }
         }
         finally
         {
@@ -403,7 +437,7 @@ public static class Exporter
         Action<string>? onInfo,
         CancellationToken ct,
         Action<EsitlemeRaporu>? onEsitleme,
-        Action<string>? onNot)
+        Action<string>? onNot, double butcePayi = 1)
     {
         var ekler = new List<string>();
         foreach (var bastaki in Notlar(media, a, ses))
@@ -737,17 +771,28 @@ public static class Exporter
         var temp = YarimDosyaAdi(output, uzanti);
         var gecisKlasoru = Path.Combine(Path.GetTempPath(), "Relios Export", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(gecisKlasoru);
+        var hazirVideo = a.Video.Hevc ? Path.Combine(gecisKlasoru, "hevc.mp4") : null;
         KomutPlani Plan() => ArgsBuilder.Olustur(a, media, input, ses, temp, Path.Combine(gecisKlasoru, "gecis"), olcum,
-            duzeltme.Telafi, duzeltme.TasmaPayi, duzeltme.Sinirla);
-        var plan = Plan();
+            duzeltme.Telafi, duzeltme.TasmaPayi, duzeltme.Sinirla, hazirVideo);
+        var plan = new KomutPlani([], uzanti);
         try
         {
+            var kbps = VideoCiktisi.Butce(a, media, ses, butcePayi);
+            plan = Plan();
+            if (hazirVideo is not null)
+            {
+                onInfo?.Invoke(a.Video.KodlayiciOzeti);
+                var motor = Path.Combine(Tools.Folder, "hevc.exe");
+                if (!File.Exists(motor)) throw new FileNotFoundException("HEVC motoru eksik.", motor);
+                var bildirim = progress is null ? null : new Progress<double>(p => progress.Report(p * 0.9));
+                await VideoCiktisi.HevcYaz(a, media, input, hazirVideo, kbps, motor, bildirim, ct);
+            }
             var n = plan.Gecisler.Count;
             var duzeltmeler = 0;
             for (var i = 0; i < n; i++)
             {
                 var basla = (double)i / n;
-                var ilerleme = progress is null ? null : new Progress<double>(p => progress.Report(basla + (p / n)));
+                var ilerleme = progress is null ? null : new Progress<double>(p => progress.Report(hazirVideo is null ? basla + p / n : 0.9 + 0.1 * p));
                 try
                 {
                     // Tanı için (deneme aracı yazar): kodlamanın gerçek komutu (HDR'de ölçülen tepe ve tabloların yeriyle).
@@ -773,6 +818,9 @@ public static class Exporter
                 }
             }
 
+            var dogrulama = await VideoCiktisi.Dogrula(temp, a, media, ses, ct);
+            ct.ThrowIfCancellationRequested();
+            onNot?.Invoke(dogrulama);
             output = Yerlestir(temp, output, () => OutputPathFor(input, outputFolder, profile, uzanti));
             progress?.Report(1);
         }
@@ -962,12 +1010,12 @@ public static class Exporter
             text += " · " + media.FrameRate.ToString("0.##", tr) + " fps";
         }
 
-        if (ArgsBuilder.KirpilacakMi(a, media))
+        if (a.Video.Kodlayici != VideoKodlayici.Kopyala && ArgsBuilder.KirpilacakMi(a, media))
         {
             text += " · kırpılıyor";
         }
 
-        if (media.IsHdr)
+        if (media.IsHdr && a.Video.Kodlayici != VideoKodlayici.Kopyala)
         {
             // HDR kaynak SDR'ye (BT.709) çevrilir: "HDR (HLG) → SDR".
             text += " · " + Hdr.BilgiMetni(media);
@@ -978,7 +1026,7 @@ public static class Exporter
             text += " · " + dv;
         }
 
-        if (a.AnahtarKare.Birim != AralikBirimi.Kare)
+        if (a.Video.Kodlayici != VideoKodlayici.Kopyala && a.AnahtarKare.Birim != AralikBirimi.Kare)
         {
             // Kare hızına göre hesaplanan anahtar kare aralığı (ör. 60 fps'te GOP 100 / 51).
             var (g, m) = AnahtarKareHesabi.Aralik(a.AnahtarKare, ArgsBuilder.CiktiKareHizi(a, media));
@@ -989,7 +1037,7 @@ public static class Exporter
         }
 
         var nvenc = a.Video.Kodlayici == VideoKodlayici.Nvenc;
-        if ((nvenc ? a.Video.Nvenc.Seviye : a.Video.X264.Seviye) == ArgsBuilder.Kaynak)
+        if (a.Video.Kodlayici is (VideoKodlayici.X264 or VideoKodlayici.Nvenc) && (nvenc ? a.Video.Nvenc.Seviye : a.Video.X264.Seviye) == ArgsBuilder.Kaynak)
         {
             // Kaynağın seviyesi çıktının bit hızına / tamponuna / boyutuna yetmiyorsa yükseltilir (NVENC aşan
             // seviyeyle kodlamayı hiç başlatmaz; x264 başlatır ama dosya yazdığı seviyeye uymazdı).

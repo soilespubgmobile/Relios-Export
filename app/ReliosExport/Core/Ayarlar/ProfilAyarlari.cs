@@ -15,7 +15,7 @@ public enum OranUyumu { OrtadanKirp, KenarEkle, Esnet }
 
 public enum KareHiziModu { Kaynak, Sabit }
 
-public enum VideoKodlayici { X264, Nvenc }
+public enum VideoKodlayici { X264, Nvenc, X265, HevcNvenc, Kopyala }
 
 public enum X264Modu { Crf, SabitQp, OrtalamaBitHizi, IkiGecis, UcGecis, Cbr }
 
@@ -150,6 +150,29 @@ public sealed class VideoAyarlari : Gozlenebilir
     /// <summary>Hedef kare hızı, kesir olarak (ör. 30000/1001).</summary>
     public string KareHizi { get => _kareHizi; set => Set(ref _kareHizi, value); }
 
+    private bool _hevc10Bit;
+    private int _hevcKalite = 23;
+    private int _hedefMb;
+    public bool Hevc10Bit { get => _hevc10Bit; set => Set(ref _hevc10Bit, value); }
+    public int HevcKalite { get => _hevcKalite; set => Set(ref _hevcKalite, Math.Clamp(value, 0, 51)); }
+    public int HedefMb { get => _hedefMb; set => Set(ref _hedefMb, Math.Clamp(value, 0, 1000000)); }
+    [JsonIgnore]
+    public bool Hevc => Kodlayici is VideoKodlayici.X265 or VideoKodlayici.HevcNvenc;
+
+    // Eski sürümlerdeki JSON okuyucusu yalnızca iki H.264 değerini tanır.
+    [JsonPropertyName("Kodlayici")]
+    public VideoKodlayici H264Uyumu
+    {
+        get => Kodlayici is VideoKodlayici.Nvenc or VideoKodlayici.HevcNvenc ? VideoKodlayici.Nvenc : VideoKodlayici.X264;
+        set => Kodlayici = value;
+    }
+    [JsonPropertyOrder(1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VideoKodlayici? EkKodlayici
+    {
+        get => Hevc || Kodlayici == VideoKodlayici.Kopyala ? Kodlayici : null;
+        set { if (value.HasValue) Kodlayici = value.Value; }
+    }
+    [JsonIgnore]
     public VideoKodlayici Kodlayici { get => _kodlayici; set => Set(ref _kodlayici, value); }
 
     /// <summary>Dosya biçimi (kap): MP4 ya da MOV.</summary>
@@ -229,13 +252,19 @@ public sealed class VideoAyarlari : Gozlenebilir
         : $"{Bicim.KareHiziMetni(KareHizi)} fps (sabit)";
 
     [JsonIgnore]
-    public string KodlayiciOzeti => Kodlayici == VideoKodlayici.X264 ? X264.Ozet : Nvenc.Ozet;
+    public string KodlayiciOzeti => (Kodlayici switch
+    {
+        VideoKodlayici.X264 => X264.Ozet,
+        VideoKodlayici.Nvenc => Nvenc.Ozet,
+        VideoKodlayici.Kopyala => "Görüntüyü kopyala",
+        _ => $"HEVC · {(Kodlayici == VideoKodlayici.X265 ? "x265 CPU" : "NVIDIA NVENC")} · {(Hevc10Bit ? 10 : 8)} bit · kalite {HevcKalite}",
+    }) + (HedefMb > 0 ? $" · hedef {HedefMb} MB" : "");
 
     [JsonIgnore]
     public override string Ozet => $"{CozunurlukOzeti} · {KareHiziOzeti}";
 
     protected override IEnumerable<string> EkBildirimler(string? name) =>
-        [nameof(CozunurlukOzeti), nameof(KareHiziOzeti), nameof(KodlayiciOzeti), nameof(BoyutSecimi), nameof(KareHiziSecimi)];
+        [nameof(Hevc), nameof(CozunurlukOzeti), nameof(KareHiziOzeti), nameof(KodlayiciOzeti), nameof(BoyutSecimi), nameof(KareHiziSecimi)];
 
     public static string OranMetni(OranUyumu o) => o switch
     {

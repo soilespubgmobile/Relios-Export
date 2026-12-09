@@ -221,9 +221,11 @@ public static class ArgsBuilder
     /// <see cref="SesSec"/> + aynı adlı harici dosyanın kanal sayısı (ffprobe ile). Kanal sayısı bilinmezse
     /// ses yine çalışır, yalnızca mono → stereo açılışı ffmpeg'in varsayılanıyla (-3 dB) olur.
     /// </summary>
-    public static async Task<SesSecimi> SesSecAsync(string ffprobe, SesAyarlari s, MediaInfo media, string input, CancellationToken ct)
+    public static async Task<SesSecimi> SesSecAsync(string ffprobe, SesAyarlari s, MediaInfo media, string input, CancellationToken ct, string? elleSes = null)
     {
-        var ses = SesSec(s, media, input);
+        var ses = elleSes is null || s.Kaynak == SesKaynagi.Sessiz
+            ? SesSec(s, media, input)
+            : new SesSecimi(SesSecimTuru.HariciDosya, elleSes);
         if (ses is { Tur: SesSecimTuru.HariciDosya, Dosya: { } dosya })
         {
             try
@@ -257,7 +259,7 @@ public static class ArgsBuilder
         SesOlcum? olcum = null,
         double telafi = 0,
         double tasmaPayi = 0,
-        bool sinirla = false)
+        bool sinirla = false, string? hazirVideo = null)
     {
         var v = a.Video;
         var gecisSayisi = v.Kodlayici == VideoKodlayici.X264
@@ -268,7 +270,7 @@ public static class ArgsBuilder
         var gecisler = new List<IReadOnlyList<string>>();
         if (gecisSayisi == 1)
         {
-            gecisler.Add(Komut(a, media, input, ses, output, gecis: 0, gecisDosyasi, olcum, telafi, tasmaPayi, sinirla));
+            gecisler.Add(Komut(a, media, input, ses, output, gecis: 0, gecisDosyasi, olcum, telafi, tasmaPayi, sinirla, hazirVideo));
         }
         else
         {
@@ -299,7 +301,7 @@ public static class ArgsBuilder
         SesOlcum? olcum = null,
         double telafi = 0,
         double tasmaPayi = 0,
-        bool sinirla = false)
+        bool sinirla = false, string? hazirVideo = null)
     {
         var v = a.Video;
         var sonGecis = gecis is 0 or 2;
@@ -319,7 +321,11 @@ public static class ArgsBuilder
             args.AddRange(["-i", ses.Dosya!]);
         }
 
-        args.AddRange(["-map", "0:v:0"]);
+        if (hazirVideo is not null)
+        {
+            args.AddRange(["-i", hazirVideo]);
+        }
+        args.AddRange(["-map", hazirVideo is null ? "0:v:0" : harici ? "2:v:0" : "1:v:0"]);
         if (sesVar)
         {
             args.AddRange(["-map", harici ? "1:a:0" : "0:a:" + ses.Iz.ToString(Inv)]);
@@ -340,25 +346,34 @@ public static class ArgsBuilder
             args.AddRange(["-fps_mode", "cfr"]);
         }
 
-        args.AddRange(["-vf", string.Join(',', VideoFiltreleri(a, media))]);
-
-        if (v.Kodlayici == VideoKodlayici.X264)
+        if (v.Hevc || v.Kodlayici == VideoKodlayici.Kopyala)
         {
-            X264(args, a, media, gecis, gecisDosyasi);
+            args.AddRange(["-c:v", "copy"]);
+            args.AddRange(["-metadata:s:v:0", "language=eng"]);
+            if (v.Hevc) args.AddRange(["-tag:v", "hvc1"]);
         }
         else
         {
-            Nvenc(args, a, CiktiKareHizi(a, media), media);
-        }
+            args.AddRange(["-vf", string.Join(',', VideoFiltreleri(a, media))]);
 
-        args.AddRange(
-        [
-            "-color_range", "tv",
-            "-colorspace", "bt709",
-            "-color_primaries", "bt709",
-            "-color_trc", "bt709",
-            "-metadata:s:v:0", "language=eng",
-        ]);
+            if (v.Kodlayici == VideoKodlayici.X264)
+            {
+                X264(args, a, media, gecis, gecisDosyasi);
+            }
+            else
+            {
+                Nvenc(args, a, CiktiKareHizi(a, media), media);
+            }
+
+            args.AddRange(
+            [
+                "-color_range", "tv",
+                "-colorspace", "bt709",
+                "-color_primaries", "bt709",
+                "-color_trc", "bt709",
+                "-metadata:s:v:0", "language=eng",
+            ]);
+        }
 
         if (!sonGecis)
         {
@@ -389,7 +404,7 @@ public static class ArgsBuilder
 
     // --------------------------------------------------------------------------- Video
 
-    private static List<string> VideoFiltreleri(ProfilAyarlari a, MediaInfo media)
+    internal static List<string> VideoFiltreleri(ProfilAyarlari a, MediaInfo media)
     {
         var v = a.Video;
         var filters = new List<string>();
@@ -548,6 +563,7 @@ public static class ArgsBuilder
 
     private static string PikselBicimi(ProfilAyarlari a, MediaInfo? media)
     {
+        if (a.Video.Hevc) return a.Video.Hevc10Bit ? "yuv420p10le" : "yuv420p";
         var profil = ProfilCoz(a.Video.Kodlayici == VideoKodlayici.X264 ? a.Video.X264.Profil : a.Video.Nvenc.Profil, media);
         return profil switch
         {

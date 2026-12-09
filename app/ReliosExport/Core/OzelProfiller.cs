@@ -1,0 +1,91 @@
+using System.IO;
+using System.Text.Json.Serialization;
+using ReliosExport.Core.Ayarlar;
+
+namespace ReliosExport.Core;
+
+public sealed class OzelProfil
+{
+    public string Ad { get; set; } = "";
+    public ExportProfileId Temel { get; set; }
+    public ProfilAyarlari Ayarlar { get; set; } = new();
+    public KendiVarsayilan Fabrika { get; set; } = new();
+    public KendiVarsayilan? Varsayilan { get; set; }
+}
+
+public sealed partial class AppSettings
+{
+    [JsonIgnore]
+    public Dictionary<string, OzelProfil> OzelProfiller { get; } = [];
+
+    [JsonPropertyName("ozel_profiller"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, OzelProfil>? OzelProfillerDosyada
+    {
+        get => OzelProfiller.Count == 0 ? null : OzelProfiller;
+        set
+        {
+            foreach (var (key, p) in value ?? [])
+                if (Guid.TryParseExact(key, "N", out _) && p?.Fabrika?.Ayarlar != null && p.Ayarlar != null && !string.IsNullOrWhiteSpace(p.Ad))
+                    OzelProfiller[key] = p;
+        }
+    }
+
+    public IEnumerable<ExportProfile> TumProfiller() => Profiles.All.Concat(OzelProfiller.Select(k => Tanim(k.Key, k.Value)));
+
+    private static ExportProfile Tanim(string key, OzelProfil p)
+    {
+        string sonEk = new string(p.Ad.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).TrimEnd(' ', '.');
+        return new ExportProfile(p.Temel, p.Ad, "_" + sonEk) { OzelId = key };
+    }
+
+    public ExportProfile ProfilEkle(string ad, ExportProfile temel)
+    {
+        ad = ad.Trim();
+        if (ad.Length is < 1 or > 40 || ad.Any(char.IsControl)) throw new ArgumentException("Profil adını 1–40 karakter olarak yaz.");
+        if (TumProfiller().Any(x => string.Equals(x.DisplayName, ad, StringComparison.CurrentCultureIgnoreCase)))
+            throw new ArgumentException("Bu adla bir profil var. Başka bir ad yaz.");
+        var key = Guid.NewGuid().ToString("N");
+        var ilk = ProfilAyari(temel).Kopya();
+        var p = new OzelProfil { Ad = ad, Temel = temel.Id, Ayarlar = ilk, Fabrika = new() { Ayarlar = ilk.Kopya(), Zaman = DateTimeOffset.Now } };
+        OzelProfiller.Add(key, p);
+        return Tanim(key, p);
+    }
+
+    public ProfilAyarlari ProfilAyari(ExportProfile p) =>
+        p.OzelId is { } key ? OzelProfiller[key].Ayarlar : ProfilAyari(p.Id);
+
+    public void OnAyariYukle(ExportProfile p, ProfilAyarlari ayar)
+    {
+        if (p.OzelId is { } key) OzelProfiller[key].Ayarlar = Yukselt(p.Id, ayar.Kopya(), onAyar: true);
+        else OnAyariYukle(p.Id, ayar.Kopya());
+    }
+
+    public KendiVarsayilan? FabrikaKaydi(ExportProfile p) =>
+        p.OzelId is { } key ? OzelProfiller[key].Fabrika : FabrikaAyarlari.GetValueOrDefault(p.Id);
+
+    public ProfilAyarlari Fabrika(ExportProfile p) =>
+        p.OzelId is { } key ? OzelProfiller[key].Fabrika.Ayarlar.Kopya() : Fabrika(p.Id);
+
+    public void FabrikaKaydet(ExportProfile p, KendiVarsayilan kayit)
+    {
+        if (p.OzelId is { } key) OzelProfiller[key].Fabrika = kayit;
+        else FabrikaAyarlari[p.Id] = kayit;
+    }
+
+    public KendiVarsayilan? KendiVarsayilani(ExportProfile p) =>
+        p.OzelId is { } key ? OzelProfiller[key].Varsayilan : KendiVarsayilani(p.Id);
+
+    public ProfilAyarlari Varsayilan(ExportProfile p) => KendiVarsayilani(p)?.Ayarlar.Kopya() ?? Fabrika(p);
+
+    public void KendiVarsayilaniKaydet(ExportProfile p, ProfilAyarlari a, DateTimeOffset zaman)
+    {
+        if (p.OzelId is { } key) OzelProfiller[key].Varsayilan = new() { Ayarlar = a.Kopya(), Zaman = zaman };
+        else KendiVarsayilaniKaydet(p.Id, a, zaman);
+    }
+
+    public void KendiVarsayilaniSil(ExportProfile p)
+    {
+        if (p.OzelId is { } key) OzelProfiller[key].Varsayilan = null;
+        else KendiVarsayilaniSil(p.Id);
+    }
+}

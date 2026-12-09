@@ -49,6 +49,10 @@ public static class AyarFarklari
             ["Video.KareHiziModu"] = new("Kare hızı", L((KareHiziModu.Kaynak, "Kaynakla aynı"), (KareHiziModu.Sabit, "Sabit"))),
             ["Video.KareHizi"] = new("Kare hızı (fps)", Secenekler.KareHizlari),
             ["Video.Kodlayici"] = new("Kodlayıcı", Secenekler.VideoKodlayicilar),
+            ["Video.EkKodlayici"] = new("Video işlemi", Secenekler.VideoKodlayicilar),
+            ["Video.Hevc10Bit"] = new("HEVC · 10 bit"),
+            ["Video.HevcKalite"] = new("HEVC · kalite"),
+            ["Video.HedefMb"] = new("Hedef boyut (MB)"),
             ["Video.Kap"] = new("Dosya biçimi", Secenekler.Kaplar),
 
             // Ses

@@ -43,6 +43,7 @@ var profil = Profiles.TikTok;
 ProfilAyarlari? ayarlar = null;
 var degisiklikler = new List<string>();
 var sadeceKomut = false;
+string? hariciSes = null;
 for (var i = 2; i < args.Length; i++)
 {
     switch (args[i])
@@ -85,6 +86,9 @@ for (var i = 2; i < args.Length; i++)
             break;
         case "--ayarla" when i + 1 < args.Length:
             degisiklikler.Add(args[++i]);
+            break;
+        case "--ses" when i + 1 < args.Length:
+            hariciSes = args[++i];
             break;
         case "--sadece-komut":
             sadeceKomut = true;
@@ -206,7 +210,7 @@ try
             }
         },
         // Programın ayarlarda yaptığı değişiklikler (doğrulama "NOT=" satırlarını okur).
-        ayarNotu => Console.WriteLine("NOT=" + ayarNotu));
+        ayarNotu => Console.WriteLine("NOT=" + ayarNotu), elleSes: hariciSes);
     Console.WriteLine("Çıktı: " + output);
     return 0;
 }

@@ -23,6 +23,8 @@ public static class BoyutTahmini
 
     public static BoyutTahmin? Hesapla(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
     {
+        if (a.Video.HedefMb > 0) return new BoyutTahmin(a.Video.HedefMb * 1000000L, TahminTuru.EnCok);
+        if (a.Video.Hevc || a.Video.Kodlayici == VideoKodlayici.Kopyala) return null;
         if (m.DurationSeconds <= 0 || VideoBitHizi(a, m) is not { } video)
         {
             return null;

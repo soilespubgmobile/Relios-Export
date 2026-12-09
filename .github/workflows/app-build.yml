@@ -3,9 +3,10 @@ name: Relios Export (uygulama)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'codex/export-0.18.0']
     paths:
       - 'app/**'
+      - 'tools/**'
       - 'ffmpeg-build/ONAYLI_DERLEME'
       - '.github/workflows/app-build.yml'
 
@@ -60,6 +61,23 @@ jobs:
           }
           if ($dogrulanan -ne 2) { "HATA: ffmpeg-build/ONAYLI_SHA256 icinde iki dosya bekleniyordu (dogrulanan: $dogrulanan)"; exit 1 }
 
+      - name: Standart Windows test makinesi
+        run: |
+          Get-CimInstance Win32_ComputerSystem | Select-Object NumberOfLogicalProcessors, TotalPhysicalMemory
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git make diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf
+
+      - name: Kararlı HEVC motorunu resmî kaynaklarından derle
+        shell: msys2 {0}
+        run: |
+          mkdir -p /tmp/relios-hevc
+          bash tools/build-hevc.sh /tmp/relios-hevc "$PWD/app/ReliosExport/ffmpeg"
+
       # WPF'in DirectWriteForwarder.dll'i C++/CLI: paketin icinden yuklenemez, diske acilmasi gerekir.
       # IncludeAllContentForSelfExtract ffmpeg.exe ve ffprobe.exe'yi de ilk acilista ayni yere acar.
       - name: Derle (tek exe, self-contained, FFmpeg icinde)
@@ -71,6 +89,14 @@ jobs:
           -p:IncludeAllContentForSelfExtract=true
           -p:EnableCompressionInSingleFile=true
           -o out
+
+      - name: Birim kontrolleri ve çevrimdışı çıktı testi
+        run: |
+          dotnet publish tools/ReliosExport.Smoke/ReliosExport.Smoke.csproj -c Release -r win-x64 --self-contained true -o smoke
+          if ($LASTEXITCODE -ne 0) {exit 1}
+          & ./smoke/ReliosExport.Smoke.exe --birim-kontrol
+          if ($LASTEXITCODE -ne 0) {exit 1}
+          ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall
 
       - name: Tek exe kontrolu
         run: |
@@ -298,6 +324,7 @@ jobs:
           }
 
       - name: Ciktiyi yukle
+        if: github.event.repository.private
         uses: actions/upload-artifact@v7
         with:
           name: relios-export-win64

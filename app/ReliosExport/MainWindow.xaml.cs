@@ -86,6 +86,7 @@ public sealed class FileItem : INotifyPropertyChanged
     public string FileName => System.IO.Path.GetFileName(Path);
 
     /// <summary>Videonun yanındaki aynı adlı ses dosyası (yoksa null).</summary>
+    public string? ElleSes { get; set; }
     public string? HariciSes { get; set; }
 
     /// <summary>Bittiğinde oluşan dosya.</summary>
@@ -215,7 +216,7 @@ public partial class MainWindow : Window
     private readonly bool _ready;
     private ProfilAyarlari _ayarlar = null!;
     private CancellationTokenSource? _cts;
-    private ExportProfileId _lastProfile;
+    private string _lastProfile;
     private string _outputFolder;
     private bool _ffmpegOk;
     private bool _closeWhenDone;
@@ -225,7 +226,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _settings = AppSettings.Load();
-        _outputFolder = string.IsNullOrWhiteSpace(_settings.OutputFolder) ? DefaultOutputFolder : _settings.OutputFolder;
+        _outputFolder = YerelYol.Uygun(_settings.OutputFolder) ? _settings.OutputFolder! : DefaultOutputFolder;
         OutputFolderBox.Text = _outputFolder;
         if (string.Equals(_settings.Platform, nameof(ExportProfileId.YouTube), StringComparison.OrdinalIgnoreCase))
         {
@@ -244,7 +245,12 @@ public partial class MainWindow : Window
             _settings.Save();
         };
 
-        _lastProfile = SelectedProfile.Id;
+        foreach (var profil in _settings.TumProfiller().Where(p => p.OzelId != null))
+        {
+            var sekme = SekmeEkle(profil);
+            if (_settings.Platform == profil.Kimlik) sekme.IsChecked = true;
+        }
+        _lastProfile = SelectedProfile.Kimlik;
         FileList.ItemsSource = _files;
         _files.CollectionChanged += (_, _) => OnListChanged();
         VersionText.Text = "Relios Export v" + AppVersion;
@@ -287,7 +293,8 @@ public partial class MainWindow : Window
     }
 
     private ExportProfile SelectedProfile =>
-        RbYouTube.IsChecked == true ? Profiles.YouTube : RbInstagram.IsChecked == true ? Profiles.Instagram : Profiles.TikTok;
+        ProfilSekmeleri.Children.OfType<RadioButton>().FirstOrDefault(x => x.IsChecked == true)?.Tag as ExportProfile
+        ?? (RbYouTube.IsChecked == true ? Profiles.YouTube : RbInstagram.IsChecked == true ? Profiles.Instagram : Profiles.TikTok);
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -312,7 +319,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var id = SelectedProfile.Id;
+        var id = SelectedProfile.Kimlik;
         if (id != _lastProfile)
         {
             // Liste seçili platform için dışa aktarılır: önceki platformdaki sonuçlar sıfırlanır.
@@ -326,7 +333,7 @@ public partial class MainWindow : Window
 
         AyarlariBagla();
         OnListChanged();
-        _settings.Platform = id.ToString();
+        _settings.Platform = id;
         _settings.Save();
     }
 
@@ -391,7 +398,7 @@ public partial class MainWindow : Window
             _ayarlar.Degisti -= OnAyarDegisti;
         }
 
-        _ayarlar = _settings.ProfilAyari(SelectedProfile.Id);
+        _ayarlar = _settings.ProfilAyari(SelectedProfile);
         _ayarlar.Degisti += OnAyarDegisti;
         AyarPaneli.DataContext = _ayarlar;
         ProfilAdiniYaz();
@@ -411,9 +418,9 @@ public partial class MainWindow : Window
 
     /// <summary>Profillerin varsayılanı (kendi varsayılanı ya da fabrika ayarı; Varsayılan düğmesi karşılaştırır). Kendi
     /// varsayılanı değişince o profilinki silinir.</summary>
-    private readonly Dictionary<ExportProfileId, ProfilAyarlari> _varsayilanlar = [];
+    private readonly Dictionary<ExportProfile, ProfilAyarlari> _varsayilanlar = [];
 
-    private ProfilAyarlari VarsayilanAyari(ExportProfileId id) =>
+    private ProfilAyarlari VarsayilanAyari(ExportProfile id) =>
         _varsayilanlar.TryGetValue(id, out var v) ? v : _varsayilanlar[id] = _settings.Varsayilan(id);
 
     /// <summary>Menüde ve onay pencerelerinde gösterilen en çok fark sayısı (gerisi "… ve n ayar daha").</summary>
@@ -442,7 +449,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void VarsayilanDugmesiniYaz()
     {
-        var id = SelectedProfile.Id;
+        var id = SelectedProfile;
         var farklar = AyarFarklari.Bul(_ayarlar, VarsayilanAyari(id));
         var fark = farklar.Count;
         var kendi = _settings.KendiVarsayilani(id);
@@ -453,7 +460,7 @@ public partial class MainWindow : Window
         VarsayilanYazisi.Text = fark > 0 ? $"Varsayılan · {Sayi(fark)} fark" : "Varsayılanda";
 
         VarsayilanBilgi.Text = kendi is null
-            ? $"{SelectedProfile.DisplayName} varsayılanı: fabrika ayarı (programın önerdiği)"
+            ? $"{SelectedProfile.DisplayName} varsayılanı: {((_settings.FabrikaKaydi(id) != null) ? "kaydettiğin fabrika ayarı" : "programın fabrika ayarı")}"
             : $"{SelectedProfile.DisplayName} varsayılanı: kendi varsayılanın · {ZamanMetni(kendi.Zaman)}";
         VarsayilanFark.Text = fark == 0
             ? "Şu anki ayarlar varsayılanla aynı."
@@ -467,10 +474,9 @@ public partial class MainWindow : Window
         BtnVarsayilanYap.ToolTip = fark > 0
             ? "Şu anki ayarlar bu profilin varsayılanı olur: \"Varsayılana dön\" bundan sonra bunlara döndürür (önce sorulur)"
             : "Şu anki ayarlar zaten varsayılan";
-        BtnFabrikayaDon.IsEnabled = kendi is not null;
-        BtnFabrikayaDon.ToolTip = kendi is not null
-            ? "Kendi varsayılanın silinir; ayarlar ve varsayılan programın fabrika ayarı olur (önce sorulur)"
-            : "Kendi varsayılanın yok: varsayılan zaten fabrika ayarı (\"Varsayılana dön\" fabrika ayarına döndürür)";
+        BtnFabrikayaDon.IsEnabled = kendi is not null || fark > 0;
+        BtnFabrikaYap.IsEnabled = AyarFarklari.Bul(_ayarlar, _settings.Fabrika(id)).Count > 0;
+        BtnFabrikayaDon.ToolTip = "Bu profilin kayıtlı fabrika ayarlarını uygula";
     }
 
     private void OnVarsayilanMenusu(object sender, RoutedEventArgs e)
@@ -502,7 +508,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Profilin fabrika ayarının özeti (onay pencerelerinde).</summary>
-    private static string FabrikaNotu(ExportProfileId id) => id switch
+    private string FabrikaNotu(ExportProfile id) => _settings.FabrikaKaydi(id) is { } kayit
+        ? $"Kaydettiğin fabrika ayarı · {ZamanMetni(kayit.Zaman)} · {kayit.Ayarlar.Video.KodlayiciOzeti}"
+        : id.Id switch
     {
         ExportProfileId.YouTube =>
             "YouTube fabrika ayarı: x264 CRF 18, Main profil, en yüksek bit hızı 34375 kb/s, tampon 55000 kb; çözünürlük, kare hızı ve seviye kaynakla aynı; anahtar kare 30 fps'e göre 50 / 26; ses FDK AAC 128 kb/s 48 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim); MOV.",
@@ -517,7 +525,7 @@ public partial class MainWindow : Window
         VarsayilanMenusu.IsOpen = false;
         GirisKutulari.Uygula(this);
         var p = SelectedProfile;
-        var varsayilan = _settings.Varsayilan(p.Id);
+        var varsayilan = _settings.Varsayilan(p);
         var farklar = AyarFarklari.Bul(_ayarlar, varsayilan);
         if (farklar.Count == 0)
         {
@@ -525,19 +533,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        var kendi = _settings.KendiVarsayilani(p.Id);
+        var kendi = _settings.KendiVarsayilani(p);
         var metin = (kendi is null
                         ? "Video, ses ve anahtar kare ayarlarının hepsi fabrika ayarına döner."
                         : $"Ayarlar kendi varsayılanına ({ZamanMetni(kendi.Zaman)}) döner.")
                     + $"\n\nDeğişecek {Sayi(farklar.Count)} ayar (şu anki → varsayılandaki):\n"
                     + FarkListesi(farklar, OnaydakiFarklar, f => f.DonusMetni)
-                    + (kendi is null ? "\n\n" + FabrikaNotu(p.Id) : string.Empty);
+                    + (kendi is null ? "\n\n" + FabrikaNotu(p) : string.Empty);
         if (!ConfirmDialog.Ask(this, $"{p.DisplayName} ayarları varsayılana dönsün mü?", metin, "Varsayılana dön", "Vazgeç"))
         {
             return;
         }
 
-        _settings.Profiller[p.Id] = varsayilan;
+        _settings.OnAyariYukle(p, varsayilan);
         AyarlariBagla();
         KaydetHemen();
     }
@@ -547,14 +555,14 @@ public partial class MainWindow : Window
         VarsayilanMenusu.IsOpen = false;
         GirisKutulari.Uygula(this);
         var p = SelectedProfile;
-        var farklar = AyarFarklari.Bul(_ayarlar, _settings.Varsayilan(p.Id));
+        var farklar = AyarFarklari.Bul(_ayarlar, _settings.Varsayilan(p));
         if (farklar.Count == 0)
         {
             VarsayilanDugmesiniYaz();
             return;
         }
 
-        var kendi = _settings.KendiVarsayilani(p.Id);
+        var kendi = _settings.KendiVarsayilani(p);
         var metin = $"\"Varsayılana dön\" bundan sonra {p.DisplayName} ayarlarını bunlara döndürür. Ön ayarlar ve önerilen ayarlar değişmez; programın fabrika ayarı da silinmez (\"Fabrika ayarına dön\" her zaman geri getirir)."
                     + (kendi is null
                         ? $"\n\nFabrika ayarından farklı {Sayi(farklar.Count)} ayar (fabrika ayarındaki → şu anki):\n"
@@ -565,8 +573,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        _settings.KendiVarsayilaniKaydet(p.Id, _ayarlar, DateTimeOffset.Now);
-        _varsayilanlar.Remove(p.Id);
+        _settings.KendiVarsayilaniKaydet(p, _ayarlar, DateTimeOffset.Now);
+        _varsayilanlar.Remove(p);
         KaydetHemen();
         VarsayilanDugmesiniYaz();
     }
@@ -576,27 +584,23 @@ public partial class MainWindow : Window
         VarsayilanMenusu.IsOpen = false;
         GirisKutulari.Uygula(this);
         var p = SelectedProfile;
-        if (_settings.KendiVarsayilani(p.Id) is not { } kendi)
-        {
-            VarsayilanDugmesiniYaz();
-            return;
-        }
-
-        var fabrika = Varsayilanlar.For(p.Id);
+        var kendi = _settings.KendiVarsayilani(p);
+        var fabrika = _settings.Fabrika(p);
         var farklar = AyarFarklari.Bul(_ayarlar, fabrika);
-        var metin = $"Kendi varsayılanın ({ZamanMetni(kendi.Zaman)}) silinir; ayarlar ve varsayılan programın fabrika ayarı olur."
+        if (kendi is null && farklar.Count == 0) return;
+        var metin = (kendi is null ? "Bu profilin fabrika ayarları uygulanır." : $"Kendi varsayılanın ({ZamanMetni(kendi.Zaman)}) silinir ve fabrika ayarı uygulanır.")
                     + (farklar.Count == 0
                         ? "\n\nŞu anki ayarlar zaten fabrika ayarında: yalnızca kendi varsayılanın silinir."
                         : $"\n\nDeğişecek {Sayi(farklar.Count)} ayar (şu anki → fabrika ayarındaki):\n" + FarkListesi(farklar, OnaydakiFarklar, f => f.DonusMetni))
-                    + "\n\n" + FabrikaNotu(p.Id);
+                    + "\n\n" + FabrikaNotu(p);
         if (!ConfirmDialog.Ask(this, $"{p.DisplayName} fabrika ayarına dönsün mü?", metin, "Fabrika ayarına dön", "Vazgeç"))
         {
             return;
         }
 
-        _settings.KendiVarsayilaniSil(p.Id);
-        _varsayilanlar.Remove(p.Id);
-        _settings.Profiller[p.Id] = fabrika;
+        _settings.KendiVarsayilaniSil(p);
+        _varsayilanlar.Remove(p);
+        _settings.OnAyariYukle(p, fabrika);
         AyarlariBagla();
         KaydetHemen();
     }
@@ -629,7 +633,7 @@ public partial class MainWindow : Window
             ? "Kaynakla aynı"
             : $"{boyut} · {fps}";
 
-        var kodlayici = v.Kodlayici == VideoKodlayici.X264 ? "x264 · " + v.X264.ModOzeti : "NVENC · " + v.Nvenc.ModOzeti;
+        var kodlayici = v.Hevc || v.Kodlayici == VideoKodlayici.Kopyala ? v.KodlayiciOzeti : v.Kodlayici == VideoKodlayici.X264 ? "x264 · " + v.X264.ModOzeti : "NVENC · " + v.Nvenc.ModOzeti;
 
         var s = a.Ses;
         string ses;
@@ -664,7 +668,7 @@ public partial class MainWindow : Window
         var dlg = new OnAyarPenceresi(_settings, SelectedProfile, _ayarlar) { Owner = this };
         if (dlg.ShowDialog() == true && dlg.Yuklenen is { } yeni)
         {
-            _settings.OnAyariYukle(SelectedProfile.Id, yeni);
+            _settings.OnAyariYukle(SelectedProfile, yeni);
             AyarlariBagla();
             KaydetHemen();
         }
@@ -723,9 +727,9 @@ public partial class MainWindow : Window
                 item.Status = "Bekliyor · Ses yok (sessiz)" + tahmin;
                 item.Detail = null;
                 break;
-            case SesKaynagi.AyniAdliDosyaOncelikli when item.HariciSes is { } ses:
+            case var kaynak when (kaynak == SesKaynagi.AyniAdliDosyaOncelikli || item.ElleSes != null) && item.HariciSes is { } ses:
                 item.Status = "Bekliyor · Ses: " + Path.GetFileName(ses) + tahmin;
-                item.Detail = "Videonun kendi sesi yerine kullanılacak ses:\n" + ses;
+                item.Detail = "Seçilen ses:\n" + ses + "\n" + SesSureNotu(item);
                 break;
             default:
                 item.Status = "Bekliyor" + tahmin;
@@ -750,7 +754,7 @@ public partial class MainWindow : Window
             return null;
         }
 
-        var ses = a.Ses.Kaynak == SesKaynagi.AyniAdliDosyaOncelikli && item.HariciSes is { } dosya
+        var ses = a.Ses.Kaynak != SesKaynagi.Sessiz && (item.ElleSes != null || a.Ses.Kaynak == SesKaynagi.AyniAdliDosyaOncelikli) && item.HariciSes is { } dosya
             ? new SesSecimi(SesSecimTuru.HariciDosya, dosya, AyniYol(item.HariciAkisYolu, dosya) ? item.HariciAkis?.Kanal : null)
             {
                 OrnekHizi = AyniYol(item.HariciAkisYolu, dosya) ? item.HariciAkis?.OrnekHizi : null,
@@ -802,7 +806,7 @@ public partial class MainWindow : Window
         {
             if (item.State == ItemState.Waiting)
             {
-                item.HariciSes = HariciSes.Bul(item.Path);
+                item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
                 BekliyorYaz(item);
                 if (item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
                 {
@@ -934,6 +938,7 @@ public partial class MainWindow : Window
     {
         foreach (var path in paths)
         {
+            if (!YerelYol.Uygun(path)) continue;
             if (Directory.Exists(path))
             {
                 IEnumerable<string> inner;
@@ -1000,6 +1005,8 @@ public partial class MainWindow : Window
         };
         if (dlg.ShowDialog(this) == true)
         {
+            if (!YerelYol.Uygun(dlg.FolderName))
+            { MessageBox.Show(this, "Çevrimdışı kullanım için yerel bir kayıt klasörü seç.", "Kayıt yeri"); return; }
             _outputFolder = dlg.FolderName;
             OutputFolderBox.Text = _outputFolder;
             _settings.OutputFolder = _outputFolder;
@@ -1054,11 +1061,12 @@ public partial class MainWindow : Window
         foreach (var item in queue)
         {
             item.Reset();
-            item.HariciSes = HariciSes.Bul(item.Path);
+            item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
         }
 
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
+        var onKontrol = new OnKontrol();
         SetBusy(true);
         var ok = 0;
         var failed = 0;
@@ -1098,7 +1106,7 @@ public partial class MainWindow : Window
                         info => item.Status = "Kodlanıyor · " + info,
                         token,
                         r => esitleme = r,
-                        yeniNot => notlar.Add(yeniNot));
+                        yeniNot => notlar.Add(yeniNot), item.ElleSes, onKontrol);
                     item.OutputPath = output;
                     item.Progress = 1;
                     item.State = ItemState.Done;
@@ -1209,6 +1217,7 @@ public partial class MainWindow : Window
         BtnStart.Style = (Style)FindResource(busy ? "DangerButton" : "PrimaryButton");
         BtnAdd.IsEnabled = !busy;
         BtnFolder.IsEnabled = !busy;
+        ProfilSecimAlani.IsEnabled = !busy;
         RbTikTok.IsEnabled = !busy;
         RbInstagram.IsEnabled = !busy;
         RbYouTube.IsEnabled = !busy;

@@ -124,7 +124,7 @@
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Ad}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="300"/>
                                                     <Border Style="{StaticResource Chip}" Margin="8,0,0,0" Padding="7,0,7,1" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Profil}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                                                        <TextBlock Text="{Binding ProfilEtiketi}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding Ayarlar.Video.KodlayiciOzeti}" FontSize="11" Foreground="{StaticResource TextSecondary}"

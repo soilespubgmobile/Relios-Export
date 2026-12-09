@@ -64,7 +64,7 @@ public partial class OnAyarPenceresi : Window
         Liste.ItemsSource = null;
         // Listede yalnızca kullanıcının kaydettikleri durur; program kendiliğinden ön ayar eklemez.
         var liste = _settings.OnAyarlar
-            .OrderBy(o => o.Profil != _profil.Id)
+            .OrderBy(o => o.ProfilEtiketi != _profil.DisplayName)
             .ThenBy(o => o.Ad, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         Liste.ItemsSource = liste;
@@ -80,6 +80,8 @@ public partial class OnAyarPenceresi : Window
             e.Handled = true;
         }
     }
+
+    internal void OrnekAdi(string ad) => AdKutusu.Text = ad;
 
     private void OnKaydet(object sender, RoutedEventArgs e)
     {
@@ -100,11 +102,12 @@ public partial class OnAyarPenceresi : Window
             }
 
             mevcut.Profil = _profil.Id;
+            mevcut.OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName;
             mevcut.Ayarlar = _simdiki.Kopya();
         }
         else
         {
-            _settings.OnAyarlar.Add(new KayitliOnAyar { Ad = ad, Profil = _profil.Id, Ayarlar = _simdiki.Kopya() });
+            _settings.OnAyarlar.Add(new KayitliOnAyar { Ad = ad, Profil = _profil.Id, OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName, Ayarlar = _simdiki.Kopya() });
         }
 
         _settings.Save();
