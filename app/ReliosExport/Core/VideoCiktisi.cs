@@ -117,6 +117,8 @@ internal static class VideoCiktisi
         if (sesVar && m.SesAkislari.FirstOrDefault() is { } audio &&
             (a.Ses.Kodlayici == SesKodlayici.FdkAac ? audio.Codec != "aac" : !audio.Codec.StartsWith("pcm_"))) sorun.Add("ses biçimi");
         if (a.Video.Hevc && m.PikselBicimi != (a.Video.Hevc10Bit ? "yuv420p10le" : "yuv420p")) sorun.Add("HEVC bit derinliği");
+        if (a.Video.Hevc && (m.ColorSpace != "bt709" || m.ColorPrimaries != "bt709" || m.ColorTransfer != "bt709" || m.ColorRange != "tv"))
+            sorun.Add("SDR BT.709 renk etiketleri");
         var fps = ArgsBuilder.CiktiKareHizi(a, kaynak);
         if (!kopya && a.Video.KareHiziModu == KareHiziModu.Sabit && Math.Abs(m.FrameRate - fps) > Math.Max(.02, fps * .002)) sorun.Add("kare hızı");
         if (m.DurationSeconds <= 0 || size <= 0) sorun.Add("boş çıktı");

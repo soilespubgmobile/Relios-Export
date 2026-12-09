@@ -591,6 +591,7 @@ internal static class ArayuzTaramasi
 
         // ------------------------------------------------------------------ 4. Ön ayarlar
         await OnAyarlariDene();
+        await OzelProfilDene();
 
         // ------------------------------------------------------------------ 5. Bağlama hataları
         Bolum("WPF bağlama (binding) iletileri");
@@ -622,6 +623,52 @@ internal static class ArayuzTaramasi
             Kontrol(ad, beklenen, sonuc, Equals(beklenen?.ToString(), sonuc?.ToString()));
 
         // ------------------------------------------------------------------ Varsayılan menüsü
+        async Task OzelProfilDene()
+        {
+            Bolum("Kişisel profil ve fabrika ayarını kaydetme");
+            w.RbYouTube.IsChecked = true;
+            await Bosta(w);
+            var once = AyarDosyasi.Yaz(w.KontrolAyarlari);
+            var ekle = Mantiksal(w).OfType<Button>().Single(x => Equals(x.Content, "＋ Profil ekle"));
+            var pencere = await DiyalogAc<ProfilEklePenceresi>(w, ekle);
+            Durumlu("＋ Profil ekle penceresi", pencere != null, "açıldı", "açılmadı");
+            if (pencere is null) return;
+            var ad = "Arşiv " + Guid.NewGuid().ToString("N")[..6];
+            pencere.Ad.Text = ad;
+            pencere.Temel.SelectedItem = Profiles.YouTube;
+            Bas(Mantiksal(pencere).OfType<Button>().Single(x => Equals(x.Content, "Profil oluştur")));
+            await Kapandi(w, pencere);
+            var profil = pencere.Sonuc ?? throw new InvalidOperationException("Profil eklenemedi.");
+            Esit2("Oluşturulan sekme seçildi", ad, w.AyarProfilAdi.Text);
+            Esit2("Başlangıç ayarları kopyalandı", once, AyarDosyasi.Yaz(w.KontrolAyarlari));
+            w.KontrolAyarlari.Video.Kodlayici = VideoKodlayici.X265;
+            w.KontrolAyarlari.Video.Hevc10Bit = true;
+            await Bosta(w);
+            var kayit = AyarDosyasi.Yaz(w.KontrolAyarlari);
+            async Task Karar(bool kaydet)
+            {
+                w.KontrolVarsayilanMenusu(true);
+                var ilk = await DiyalogAc<ConfirmDialog>(w, w.BtnFabrikaYap);
+                Durumlu("Fabrika değişikliği ilk onayı", ilk != null, "açıldı", "açılmadı");
+                if (ilk == null) return;
+                var ikinci = await DiyalogAc<ConfirmDialog>(w, ilk.BtnYes);
+                Durumlu("Fabrika değişikliği ikinci onayı", ikinci != null, "açıldı", "açılmadı");
+                if (ikinci == null) return;
+                Bas(kaydet ? ikinci.BtnYes : ikinci.BtnNo);
+                await Kapandi(w, ikinci);
+            }
+            await Karar(false);
+            Esit2("İkinci onaydan vazgeçilince fabrika korunur", once, AyarDosyasi.Yaz(w.KontrolAyarDosyasi.Fabrika(profil)));
+            await Karar(true);
+            Esit2("İki onayla seçili profilin fabrikası kaydedilir", kayit, AyarDosyasi.Yaz(w.KontrolAyarDosyasi.Fabrika(profil)));
+            var okunan = AppSettings.Load();
+            Esit2("Kişisel profil diskte seçili", profil.Kimlik, okunan.Platform);
+            Esit2("Kişisel profilin fabrikası yeniden okunur", kayit, AyarDosyasi.Yaz(okunan.Fabrika(profil)));
+            w.RbYouTube.IsChecked = true;
+            await Bosta(w);
+            Esit2("YouTube sekmesinin ayarları bağımsız", once, AyarDosyasi.Yaz(w.KontrolAyarlari));
+        }
+
         async Task VarsayilaniDene()
         {
             Bolum("Varsayılan menüsü: farkların adları ve değerleri");

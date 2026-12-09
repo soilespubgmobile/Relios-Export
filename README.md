@@ -1,6 +1,17 @@
 # Relios Export
 
-TikTok, Instagram ve YouTube için video dışa aktarma programı (FFmpeg + FDK AAC). Tamamen çevrimdışı.
+Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
+
+## 0.18.0 kullanımı
+
+- **＋ Profil ekle** ile adını yaz ve başlangıç ayarlarını kopyalayacağın profili seç. Her profilin son ayarları, kişisel varsayılanı ve fabrika ayarı ayrı saklanır.
+- **Video → Kodlayıcı** altında işlemci için **HEVC / H.265 · x265**, NVIDIA için **HEVC / H.265 · NVENC** bulunur. **10 bit** kapalıyken Main 8 bit, açıkken Main 10 kullanılır. Kalite değeri düştükçe hedef kalite yükselir. 10 bit seçiminde de HDR kaynaklar mevcut BT.709 SDR dönüşümünden geçer.
+- Aynı menüde **Görüntüyü kopyala** seçeneği video izini yeniden kodlamadan sesi değiştirir. **Hedef boyut** ses dahil ondalık MB sınırıdır. Sıfır yazıldığında kapanır ve kalite ayarı kullanılır.
+- Video satırındaki **⋯** menüsünden farklı adlı bir ses dosyası seçilebilir, örnek dosyadan ön ayar çıkarılabilir veya başlangıcı seçilen en çok 10 saniye iki kodlayıcıyla karşılaştırılabilir. A/B önizleme sessiz çalışır ve her iki örneğin dosya boyutunu ve kodlama süresini gösterir.
+- **Varsayılan → Şu anki ayarları fabrika ayarı yap** iki onayla seçilen profilin fabrika ayarını kaydeder. **Başlat** kaynak dosyaları, çıktı klasörü ve seçilen kodlayıcıyı yerelde kontrol eder. Biten dosyanın video ve ses bilgileri son ad verilmeden önce yeniden okunur.
+
+GitHub Actions, onaylı 9.0.3 ana motorunun SHA-256 değerlerini doğrular. Görüntü kodlamasında kullanılan ek HEVC motoru FFmpeg 9.0.3, x265 4.3 ve NVENC başlıkları 13.1.15.0 kaynaklarından derlenir. Sürümler ve kaynak kimlikleri `tools/build-hevc.sh` içinde sabittir. Çalışma anında üç araç da tek EXE içinden açılır. Windows test makinesi `tools/offline-check.ps1` ile giden bağlantılar engellenmişken derlemeyi sınar.
+
 
 - `app/ReliosExport/` : Program (.NET 11 WPF, tek exe; FFmpeg içinde). Arayüz Relios Vision / Relios Color /
   Relios Audio ile aynı tasarım dilinde.

@@ -352,7 +352,13 @@ public static class ArgsBuilder
         {
             args.AddRange(["-c:v", "copy"]);
             args.AddRange(["-metadata:s:v:0", "language=eng"]);
-            if (v.Hevc) args.AddRange(["-tag:v", "hvc1"]);
+            if (v.Hevc)
+            {
+                // NUT ham kareleri renk primeri/aktarım etiketini taşımayabilir. Filtrelenmiş
+                // BT.709 görüntünün etiketini hem HEVC SPS hem MP4/MOV başlığına yaz.
+                args.AddRange(["-tag:v", "hvc1", "-bsf:v", "hevc_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0",
+                    "-color_range", "tv", "-colorspace", "bt709", "-color_trc", "bt709", "-color_primaries", "bt709"]);
+            }
         }
         else
         {
@@ -395,7 +401,7 @@ public static class ArgsBuilder
             // ffmpeg "now"ı bilgisayarın saatinden alır ve MP4 / MOV kuralı gereği UTC olarak dosyanın (mvhd) ve
             // her izin (tkhd, mdhd) başlığına yazar. Kaynağın tarihi yukarıda -map_metadata -1 ile taşınmaz.
             "-metadata", "creation_time=now",
-            "-movflags", "+faststart",
+            "-movflags", v.Hevc ? "+faststart+write_colr" : "+faststart",
             "-progress", "pipe:1",
             "-stats_period", "0.5",
             output,

@@ -12,6 +12,10 @@ function Invoke-TestProgram([string]$exe,[string[]]$arguments) {
     if(!$p.WaitForExit(360000)){ $p.Kill($true); throw "Zaman aşımı: $exe" }
     if($p.ExitCode -ne 0){throw "$exe çıkış kodu $($p.ExitCode)"}
 }
+# Pencere testi kendi taşınabilir ayar dosyasını oluşturur. Daima temiz bir test kopyasında çalıştır.
+$appDir = (New-Item -ItemType Directory -Force (Join-Path $dir 'uygulama')).FullName
+Copy-Item -LiteralPath $AppExe -Destination $appDir -Force
+$AppExe = Join-Path $appDir (Split-Path $AppExe -Leaf)
 $rapor = Join-Path $dir 'motor.txt'
 Invoke-TestProgram $AppExe @('--ffmpeg-kontrol',$rapor)
 $motor = ((Get-Content $rapor | Where-Object {$_ -like 'klasor=*'}) -replace '^klasor=','')
@@ -87,6 +91,7 @@ try {
         $a=$m|Where-Object codec_type -eq audio
         if(!$v -or !$a -or $a.codec_name -ne 'aac' -or [Math]::Abs([double]::Parse($a.duration,[cultureinfo]::InvariantCulture)-3) -gt .1){throw "Ses süresi / biçimi: $codec"}
         if($codec -eq 'X265' -and ($v.codec_name -ne 'hevc' -or $v.pix_fmt -ne 'yuv420p10le')){throw 'HEVC Main 10 eksik'}
+        if($codec -eq 'X265' -and ($v.color_primaries -ne 'bt709' -or $v.color_transfer -ne 'bt709' -or $v.color_space -ne 'bt709' -or $v.color_range -ne 'tv')){throw 'HEVC renk etiketi eksik'}
         if($codec -eq 'Kopyala'){
             $hash1=& $ff -loglevel error -i $kaynak -map 0:v:0 -c copy -f hash -
             $hash2=& $ff -loglevel error -i $f.FullName -map 0:v:0 -c copy -f hash -
