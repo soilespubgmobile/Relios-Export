@@ -17,17 +17,10 @@ $appDir = (New-Item -ItemType Directory -Force (Join-Path $dir 'uygulama')).Full
 Copy-Item -LiteralPath $AppExe -Destination $appDir -Force
 $AppExe = Join-Path $appDir (Split-Path $AppExe -Leaf)
 $rapor = Join-Path $dir 'motor.txt'
-Invoke-TestProgram $AppExe @('--ffmpeg-kontrol',$rapor)
-$motor = ((Get-Content $rapor | Where-Object {$_ -like 'klasor=*'}) -replace '^klasor=','')
-if(!$motor){throw 'Gömülü motor bulunamadı'}
-$smokeMotor = Join-Path (Split-Path $SmokeExe) 'ffmpeg'
-$null = New-Item -ItemType Directory -Force $smokeMotor
-$names = 'ffmpeg.exe','ffprobe.exe','hevc.exe'
-foreach($name in $names){Copy-Item (Join-Path $motor $name) (Join-Path $smokeMotor $name) -Force}
-$ff = Join-Path $motor 'ffmpeg.exe'
-$fp = Join-Path $motor 'ffprobe.exe'
-$targets = @($AppExe,$SmokeExe) + @($names|ForEach-Object {Join-Path $motor $_;Join-Path $smokeMotor $_})
 $rules = @()
+$oncekiBundle = $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR
+# İlk başlatmada da ağ engelli olsun. Çalışmaya özgü boş bir dizine EXE içinden açılır.
+$env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = Join-Path $dir ('bundle-' + [Guid]::NewGuid().ToString('N'))
 try {
     if($Firewall){
         # Sadece bu iş için oluşturulan geçici GitHub Windows makinesinde çalışır.
@@ -52,6 +45,16 @@ try {
             } catch [AggregateException] { }
         } finally { $probe.Dispose() }
     }
+    Invoke-TestProgram $AppExe @('--ffmpeg-kontrol',$rapor)
+    $motor = ((Get-Content $rapor | Where-Object {$_ -like 'klasor=*'}) -replace '^klasor=','')
+    if(!$motor){throw 'Gömülü motor bulunamadı'}
+    $smokeMotor = Join-Path (Split-Path $SmokeExe) 'ffmpeg'
+    $null = New-Item -ItemType Directory -Force $smokeMotor
+    $names = 'ffmpeg.exe','ffprobe.exe','hevc.exe'
+    foreach($name in $names){Copy-Item (Join-Path $motor $name) (Join-Path $smokeMotor $name) -Force}
+    $ff = Join-Path $motor 'ffmpeg.exe'
+    $fp = Join-Path $motor 'ffprobe.exe'
+    $targets = @($AppExe,$SmokeExe) + @($names|ForEach-Object {Join-Path $motor $_;Join-Path $smokeMotor $_})
     $assembly = Join-Path (Split-Path $motor) 'Relios Export.dll'
     $stream = [IO.File]::OpenRead($assembly)
     try {
@@ -115,4 +118,7 @@ try {
         if(!$kontrolGoruldu){throw 'Engellenen denetim bağlantısının 5157 olayı görülmedi.'}
         Write-Output 'Giden bağlantılar engelliyken pencere ve export testleri geçti. Denetim günlüğünde uygulama ve motorlarına ait bağlantı olayı yok.'
     }
-} finally {foreach($rule in $rules){$rule|Remove-NetFirewallRule}}
+} finally {
+    foreach($rule in $rules){$rule|Remove-NetFirewallRule}
+    $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = $oncekiBundle
+}
