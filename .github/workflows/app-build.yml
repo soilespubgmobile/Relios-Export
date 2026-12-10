@@ -100,6 +100,9 @@ jobs:
             }
           }
 
+      - name: Çözücü denetimi için doğrulanmış örnekleri hazırla
+        run: python -X utf8 tools/cozucu238.py --samples decoder-samples --prepare
+
       - name: Birim kontrolleri ve çevrimdışı çıktı testi
         run: |
           dotnet publish tools/ReliosExport.Smoke/ReliosExport.Smoke.csproj -c Release -r win-x64 --self-contained true -o smoke
@@ -116,6 +119,15 @@ jobs:
         with:
           name: kararlilik238
           path: kararlilik238/sonuc.json
+
+      - name: Önceki sürümde açık kalan 98 çözücü
+        run: python -X utf8 tools/cozucu238.py --samples decoder-samples --ffmpeg smoke/ffmpeg/ffmpeg.exe --report decoder-results.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cozucu238
+          path: decoder-results.json
 
       - name: Sunum süresi, ses, geometri ve SDR renk regresyonları
         run: python -X utf8 tools/kararlilik236.py --smoke smoke/ReliosExport.Smoke.exe --out kararlilik236

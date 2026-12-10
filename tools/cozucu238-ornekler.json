@@ -1,0 +1,767 @@
+[
+  {
+    "decoder": "agm",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "argo",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "aura2",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "b1177eddfe69ed",
+    "args": [],
+    "stream": 0,
+    "sha256": "b819c4d06b7072e18f15fac1d7983f998ba99d8c3b78310e6c638dbda77fb3f9",
+    "url": "https://fate-suite.ffmpeg.org/auravision/salma-hayek-in-ugly-betty-partial-avi",
+    "bytes": 345600,
+    "decoded_sha256": "7abffb7056fea6394fbe342fe42a8a13b1824c7547e9be91eb3bcca7c28e80d6"
+  },
+  {
+    "decoder": "av1",
+    "type": "video",
+    "state": "çözüldü",
+    "gpu": true
+  },
+  {
+    "decoder": "avui",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "avid.mov",
+    "args": [],
+    "stream": 0,
+    "sha256": "a47c516af5bc97ecc878050eef56ff904add4ac9734c68a076f879308cfd4f19",
+    "bytes": 2099520,
+    "decoded_sha256": "2ed0df70feb57b80c265dab75f8a99fde825657366e5b58f353f70113a257272"
+  },
+  {
+    "decoder": "bintext",
+    "type": "video",
+    "state": "denendi, doğrulanamadı",
+    "input": "text.bin",
+    "args": [
+      "-f",
+      "bin"
+    ],
+    "stream": 0,
+    "sha256": "c5883ba46c49f57ffc01492946d1be344e661e55bbdee6fb3c3196c44c5c103f"
+  },
+  {
+    "decoder": "bitpacked",
+    "type": "video",
+    "state": "denendi, doğrulanamadı",
+    "input": "uyvy.avi",
+    "args": [],
+    "stream": 0,
+    "sha256": "63c24bf3a80cc7c5d75e6b359d4f7fb32fb6d8f36ae6527ef7e5f214d2f31bdc"
+  },
+  {
+    "decoder": "cdtoons",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "cllc",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "plus-eb665fe7839e234.avi",
+    "args": [],
+    "stream": 0,
+    "sha256": "467fb3b9709035e688dbf844671e773021fc13bfa06cf9b5bb0141e0d6528ad5",
+    "url": "https://fate-suite.ffmpeg.org/cllc/sample-cllc-rgb.avi",
+    "bytes": 1843200,
+    "decoded_sha256": "0598104b4a57ca9226cd46c50fcd1c803ddfc0516fabe100d8995b2e4e24e709"
+  },
+  {
+    "decoder": "cpia",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "cri",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "gem",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "stripes.img",
+    "args": [
+      "-f",
+      "image2"
+    ],
+    "stream": 0,
+    "sha256": "473fd70e58282fdd82e4cbcf2d835779bdb5696aced1f496cc2aa1245d4b5071",
+    "bytes": 6144,
+    "decoded_sha256": "c7d90fd022786bf61db5e10760e314de88061e0b9c3d1b7d082c9655f714bd55"
+  },
+  {
+    "decoder": "h263p",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "solid.avi",
+    "args": [],
+    "stream": 0,
+    "sha256": "3ec1bc77d9e59769ed4b2fd4b84724591f6ac88d45687249b0b0aa4939615918",
+    "bytes": 76032,
+    "decoded_sha256": "e1e9adbc63adeef667ef33387e49d4388b532f9ee8dba861b0f4aac63cbc99ab"
+  },
+  {
+    "decoder": "hymt",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "idf",
+    "type": "video",
+    "state": "denendi, doğrulanamadı",
+    "input": "text.idf",
+    "args": [],
+    "stream": 0,
+    "sha256": "6dfb77fa0bd73208c30e2c19d3b0f6a7de300b86a4170e833ebb149fdfc4e7a6"
+  },
+  {
+    "decoder": "ipu",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "jv",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "b3cc4c7c647233.JV",
+    "args": [],
+    "stream": 1,
+    "sha256": "df23248bdb95ca783821a465bd67f02531d483f1ef418710a2126fa62c6c4fea",
+    "url": "https://samples.ffmpeg.org/game-formats/jv/E_INTRO.JV",
+    "bytes": 384000,
+    "decoded_sha256": "8989039046d52ce941c045f5e2173fe982365934911ee109999701a0b999749c"
+  },
+  {
+    "decoder": "m101",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "m101.avi",
+    "args": [],
+    "stream": 0,
+    "sha256": "a8b069619085c2f739f45d7269da47fc20279a1c0e46fa142316af328fcdd9b4",
+    "bytes": 55296,
+    "decoded_sha256": "9cda8b8b5de4f9b89d9ecab6c517ee70799f3a516e21956fdbe59c3ab2ee564f"
+  },
+  {
+    "decoder": "mscc",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "msp2",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "mvha",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "notchlc",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "17b3b03024efd1.mov",
+    "args": [],
+    "stream": 0,
+    "sha256": "cbaac6758127c266ec66502d1ffa734b659d3ec655f33b737293ee4b69556c67",
+    "url": "https://samples.ffmpeg.org/V-codecs/NotchLC/big_buck_bunny%20NotchLC%20Optimal%20Encoding%201920.mov",
+    "bytes": 12441600,
+    "decoded_sha256": "ab4208113e9f2aadfa05cfc4847b2568c36951192ae06d8db43d1fe009a74eef"
+  },
+  {
+    "decoder": "pdv",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "stripe.pdv",
+    "args": [],
+    "stream": 0,
+    "sha256": "87f1d0ef137b3243b35b050ffef347a9ac01e837d460ddddd9d93e9d2274b7b3",
+    "bytes": 3072,
+    "decoded_sha256": "206a946f6c13b47f2701acb970312a9b08acf9e90cb841fe2c6ff53066869073"
+  },
+  {
+    "decoder": "pgx",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "gray.pgx",
+    "args": [
+      "-f",
+      "image2"
+    ],
+    "stream": 0,
+    "sha256": "e7af8acb3c94b58f6039a6d398a68bf2ce4fe9f5c50d8f30cc49e5e35dce4003",
+    "bytes": 1536,
+    "decoded_sha256": "d947c228f80af75ed44dd97a7998a6891b2adafc8fb046218ba242d6f65dad77"
+  },
+  {
+    "decoder": "photocd",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "prores_raw",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "prosumer",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "rtv1",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "sga",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "sheervideo",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "1379071879b85c.mov",
+    "args": [],
+    "stream": 0,
+    "sha256": "e215412ea0326886810659399569e7d96ac332d0025758b3dc7b9dd0db16a6e0",
+    "url": "https://samples.ffmpeg.org/ffmpeg-bugs/trac/ticket492/Sheer_RGB%5BA%5D_8bf.mov",
+    "bytes": 460800,
+    "decoded_sha256": "a71cedd40cb56d6a9247555a353170b290c924853b040ec620775ca9dcbbee39"
+  },
+  {
+    "decoder": "simbiosis_imx",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "srgc",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "targa_y216",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "y216.avi",
+    "args": [],
+    "stream": 0,
+    "sha256": "f65f1089156385571ae9bd24724fd52bf3b5319a4be5c79eb896bbad5ecabc13",
+    "bytes": 55296,
+    "decoded_sha256": "5b67a94db93b88026e5f6ff6612c9d0f7126455721e6248c5ae1e84500696a58"
+  },
+  {
+    "decoder": "v210x",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "chart.v210x",
+    "args": [
+      "-f",
+      "v210x",
+      "-video_size",
+      "192x16"
+    ],
+    "stream": 0,
+    "sha256": "a5fabbd9dc0d7a7bf890b23de3f21d9d171e3dd131adcaaeb0bcee442ed9869d",
+    "bytes": 9216,
+    "decoded_sha256": "ce3aa37d16240ab183be2628e4bd89ed016d7edfb02bbe1023e97bb3fae84597"
+  },
+  {
+    "decoder": "vble",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "68d4c60f4152c1.avi",
+    "args": [],
+    "stream": 0,
+    "sha256": "d05e7ddaf4d30c9023b2dffe2e4b3dad622fd4d2a0b55cb97e23ba1b61c20538",
+    "url": "https://samples.ffmpeg.org/V-codecs/VBLE/flowers.avi",
+    "bytes": 5529600,
+    "decoded_sha256": "9ba8c77cb11bd3e44c35907b05f862a87348d242fb12b2270bfcf812e98fc6de"
+  },
+  {
+    "decoder": "vbn",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "image.vbn",
+    "args": [
+      "-f",
+      "vbn_pipe"
+    ],
+    "stream": 0,
+    "sha256": "d9ca53b78c778af668e5d40662c3affac6460c2e83d598fe3f99efcd73da6a75",
+    "bytes": 12288,
+    "decoded_sha256": "35f3d167dcd63ee12ea160e7fefe699ab95db5827a5c380453228c09a129c776"
+  },
+  {
+    "decoder": "vc1image",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "0353c71e6f1765.wmv",
+    "args": [],
+    "stream": 2,
+    "sha256": "4019d1604108d87c2b3d7ea24421596f3cd583ef3977f8e90eb18f6909479ebb",
+    "url": "https://samples.ffmpeg.org/V-codecs/WVP2/WVP2.wmv",
+    "bytes": 460800,
+    "decoded_sha256": "91d2d62a5700cbf9404e3c575c3b6fc19e1e31c24c6fcfc0a2cf70d41314b447"
+  },
+  {
+    "decoder": "vmix",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "vnull",
+    "type": "video",
+    "state": "dosya biçimi değil"
+  },
+  {
+    "decoder": "wcmv",
+    "type": "video",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "wmv3image",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "0fe42ff3536e47.wmv",
+    "args": [],
+    "stream": 1,
+    "sha256": "5e003e372fc1984e17fb702cb16f643790b792c64febb447935e9b8493b71d04",
+    "url": "https://samples.ffmpeg.org/V-codecs/WMVP/101972.wmv",
+    "bytes": 1843200,
+    "decoded_sha256": "ea4be7b1edf95e3fb13ffaef4e162b76d5130b596f6b0cd231a6c1fb519ec6ce"
+  },
+  {
+    "decoder": "wrapped_avframe",
+    "type": "video",
+    "state": "iç akış",
+    "input": "testsrc2=s=64x48:d=0.15",
+    "args": [
+      "-f",
+      "lavfi"
+    ],
+    "stream": 0,
+    "bytes": 18432
+  },
+  {
+    "decoder": "xbin",
+    "type": "video",
+    "state": "denendi, doğrulanamadı",
+    "input": "text.xb",
+    "args": [],
+    "stream": 0,
+    "sha256": "469303c0523379740de1239c0cbe56b6a8ad4e0d92975e1cac013dee4e7809b8"
+  },
+  {
+    "decoder": "xpm",
+    "type": "video",
+    "state": "çözüldü",
+    "input": "tiles.xpm",
+    "args": [],
+    "stream": 0,
+    "sha256": "4597258ccc9b968a29b5b65de26fa1eba21170a16740accacac88de738ddb3dd",
+    "bytes": 48,
+    "decoded_sha256": "56d189a2468592eade485324bcade4140282627f6d99ac9c78ce1bfd979d4960"
+  },
+  {
+    "decoder": "8svx_exp",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "8svx_exp.iff",
+    "args": [],
+    "stream": 0,
+    "sha256": "6dccaf132c8fc992b90d3abf122bc43c793476ad7c0cfff55817c3b7fd13a253",
+    "bytes": 4096,
+    "decoded_sha256": "43d540ad8b46050c19dafe6919f33b9ce27d420603e031a76f994148553d847a"
+  },
+  {
+    "decoder": "8svx_fib",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "8svx_fib.iff",
+    "args": [],
+    "stream": 0,
+    "sha256": "f2429adf4a752292c88043db54ac5231db03953c8307166069e0b88f9daeefa6",
+    "bytes": 4096,
+    "decoded_sha256": "43d540ad8b46050c19dafe6919f33b9ce27d420603e031a76f994148553d847a"
+  },
+  {
+    "decoder": "acelp.kelvin",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_agm",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_aica",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "adpcm_aica.genh",
+    "args": [],
+    "stream": 0,
+    "sha256": "71ab6c7dff200dd2305433ee7a351819d0cbcb49057e51b4906e9af23d6b022c",
+    "bytes": 572,
+    "decoded_sha256": "a19d9eb8d31351885ed946b62be16eccdd69af0cd77412ae35e439a0cf0acc6a"
+  },
+  {
+    "decoder": "adpcm_circus",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "g726le",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "speech-aligned.g726le",
+    "args": [
+      "-f",
+      "g726le",
+      "-ar",
+      "8000",
+      "-code_size",
+      "4"
+    ],
+    "stream": 0,
+    "sha256": "84691af19f5a86972e606399963d7428038737b99cb4fca49f561fcc2c41e4fd",
+    "bytes": 32640,
+    "decoded_sha256": "bd782653bd86f3fd35bfd8fb42ec8cac61c5eb51d36871ab60e6acd4c0967a3d"
+  },
+  {
+    "decoder": "adpcm_ima_acorn",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_ima_dat4",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_ima_hvqm2",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_ima_hvqm4",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_ima_magix",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_ima_moflex",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_ima_mtf",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_ima_pda",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_mtaf",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_n64",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_psx",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "adpcm_psx.genh",
+    "args": [],
+    "stream": 0,
+    "sha256": "1d446199b20e83f41d23be12abd75cfa2abd12398bcf4c3246e830ddb083117e",
+    "bytes": 496,
+    "decoded_sha256": "cd8e2a569417295a2eeda8f1a3f004ed5419493903a41028a985948ab828ab92"
+  },
+  {
+    "decoder": "adpcm_psxc",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "adpcm_xmd",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "ahx",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "anull",
+    "type": "audio",
+    "state": "dosya biçimi değil"
+  },
+  {
+    "decoder": "apac",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "atrac3al",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "atrac3plusal",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "atrac9",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "bonk",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "cbd2_dpcm",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "derf_dpcm",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "wave.adp",
+    "args": [],
+    "stream": 0,
+    "sha256": "43b69f1d14a3f48a74b943e0fe65bafdb6385277e337c84ed43a83929a6c3666",
+    "bytes": 5946,
+    "decoded_sha256": "aecae7a65e78a48ec5dd88d075b8ff394c8e3abe34d2cbfb41928701d054bc49"
+  },
+  {
+    "decoder": "dsd_lsbf",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "dsd_lsbf_planar.dsf",
+    "args": [],
+    "stream": 0,
+    "sha256": "b1be5fbfa777df3da9dafca3e27a281c55c36a8aa766dab275ebaf33e40e0a39",
+    "bytes": 372,
+    "decoded_sha256": "bb86a8761e2ff3a888196e9c66ab8cc580763c6655c58d694b24129f1ce90251"
+  },
+  {
+    "decoder": "dsd_lsbf_planar",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "dsd_lsbf_planar.dsf",
+    "args": [],
+    "stream": 0,
+    "sha256": "b1be5fbfa777df3da9dafca3e27a281c55c36a8aa766dab275ebaf33e40e0a39",
+    "bytes": 372,
+    "decoded_sha256": "bb86a8761e2ff3a888196e9c66ab8cc580763c6655c58d694b24129f1ce90251"
+  },
+  {
+    "decoder": "dsd_msbf",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "stereo.dff",
+    "args": [],
+    "stream": 0,
+    "sha256": "a9b2997d03874f1c4f92e0819a69387936f2415a906d6506f8f1cdc6cf0419a7",
+    "bytes": 1486,
+    "decoded_sha256": "a6e8d82b47c74e8b1db44acf025d3032dc7150c3c2ac96bcb920ca88ac0055f4"
+  },
+  {
+    "decoder": "dsd_msbf_planar",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "dsd_msbf_planar.dsf",
+    "args": [],
+    "stream": 0,
+    "sha256": "5ce55ac37559363847d9a5f834c39affe26d080e9812092a3b9240823a8057ec",
+    "bytes": 372,
+    "decoded_sha256": "7899ba686f0fa6886bb3833b92ecd9669585036fb5c70b6bead5def988329c95"
+  },
+  {
+    "decoder": "ftr",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "gremlin_dpcm",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "hca",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "hcom",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "tone.hcom",
+    "args": [],
+    "stream": 0,
+    "sha256": "4b0661c3505c3757a76f1e9a6b9b211d49a61fa3617a070a9dfdad4a4d061d68",
+    "bytes": 5946,
+    "decoded_sha256": "e0dd5381972b179561e395c34d1f102651061adce80ee996d29414a1c0708f20"
+  },
+  {
+    "decoder": "ilbc",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "sample.lbc",
+    "args": [],
+    "stream": 0,
+    "sha256": "90bd8ee40001beb79ee9f6aed6e26fa2669ff4adc9b1ba010213918707f0d54d",
+    "asterisk": "https://raw.githubusercontent.com/asterisk/asterisk/fd0ca1c3f9b972a52d48a82b492fd6bac772dc78/codecs/ex_ilbc.h",
+    "bytes": 3840,
+    "decoded_sha256": "b25da828602f26bf7af96365fde57b622d2b7b163a8595ab0b66ba220c7bb9c5"
+  },
+  {
+    "decoder": "interplayacm",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "misc4",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "mp3adufloat",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "mp3adu",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "pcm_f16le",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "pcm_f16le.wav",
+    "args": [],
+    "stream": 0,
+    "sha256": "c83a7ba44a58f263cba6faad0df3012edd09c76c776d8dd2774976d119e5e52d",
+    "bytes": 4096,
+    "decoded_sha256": "09eb4d1e0b406dc8c7f180075c4aeaded7ec65b8850186daf7d5a494249e8f57"
+  },
+  {
+    "decoder": "pcm_f24le",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "pcm_f24le.wav",
+    "args": [],
+    "stream": 0,
+    "sha256": "af5ebe7fae39d4123a49699f31fffc09026c896866ec667a7e937ed143bac357",
+    "bytes": 4096,
+    "decoded_sha256": "09eb4d1e0b406dc8c7f180075c4aeaded7ec65b8850186daf7d5a494249e8f57"
+  },
+  {
+    "decoder": "pcm_lxf",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "pcm_s24daud",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "audio.302",
+    "args": [],
+    "stream": 0,
+    "sha256": "aab08c9318b82bf0a13f53a8a801f5b13d5ce04724923e72fdbbfb05e5f84b53",
+    "bytes": 7968,
+    "decoded_sha256": "a5009a5ef9c54be7b386f8eeea6a6d56b49d8a24c0931dc06e51371ad6b2a3cb"
+  },
+  {
+    "decoder": "pcm_sga",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "pcm_vidc",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "siren",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "daefb6488db3de.viv",
+    "args": [],
+    "stream": 1,
+    "sha256": "b8df21a1c420c4efcd55ff9b3bce82ba10552e2d4c519fc274087d2759f614cd",
+    "url": "https://samples.ffmpeg.org/vivo/Braveheart-Part02.viv",
+    "bytes": 7680,
+    "decoded_sha256": "34faaa9db4c018be8de5643cdeef067078d1107927edc5734ee430ba87b4712d"
+  },
+  {
+    "decoder": "wady_dpcm",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "wave.way",
+    "args": [],
+    "stream": 0,
+    "sha256": "7f330adc1bfc76feedb46cafdd45810906b7d1a0b2a0158c5d093d54285752c5",
+    "bytes": 5946,
+    "decoded_sha256": "be6c77286643c9d5057a2cf20916b2b2540bd5229e6601eace4371dcf6f2b4a4"
+  },
+  {
+    "decoder": "wavarc",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "wavesynth",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  },
+  {
+    "decoder": "ws_snd1",
+    "type": "audio",
+    "state": "çözüldü",
+    "input": "c56694dff95a8f.vqa",
+    "args": [],
+    "stream": 1,
+    "sha256": "ea99d53e64a44ddc1089a40ac26202de5c0191e40e61593e7e2e2027a48cdec6",
+    "url": "https://samples.ffmpeg.org/game-formats/vqa/kyrandia3/Intro.vqa",
+    "bytes": 47212,
+    "decoded_sha256": "68d6385d39d80160e0b927382e442adf8b24bc81573c73825b2c70cf77da4c7b"
+  },
+  {
+    "decoder": "xma1",
+    "type": "audio",
+    "state": "eşleşen örnek bulunamadı"
+  }
+]
