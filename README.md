@@ -2,6 +2,16 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.19.1 kodlayıcı ayarları
+
+| Kodlayıcı | Yeni ayrıntılı ayarlar |
+| --- | --- |
+| H.264 işlemci (x264) | Etkin VBV ile CRF üst sınırı. En yüksek bit hızı ve tampon girildiğinde, hedef CRF’den büyük bir değer zor sahnelerde kalite düşüşünü sınırlar. |
+| H.264 NVIDIA ve HEVC NVIDIA | VBR için en küçük ve en büyük QP. Cb ve Cr renk bileşenleri için ayrı QP ofsetleri. |
+| HEVC işlemci (x265) | Uyarlamalı B-kare seçimi, referans B-kareleri, P ve B karelerinde ayrı ağırlıklı tahmin, en küçük ve en büyük QP, ayrı Cb ve Cr QP ofsetleri. |
+
+Yeni alanlar isteğe bağlıdır. Boş bırakılan alan hız ayarını korur. NVIDIA VBR’de yalnız en büyük QP yazıldığında alt sınır 0 kullanılır. Kayıpsız modda QP sınırları ve renk ofsetleri uygulanmaz. Hedef MB ile bit hızı yeniden hesaplanır. Sıkı bir kalite sınırı yüzünden dosya verilen boyuta sığmazsa uygulama başarı bildirmeden durur.
+
 ## 0.19.0 kodlayıcı ayarları
 
 **Video → Kodlayıcı → Tüm HEVC ayarları…** seçili işlemci veya NVIDIA kodlayıcısının ayarlarını açar. Ana sekmede kodlama modu, hız, içerik ayarı, bit derinliği ve bit hızı seçilir. Kare ve kalite sekmesinde kodlayıcıya özgü seçenekler, Komut sekmesinde uygulanacak parametreler görülür. Tamam değişiklikleri kaydeder. İki kodlayıcının ayarları her profilde ayrı saklanır.

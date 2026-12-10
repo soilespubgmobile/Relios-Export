@@ -39,6 +39,10 @@
                             <TextBlock Text="CRF (0–51, düşük = kaliteli)" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Tag="" Text="{Binding Crf, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
                         </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Crf}">
+                            <TextBlock Text="CRF üst sınırı (VBV)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CrfTavani, Converter={StaticResource Sayi}}" ToolTip="Etkin VBV tamponu ve en yüksek bit hızıyla kullanılır. Hedef CRF değerinden büyük bir sayı gir. Zor sahnelerde kaliteyi korumak bit hızı sınırını aşabilir."/>
+                        </DockPanel>
                         <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=SabitQp}">
                             <TextBlock Text="QP (0–69)" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Tag="" Text="{Binding Qp, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>

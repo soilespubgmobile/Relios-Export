@@ -41,6 +41,9 @@ public sealed class OnKontrol
         }
 
         var v = a.Video;
+        if (v.Kodlayici == VideoKodlayici.Nvenc && !v.Nvenc.Kayipsiz &&
+            (v.Nvenc.Mod == NvencModu.DegiskenBitHizi || hedefKbps.HasValue) && v.Nvenc.QpMin > v.Nvenc.QpMax)
+            throw new InvalidOperationException("En küçük QP, en büyük QP'den büyük olamaz.");
         var secenekler = v.Hevc ? HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, m), hedefKbps) : null;
         var anahtar = secenekler == null ? v.Kodlayici.ToString() : ArgsBuilder.KomutMetni(secenekler);
         if (v.Kodlayici == VideoKodlayici.Kopyala || _denenen.Contains(anahtar)) return;

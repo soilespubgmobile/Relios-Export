@@ -73,6 +73,12 @@ internal static class HevcSecenekleri
             var n = v.HevcNvenc;
             if (tune == "uhq" && n.BKare.HasValue && n.BKare != 4)
                 throw new InvalidOperationException("NVIDIA UHQ için B-kare sayısını 4 yap veya hız ayarına bırak.");
+            if (mod == HevcModu.BitHizi) ArgsBuilder.NvencQpSinirlari(args, n.QpMin, n.QpMax);
+            if (mod != HevcModu.Kayipsiz)
+            {
+                Ekle("-qp_cb_offset", n.CbQpOfseti);
+                Ekle("-qp_cr_offset", n.CrQpOfseti);
+            }
             Ekle("-bf", n.BKare);
             Ekle("-rc-lookahead", n.IleriBakis);
             if (n.IleriBakis > 0) Ekle("-lookahead_level", n.IleriBakisSeviyesi);
@@ -109,6 +115,25 @@ internal static class HevcSecenekleri
             if (x.Ayar == "animation" && bVarsayilan + 2 < bakis) bVarsayilan += 2;
             Param("bframes", x.BKare ?? (x.IleriBakis <= bVarsayilan ? Math.Max(0, x.IleriBakis!.Value - 1) : null));
             Param("rc-lookahead", x.IleriBakis ?? (x.BKare > 0 && x.BKare >= bakis ? x.BKare.Value + 1 : null));
+            int bKare = x.BKare ?? Math.Min(bVarsayilan, Math.Max(0, (x.IleriBakis ?? bakis) - 1));
+            if (bKare > 0)
+            {
+                Param("b-adapt", x.UyarlamaliB);
+                Param("weightb", x.AgirlikliB);
+                if (bKare > 1) Param("b-pyramid", x.BPiramit);
+            }
+            Param("weightp", x.AgirlikliP);
+            if (!sabitQp)
+            {
+                if (x.QpMin > x.QpMax) throw new InvalidOperationException("En küçük QP, en büyük QP'den büyük olamaz.");
+                Param("qpmin", x.QpMin);
+                Param("qpmax", x.QpMax);
+            }
+            if (mod != HevcModu.Kayipsiz)
+            {
+                Param("cbqpoffs", x.CbQpOfseti);
+                Param("crqpoffs", x.CrQpOfseti);
+            }
             Param("ref", x.Referans);
             Param("me", x.Hareket);
             Param("subme", x.AltPiksel);

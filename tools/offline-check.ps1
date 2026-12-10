@@ -86,7 +86,7 @@ try {
         $dest=Join-Path $dir $codec
         $args2=@($kaynak,$dest,'--ses',$ses,'--ayarla',"Video.Kodlayici=$codec",'--ayarla','Video.Hevc10Bit=True')
         if($codec -ne 'Kopyala'){$args2+=@('--ayarla','Video.HedefMb=1')}
-        if($codec -eq 'X265'){$args2+=@('--ayarla','Video.X265.Mod=IkiGecis','--ayarla','Video.X265.OnAyar=fast','--ayarla','Video.X265.AqModu=3')}
+        if($codec -eq 'X265'){$args2+=@('--ayarla','Video.X265.Mod=IkiGecis','--ayarla','Video.X265.OnAyar=fast','--ayarla','Video.X265.AqModu=3','--ayarla','Video.X265.UyarlamaliB=2','--ayarla','Video.X265.BPiramit=True','--ayarla','Video.X265.QpMin=9','--ayarla','Video.X265.QpMax=47','--ayarla','Video.X265.CbQpOfseti=-2')}
         Invoke-TestProgram $SmokeExe $args2
         $f=Get-ChildItem $dest -File|Sort-Object LastWriteTime -Descending|Select-Object -First 1
         if(!$f -or $f.Length -gt 1000000){throw "Boyut: $codec"}

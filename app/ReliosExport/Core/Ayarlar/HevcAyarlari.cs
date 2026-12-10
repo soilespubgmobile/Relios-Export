@@ -51,6 +51,30 @@ public abstract class HevcAyarlari : Gozlenebilir
 
 public sealed class X265Ayarlari : HevcAyarlari
 {
+    private int? _uyarlamaliB;
+    public int? UyarlamaliB { get => _uyarlamaliB; set => Set(ref _uyarlamaliB, value is { } v ? Math.Clamp(v, 0, 2) : null); }
+
+    private bool? _bPiramit;
+    public bool? BPiramit { get => _bPiramit; set => Set(ref _bPiramit, value); }
+
+    private bool? _agirlikliP;
+    public bool? AgirlikliP { get => _agirlikliP; set => Set(ref _agirlikliP, value); }
+
+    private bool? _agirlikliB;
+    public bool? AgirlikliB { get => _agirlikliB; set => Set(ref _agirlikliB, value); }
+
+    private int? _qpMin;
+    public int? QpMin { get => _qpMin; set => Set(ref _qpMin, value is { } v ? Math.Clamp(v, 0, 69) : null); }
+
+    private int? _qpMax;
+    public int? QpMax { get => _qpMax; set => Set(ref _qpMax, value is { } v ? Math.Clamp(v, 0, 69) : null); }
+
+    private int? _cbQpOfseti;
+    public int? CbQpOfseti { get => _cbQpOfseti; set => Set(ref _cbQpOfseti, value is { } v ? Math.Clamp(v, -12, 12) : null); }
+
+    private int? _crQpOfseti;
+    public int? CrQpOfseti { get => _crQpOfseti; set => Set(ref _crQpOfseti, value is { } v ? Math.Clamp(v, -12, 12) : null); }
+
     private int? _referans;
     public int? Referans { get => _referans; set => Set(ref _referans, value is { } v ? Math.Clamp(v, 1, 6) : null); }
 
@@ -101,6 +125,18 @@ public sealed class X265Ayarlari : HevcAyarlari
 public sealed class HevcNvencAyarlari : HevcAyarlari
 {
     public HevcNvencAyarlari() { OnAyar = "p5"; Ayar = "hq"; }
+
+    private int? _qpMin;
+    public int? QpMin { get => _qpMin; set => Set(ref _qpMin, value is { } v ? Math.Clamp(v, 0, 51) : null); }
+
+    private int? _qpMax;
+    public int? QpMax { get => _qpMax; set => Set(ref _qpMax, value is { } v ? Math.Clamp(v, 0, 51) : null); }
+
+    private int? _cbQpOfseti;
+    public int? CbQpOfseti { get => _cbQpOfseti; set => Set(ref _cbQpOfseti, value is { } v ? Math.Clamp(v, -12, 12) : null); }
+
+    private int? _crQpOfseti;
+    public int? CrQpOfseti { get => _crQpOfseti; set => Set(ref _crQpOfseti, value is { } v ? Math.Clamp(v, -12, 12) : null); }
 
     private string _cokGecis = "disabled";
     public string CokGecis { get => _cokGecis; set => Set(ref _cokGecis, value); }

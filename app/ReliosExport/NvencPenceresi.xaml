@@ -22,7 +22,7 @@
             </StackPanel>
         </Grid>
 
-        <TabControl>
+        <TabControl x:Name="Sekmeler">
 
             <!-- ================= Ana ================= -->
             <TabItem Header="Ana">
@@ -58,6 +58,22 @@
                                 <TextBlock Text="Tampon boyutu (kb)" Style="{StaticResource PencereEtiketi}"/>
                                 <TextBox Style="{StaticResource SayiKutusu}" Tag="otomatik" Text="{Binding Tampon, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
                             </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=DegiskenBitHizi}">
+                            <TextBlock Text="En küçük QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMin, Converter={StaticResource Sayi}}" ToolTip="0–51. Düşük QP daha az sıkıştırır. Boş bırakılırsa kodlayıcı karar verir."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=DegiskenBitHizi}">
+                            <TextBlock Text="En büyük QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMax, Converter={StaticResource Sayi}}" ToolTip="0–51. Zor sahnelerde sıkıştırmayı sınırlar. Hedef bit hızına ulaşmayı güçleştirebilir."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Mavi renk farkı QP ofseti (Cb)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CbQpOfseti, Converter={StaticResource Sayi}}" ToolTip="−12…+12. Negatif değer bu renk bileşenine daha fazla ayrıntı ayırır. Boş bırakılırsa kodlayıcı seçer."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Kırmızı renk farkı QP ofseti (Cr)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CrQpOfseti, Converter={StaticResource Sayi}}" ToolTip="−12…+12. Negatif değer bu renk bileşenine daha fazla ayrıntı ayırır. Boş bırakılırsa kodlayıcı seçer."/>
+                        </DockPanel>
                             <TextBlock Style="{StaticResource Ipucu}" Margin="0,0,0,8" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=SabitKalite}"
                                        Text="Sabit kalitede tampon verilmez: ekran kartı seviyenin tamponunu kullanır."/>
                         </StackPanel>

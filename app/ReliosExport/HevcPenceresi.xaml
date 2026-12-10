@@ -106,6 +106,29 @@
             <TabItem Header="Kare ve kalite">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="2,0,8,0">
                     <StackPanel x:Name="X265Detay">
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|BitHizi|IkiGecis|Cbr}">
+                            <TextBlock Text="En küçük QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMin, Converter={StaticResource Sayi}}" ToolTip="0–69. Düşük QP daha az sıkıştırır. Boş bırakılırsa kodlayıcı karar verir."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|BitHizi|IkiGecis|Cbr}">
+                            <TextBlock Text="En büyük QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMax, Converter={StaticResource Sayi}}" ToolTip="0–69. Zor sahnelerde sıkıştırmayı sınırlar. Hedef bit hızına ulaşmayı güçleştirebilir."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|SabitQp|BitHizi|Cbr|IkiGecis}">
+                            <TextBlock Text="Mavi renk farkı QP ofseti (Cb)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CbQpOfseti, Converter={StaticResource Sayi}}" ToolTip="−12…+12. Negatif değer bu renk bileşenine daha fazla ayrıntı ayırır. Boş bırakılırsa kodlayıcı seçer."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|SabitQp|BitHizi|Cbr|IkiGecis}">
+                            <TextBlock Text="Kırmızı renk farkı QP ofseti (Cr)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CrQpOfseti, Converter={StaticResource Sayi}}" ToolTip="−12…+12. Negatif değer bu renk bileşenine daha fazla ayrıntı ayırır. Boş bırakılırsa kodlayıcı seçer."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Uyarlamalı B-kare seçimi" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding UyarlamaliB, Converter={StaticResource Sayi}}" ToolTip="0 sabit dizilim, 1 hızlı seçim, 2 kapsamlı seçim. B-kare açıkken uygulanır."/>
+                        </DockPanel>
+                        <CheckBox Margin="220,3,0,6" Content="B-karelerini referans olarak kullan" IsChecked="{Binding BPiramit}" IsThreeState="True" ToolTip="En az iki ardışık B-kare ile çalışır. Çizgi seçili hız ayarını kullanır."/>
+                        <CheckBox Margin="220,3,0,6" Content="P-karelerinde ağırlıklı tahmin" IsChecked="{Binding AgirlikliP}" IsThreeState="True" ToolTip="Işık değişimlerinde tahmini iyileştirebilir. Çizgi seçili hız ayarını kullanır."/>
+                        <CheckBox Margin="220,3,0,6" Content="B-karelerinde ağırlıklı tahmin" IsChecked="{Binding AgirlikliB}" IsThreeState="True" ToolTip="B-kare açıkken ışık değişimlerinde tahmini iyileştirebilir. Çizgi seçili hız ayarını kullanır."/>
                         <DockPanel Style="{StaticResource FormSatiri}">
                             <TextBlock Text="Ardışık B-kare" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding BKare, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–16"/>
@@ -167,6 +190,22 @@
                         </DockPanel>
                     </StackPanel>
                     <StackPanel x:Name="HevcNvencDetay">
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=BitHizi}">
+                            <TextBlock Text="En küçük QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMin, Converter={StaticResource Sayi}}" ToolTip="0–51. Düşük QP daha az sıkıştırır. Boş bırakılırsa kodlayıcı karar verir."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=BitHizi}">
+                            <TextBlock Text="En büyük QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMax, Converter={StaticResource Sayi}}" ToolTip="0–51. Zor sahnelerde sıkıştırmayı sınırlar. Hedef bit hızına ulaşmayı güçleştirebilir."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|SabitQp|BitHizi|Cbr}">
+                            <TextBlock Text="Mavi renk farkı QP ofseti (Cb)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CbQpOfseti, Converter={StaticResource Sayi}}" ToolTip="−12…+12. Negatif değer bu renk bileşenine daha fazla ayrıntı ayırır. Boş bırakılırsa kodlayıcı seçer."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|SabitQp|BitHizi|Cbr}">
+                            <TextBlock Text="Kırmızı renk farkı QP ofseti (Cr)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CrQpOfseti, Converter={StaticResource Sayi}}" ToolTip="−12…+12. Negatif değer bu renk bileşenine daha fazla ayrıntı ayırır. Boş bırakılırsa kodlayıcı seçer."/>
+                        </DockPanel>
                         <DockPanel Style="{StaticResource FormSatiri}">
                             <TextBlock Text="Ardışık B-kare" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding BKare, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–4. UHQ için boş veya 4."/>

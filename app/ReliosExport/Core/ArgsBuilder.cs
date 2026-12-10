@@ -730,6 +730,8 @@ public static class ArgsBuilder
         {
             case X264Modu.Crf:
                 Ekle("crf", crf.ToString("0.##", Inv));
+                if (x.CrfTavani is { } tavan && tavan > crf && !X264KayipsizMi(a, media) && X264Vbv(x).Tampon.HasValue)
+                    Ekle("crf-max", tavan.ToString("0.##", Inv));
                 break;
             case X264Modu.SabitQp:
                 Ekle("qp", qp);
@@ -1526,6 +1528,14 @@ public static class ArgsBuilder
         }
     }
 
+    internal static void NvencQpSinirlari(List<string> args, int? min, int? maks)
+    {
+        if (min > maks) throw new InvalidOperationException("En küçük QP, en büyük QP'den büyük olamaz.");
+        // NVENC, üst sınırı ancak alt sınır da verilirse uygular. 0, desteklenen en düşük QP'dir.
+        if (min.HasValue || maks.HasValue) args.AddRange(["-qmin", (min ?? 0).ToString(Inv)]);
+        if (maks.HasValue) args.AddRange(["-qmax", maks.Value.ToString(Inv)]);
+    }
+
     private static void Nvenc(List<string> args, ProfilAyarlari a, double fps, MediaInfo? media)
     {
         var n = a.Video.Nvenc;
@@ -1592,6 +1602,13 @@ public static class ArgsBuilder
             && NvencTampon(n) is { } tb)
         {
             args.AddRange(["-bufsize", Kb(tb)]);
+        }
+
+        if (!n.Kayipsiz)
+        {
+            if (n.Mod == NvencModu.DegiskenBitHizi) NvencQpSinirlari(args, n.QpMin, n.QpMax);
+            if (n.CbQpOfseti is { } cb) args.AddRange(["-qp_cb_offset", cb.ToString(Inv)]);
+            if (n.CrQpOfseti is { } cr) args.AddRange(["-qp_cr_offset", cr.ToString(Inv)]);
         }
 
         args.AddRange(["-multipass", n.CokGecis]);

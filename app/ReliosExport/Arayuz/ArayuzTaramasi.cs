@@ -529,10 +529,20 @@ internal static class ArayuzTaramasi
                 await Bosta(dlg);
                 Durumlu($"{kod} seçilen hız komut önizlemesinde", dlg.KomutKutusu.Text.Contains("-preset " + yeni),
                     yeni, dlg.KomutKutusu.Text);
+                dlg.Sekmeler.SelectedIndex = 1;
+                await Bosta(dlg);
+                var detay = kod == VideoKodlayici.X265 ? dlg.X265Detay : dlg.HevcNvencDetay;
+                var renk = Denetimler(detay, kod.ToString()).Select(d => d.Oge).OfType<TextBox>().First(t =>
+                    t.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path.Path == "CbQpOfseti");
+                await Yaz(dlg, renk, "-2");
+                var renkKomutu = kod == VideoKodlayici.X265 ? "cbqpoffs=-2" : "-qp_cb_offset -2";
+                Durumlu($"{kod} renk ofseti önizlemede", dlg.KomutKutusu.Text.Contains(renkKomutu), renkKomutu, dlg.KomutKutusu.Text);
                 Bas(Dugme(dlg, kaydet ? "Tamam" : "Vazgeç"));
                 await Kapandi(w, dlg);
                 Esit2($"{kod} {(kaydet ? "Tamam" : "Vazgeç")} hız ayarı", kaydet ? yeni : kod == VideoKodlayici.X265 ? "medium" : "p5",
                     w.KontrolAyarlari.Video.EtkinHevc.OnAyar);
+                int? renkSonucu = kod == VideoKodlayici.X265 ? w.KontrolAyarlari.Video.X265.CbQpOfseti : w.KontrolAyarlari.Video.HevcNvenc.CbQpOfseti;
+                Esit2($"{kod} renk ofseti kaydet veya vazgeç", kaydet ? "-2" : "", renkSonucu?.ToString() ?? "");
             }
         }
 
@@ -736,7 +746,7 @@ internal static class ArayuzTaramasi
             var hepsi = AyarFarklari.BulMetinden(degismis.ToJsonString(), AyarDosyasi.Yaz(Varsayilanlar.TikTok()));
             Esit2("Bütün ayarlar değişince: arayüzde adı olmayan ayar", "yok",
                 hepsi.Where(f => !AyarFarklari.AdiVar(f.Yol) || f.Ad == f.Yol).Select(f => f.Yol).DefaultIfEmpty("yok").Aggregate((x, y) => x + ", " + y));
-            Esit2("Bütün ayarlar değişince: farklı ayar sayısı", 180, hepsi.Count);
+            Esit2("Bütün ayarlar değişince: farklı ayar sayısı", 197, hepsi.Count);
             Esit2("Sürüm fark sayılmaz", false, hepsi.Any(f => f.Yol == "Surum"));
             foreach (var (ad, x, y) in new[]
                      {
@@ -1066,6 +1076,8 @@ internal static class ArayuzTaramasi
             foreach (var mod in new[] { X264Modu.Crf, X264Modu.SabitQp, X264Modu.OrtalamaBitHizi, X264Modu.IkiGecis })
             {
                 p.Sonuc.Mod = mod;
+                p.Sonuc.VbvMaks = 6000;
+                p.Sonuc.VbvTampon = 12000;
                 p.Sonuc.Deblock = true;
                 p.Sonuc.Psy = true;
                 await Bosta(w);
@@ -1719,6 +1731,7 @@ internal static class ArayuzTaramasi
         {
             "Genislik" => "200",
             "Yukseklik" => "356",
+            "CrfTavani" => "35",
             "Crf" => "20",
             "Qp" => "25",
             "Cq" => "25",

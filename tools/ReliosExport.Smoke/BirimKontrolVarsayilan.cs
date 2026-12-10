@@ -66,6 +66,72 @@ internal static partial class BirimKontrol
     private static string Anahtarlar(string json, string alan) =>
         JsonNode.Parse(json)![alan] is JsonObject o ? string.Join(",", o.Select(p => p.Key)) : "yok";
 
+    private static void KodlayiciSinirlari()
+    {
+        var a = Varsayilanlar.TikTok();
+        a.Video.Kodlayici = VideoKodlayici.X264;
+        var x = a.Video.X264;
+        x.Mod = X264Modu.Crf;
+        x.Crf = 23;
+        x.CrfTavani = 32.5;
+        x.VbvMaks = 1200;
+        x.VbvTampon = 2400;
+        Kontrol("x264 etkin VBV ve CRF üst sınırı", "True", ArgsBuilder.X264KomutMetni(a, 30).Contains("crf-max=32.5").ToString());
+        x.VbvTampon = null;
+        Kontrol("x264 tamponsuzken CRF tavanı uygulanmaz", "False", ArgsBuilder.X264KomutMetni(a, 30).Contains("crf-max=").ToString());
+        x.VbvTampon = 2400;
+        x.CrfTavani = 20;
+        Kontrol("x264 hedef CRF'den küçük tavan etkinleşmez", "False", ArgsBuilder.X264KomutMetni(a, 30).Contains("crf-max=").ToString());
+
+        var h = a.Video.X265;
+        a.Video.Kodlayici = VideoKodlayici.X265;
+        h.BKare = 3;
+        h.UyarlamaliB = 2;
+        h.BPiramit = true;
+        h.AgirlikliP = false;
+        h.AgirlikliB = true;
+        h.QpMin = 12;
+        h.QpMax = 42;
+        h.CbQpOfseti = -2;
+        h.CrQpOfseti = 3;
+        string Hevc(int? kbps = null) => ArgsBuilder.KomutMetni(HevcSecenekleri.Olustur(a, 30, kbps));
+        foreach (string secenek in new[] { "b-adapt=2", "b-pyramid=1", "weightp=0", "weightb=1", "qpmin=12", "qpmax=42", "cbqpoffs=-2", "crqpoffs=3" })
+            Kontrol("x265 komutu " + secenek, "True", Hevc().Contains(secenek).ToString());
+        h.BKare = 0;
+        Kontrol("x265 B-kare kapalıyken B ayarları uygulanmaz", "False",
+            new[] { "b-adapt=", "b-pyramid=", "weightb=" }.Any(s => Hevc().Contains(s)).ToString());
+        h.Mod = HevcModu.Kayipsiz;
+        Kontrol("Kayıpsız x265 QP ve renk ofsetlerini atlar", "False",
+            new[] { "qpmin=", "qpmax=", "cbqpoffs=", "crqpoffs=" }.Any(s => Hevc().Contains(s)).ToString());
+
+        foreach (var kod in new[] { VideoKodlayici.Nvenc, VideoKodlayici.HevcNvenc })
+        {
+            a.Video.Kodlayici = kod;
+            var n = a.Video.Nvenc;
+            var hn = a.Video.HevcNvenc;
+            n.Ayar = "hq";
+            n.Mod = NvencModu.DegiskenBitHizi;
+            hn.Mod = HevcModu.BitHizi;
+            n.QpMin = hn.QpMin = null;
+            n.QpMax = hn.QpMax = 36;
+            n.CbQpOfseti = hn.CbQpOfseti = -2;
+            n.CrQpOfseti = hn.CrQpOfseti = 3;
+            string Komut() => kod == VideoKodlayici.Nvenc ? ArgsBuilder.NvencKomutMetni(a, 30) : Hevc();
+            foreach (string secenek in new[] { "-qmin 0 -qmax 36", "-qp_cb_offset -2", "-qp_cr_offset 3" })
+                Kontrol(kod + " " + secenek, "True", Komut().Contains(secenek).ToString());
+            n.QpMin = hn.QpMin = 40;
+            bool reddedildi = false;
+            try { _ = Komut(); } catch (InvalidOperationException) { reddedildi = true; }
+            Kontrol(kod + " ters QP aralığı reddedilir", "True", reddedildi.ToString());
+            n.Mod = NvencModu.Cbr;
+            hn.Mod = HevcModu.Cbr;
+            Kontrol(kod + " CBR QP sınırlarını atlar", "False", Komut().Contains("-qmin").ToString());
+            n.Ayar = "lossless";
+            hn.Mod = HevcModu.Kayipsiz;
+            Kontrol(kod + " kayıpsız mod renk ofsetlerini atlar", "False", Komut().Contains("qp_cb_offset").ToString());
+        }
+    }
+
     private static void Instagram()
     {
         var eskiHevc = JsonSerializer.Deserialize<VideoAyarlari>(

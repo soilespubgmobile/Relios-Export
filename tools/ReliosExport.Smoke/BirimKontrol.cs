@@ -36,6 +36,7 @@ internal static partial class BirimKontrol
         Sinirlar013();
         OnerilenAyarlar();
         HdrDonusumu();
+        KodlayiciSinirlari();
         Instagram();
         KendiVarsayilanlari();
         AyarDosyasiUyumu();

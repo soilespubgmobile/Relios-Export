@@ -398,6 +398,9 @@ public sealed class X264Ayarlari : Gozlenebilir
 
     public X264Modu Mod { get => _mod; set => Set(ref _mod, value); }
 
+    private double? _crfTavani;
+    public double? CrfTavani { get => _crfTavani; set => Set(ref _crfTavani, value is { } v ? Math.Clamp(v, 0, 51) : null); }
+
     public double Crf { get => _crf; set => Set(ref _crf, Math.Clamp(value, 0, 51)); }
 
     public int Qp { get => _qp; set => Set(ref _qp, Math.Clamp(value, 0, 69)); }
@@ -625,6 +628,18 @@ public sealed class NvencAyarlari : Gozlenebilir
         get => _ileriBakisSeviyesi;
         set => Set(ref _ileriBakisSeviyesi, value is { } n ? Math.Clamp(n, 0, 3) : null);
     }
+
+    private int? _qpMin;
+    public int? QpMin { get => _qpMin; set => Set(ref _qpMin, value is { } v ? Math.Clamp(v, 0, 51) : null); }
+
+    private int? _qpMax;
+    public int? QpMax { get => _qpMax; set => Set(ref _qpMax, value is { } v ? Math.Clamp(v, 0, 51) : null); }
+
+    private int? _cbQpOfseti;
+    public int? CbQpOfseti { get => _cbQpOfseti; set => Set(ref _cbQpOfseti, value is { } v ? Math.Clamp(v, -12, 12) : null); }
+
+    private int? _crQpOfseti;
+    public int? CrQpOfseti { get => _crQpOfseti; set => Set(ref _crQpOfseti, value is { } v ? Math.Clamp(v, -12, 12) : null); }
 
     private bool _sikiGop;
     public bool SikiGop { get => _sikiGop; set => Set(ref _sikiGop, value); }
