@@ -66,6 +66,7 @@ public partial class MainWindow
             item.Medya ??= await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, default);
             item.ElleSes = item.HariciSes = item.HariciAkisYolu = sec.FileName;
             item.HariciAkis = akis;
+            KuyruguKaydet();
             if (item.State == ItemState.Waiting) BekliyorYaz(item);
             MessageBox.Show(this, Path.GetFileName(sec.FileName) + "\n" + SesSureNotu(item)
                 + (_ayarlar.Ses.Kaynak == SesKaynagi.Sessiz ? "\nProfil sessiz. Sesi kullanmak için Ses → Kaynak seçimini değiştir." : ""), "Harici ses");
@@ -73,6 +74,7 @@ public partial class MainWindow
         if (item.ElleSes != null) Ekle("Otomatik ses seçimine dön", async () =>
         {
             item.ElleSes = null;
+            KuyruguKaydet();
             item.HariciSes = HariciSes.Bul(item.Path);
             item.HariciAkis = null;
             item.HariciAkisYolu = null;

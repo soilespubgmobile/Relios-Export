@@ -2,6 +2,12 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.19.3 yarım kalan liste
+
+**Videolar → ⋯ → Yarım kalan listeyi hatırla** başlangıçta açıktır. Bekleyen dosyalar, elle seçilen sesler, profil ayarları ve çıktı klasörü yerel olarak saklanır. Uygulamayı yeniden açtığında **Geri yükle** listeyi getirir. Kodlama **Başlat** ile başlar. Yarım kodlanan video baştan alınır ve hazır durumuna geçmiş videolar geri yüklenmez.
+
+**Listeyi sil** saklanan oturumu temizler. Özelliği menüden kapatmak kaydı siler ve o andan sonra yeni kayıt oluşturulmasını durdurur. Sıradaki işler ve video dosyaları korunur. Son iş tamamlanınca veya açık liste temizlenince kuyruk kaydı kendiliğinden silinir.
+
 ## 0.19.2 dışa aktarma ve karşılaştırma
 
 Başlat ön kontrolü, seçilen kodlayıcıyı çıktı boyutu ve kare hızında bir deneme karesiyle açar. H.264 işlemci ve NVIDIA için profil, piksel biçimi ve kodlayıcı ayarları da kullanılır. Aynı kuyrukta etkin ayar veya boyut değiştiğinde deneme tekrarlanır.

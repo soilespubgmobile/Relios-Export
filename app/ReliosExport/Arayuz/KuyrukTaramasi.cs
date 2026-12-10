@@ -1,0 +1,133 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ReliosExport.Core;
+using ReliosExport.Core.Ayarlar;
+
+namespace ReliosExport.Arayuz;
+
+internal static class KuyrukTaramasi
+{
+    internal static async Task Calistir(Window sahip, string kaynak, string klasor)
+    {
+        string alan = Directory.CreateDirectory(Path.Combine(klasor, "kuyruk-" + Guid.NewGuid().ToString("N"))).FullName;
+        string yol = Path.Combine(alan, "yarim-liste.json");
+        string hedef = Path.Combine(alan, "çıktı");
+        string ses = Path.Combine(klasor, "elle seçilen.wav");
+        string[] videolar = Enumerable.Range(1, 5).Select(n => Path.Combine(alan, $"Sahne {n}.mkv")).ToArray();
+        foreach (var ad in videolar) File.Copy(kaynak, ad);
+        MainWindow Ac()
+        {
+            var w = new MainWindow(yol) { Owner = sahip };
+            w.Show();
+            EkranGoruntusu.Bekle(w.Dispatcher);
+            return w;
+        }
+        static void Dene(bool tamam, string ad)
+        {
+            if (!tamam) throw new InvalidOperationException("Kuyruk testi: " + ad);
+        }
+        static void Bas(ButtonBase b) => MainWindow.KontrolTikla(b);
+        var ilk = Ac();
+        try
+        {
+            Dene(ilk.KuyrukHatirlaSecenegi.IsChecked == true, "varsayılan açık olmalı");
+            ilk.RbYouTube.IsChecked = true;
+            ilk.KontrolCiktiKlasoru(hedef);
+            ilk.KontrolAyarlari.Video.Kodlayici = VideoKodlayici.X264;
+            ilk.KontrolAyarlari.Video.X264.OnAyar = "veryfast";
+            ilk.KontrolEkle(videolar);
+            Dene(KuyrukKaydi.Oku(yol)?.Dosyalar.Count == 5, "kapatma beklenmeden disk kaydı");
+            ilk.KontrolSatirlar[0].ElleSes = ses;
+        }
+        finally { ilk.Close(); }
+        var kayit = KuyrukKaydi.Oku(yol)!;
+        Dene(kayit.Dosyalar.Count == 5 && kayit.Dosyalar[0].ElleSes == ses, "beş video ve harici ses kaydı");
+        var ikinci = Ac();
+        try
+        {
+            Dene(ikinci.KuyrukBildirimi.IsVisible && ikinci.KontrolSatirlar.Count == 0 && !ikinci.KontrolMesgul, "geri yüklemeden başlatılmamalı");
+            EkranGoruntusu.Pencere(ikinci, Path.Combine(klasor, "kuyruk-bildirimi.png"));
+            Bas(ikinci.KuyrukGeriYukle);
+            Dene(ikinci.KontrolSatirlar.Count == 5 && ikinci.KontrolSatirlar.All(d => d.State == ItemState.Waiting) &&
+                ikinci.KontrolSatirlar[0].ElleSes == ses && ikinci.OutputFolderBox.Text == hedef &&
+                ikinci.RbYouTube.IsChecked == true && ikinci.KontrolAyarlari.Video.X264.OnAyar == "veryfast", "geri yüklenen kaynak, ses ve profil");
+            Bas(ikinci.KuyrukMenuDugmesi);
+            EkranGoruntusu.Bekle(ikinci.Dispatcher);
+            Dene(ikinci.KuyrukMenusu.IsOpen && ikinci.KuyrukMenuIcerigi.IsVisible, "liste seçenekleri görünür");
+            MenuluGoruntu(ikinci, Path.Combine(klasor, "kuyruk-menusu.png"));
+            ikinci.KuyrukMenusu.IsOpen = false;
+            ikinci.KontrolSatirlar[0].State = ItemState.Done;
+        }
+        finally { ikinci.Close(); }
+        Dene(KuyrukKaydi.Oku(yol)!.Dosyalar.Count == 4, "tamamlanan satır kayıttan çıkar");
+        var uc = Ac();
+        try
+        {
+            Bas(uc.KuyrukGeriYukle);
+            Bas(uc.KuyrukMenuDugmesi);
+            uc.KuyrukHatirlaSecenegi.IsChecked = false;
+            uc.KuyrukHatirlaSecenegi.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Dene(!File.Exists(yol) && uc.KontrolSatirlar.Count == 4 && videolar.All(File.Exists), "kapatma yalnız kaydı silmeli");
+        }
+        finally { uc.Close(); }
+        var dort = Ac();
+        try
+        {
+            Dene(dort.KuyrukHatirlaSecenegi.IsChecked == false && !dort.KuyrukBildirimi.IsVisible, "kapalı tercih saklanmalı");
+            dort.KuyrukHatirlaSecenegi.IsChecked = true;
+            dort.KuyrukHatirlaSecenegi.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            dort.KontrolCiktiKlasoru(hedef);
+            dort.KontrolEkle(videolar[0]);
+            Bas(dort.BtnStart);
+            using var son = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            while (dort.KontrolMesgul) await Task.Delay(40, son.Token);
+            Dene(dort.KontrolSatirlar.Single().State == ItemState.Done && !File.Exists(yol), "son dışa aktarma sonrası kayıt temizlenmeli");
+            dort.KontrolEkle(videolar[1]);
+            Bas(dort.BtnClear);
+            Dene(dort.KontrolSatirlar.Count == 0 && !File.Exists(yol), "Temizle");
+        }
+        finally { dort.Close(); }
+        kayit.Yaz(yol);
+        var bes = Ac();
+        try
+        {
+            Bas(bes.KuyrukSil);
+            Dene(!File.Exists(yol) && !bes.KuyrukBildirimi.IsVisible && videolar.All(File.Exists) && File.Exists(ses), "kaydı sil, dosyaları koru");
+        }
+        finally { bes.Close(); }
+        File.WriteAllText(yol, "{");
+        var bozuk = Ac();
+        try
+        {
+            Dene(bozuk.KuyrukBildirimi.IsVisible && !bozuk.KuyrukGeriYukle.IsVisible, "bozuk kayıtla arayüz açılır");
+            Bas(bozuk.KuyrukSil);
+            Dene(!File.Exists(yol) && videolar.All(File.Exists), "bozuk kaydı güvenli temizle");
+        }
+        finally { bozuk.Close(); }
+    }
+
+    // Popup ayrı bir Windows yüzeyi olduğundan iki gerçek WPF yüzeyini ekran konumlarıyla birlikte yakala.
+    private static void MenuluGoruntu(MainWindow w, string yol)
+    {
+        var kok = (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
+        var menu = w.KuyrukMenuIcerigi;
+        Point kose = kok.PointFromScreen(menu.PointToScreen(new Point()));
+        var cizim = new DrawingVisual();
+        using (var dc = cizim.RenderOpen())
+        {
+            var alan = new Rect(0, 0, kok.ActualWidth, kok.ActualHeight);
+            dc.DrawRectangle(w.Background, null, alan);
+            dc.DrawRectangle(new VisualBrush(kok), null, alan);
+            dc.DrawRoundedRectangle(new VisualBrush(menu), null, new Rect(kose, menu.RenderSize), 8, 8);
+        }
+        var goruntu = new RenderTargetBitmap((int)Math.Ceiling(kok.ActualWidth), (int)Math.Ceiling(kok.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        goruntu.Render(cizim);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(goruntu));
+        using var f = File.Create(yol);
+        png.Save(f);
+    }
+}

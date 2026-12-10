@@ -323,7 +323,7 @@ public partial class App : Application
                 return;
             }
 
-            var w = new MainWindow();
+            var w = new MainWindow(kuyrukYolu: null);
             MainWindow = w;
             w.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Func<Task>(async () =>
             {
@@ -339,6 +339,11 @@ public partial class App : Application
                             || taslak.Video.KareHiziModu != KareHiziModu.Sabit || (taslak.Ses.Kaynak == SesKaynagi.Sessiz) != !item.Medya.HasAudio)
                             throw new InvalidOperationException("Örnek dosya ön ayarına aktarılamadı.");
                         text += "Örnek ön ayar: " + string.Join(", ", alanlar) + "\n";
+                        if (Environment.GetCommandLineArgs().Contains("--kuyruk-kontrol"))
+                        {
+                            await KuyrukTaramasi.Calistir(w, ornek, Path.GetDirectoryName(Path.GetFullPath(path))!);
+                            text += "Kuyruk: kaydet, yeniden aç, geri yükle, tamamla, devre dışı bırak ve sil geçti.\n";
+                        }
                         var temel = Varsayilanlar.YouTube();
                         var ab = new SahnePenceresi(item, Profiles.YouTube, temel) { Owner = w };
                         Exception? hata = null;
@@ -406,7 +411,7 @@ public partial class App : Application
     /// <summary>Uçtan uca deneme: sonuç rapora yazılır; fark varsa çıkış kodu 1, beklenmeyen hata 2.</summary>
     private void UctanUcaCalistir(string raporYolu, string medya, string cikti)
     {
-        var w = new MainWindow();
+        var w = new MainWindow(kuyrukYolu: null);
         MainWindow = w;
         w.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Func<Task>(async () =>
         {
@@ -434,7 +439,7 @@ public partial class App : Application
     {
         // Bağlama iletileri pencereler oluşmadan önce dinlenir (açılıştaki hatalar da yakalansın).
         var baglama = ArayuzTaramasi.BaglamaIletileriniDinle();
-        var w = new MainWindow();
+        var w = new MainWindow(kuyrukYolu: null);
         MainWindow = w;
         w.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Func<Task>(async () =>
         {

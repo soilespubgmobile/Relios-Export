@@ -79,9 +79,9 @@ try {
     $ses=Join-Path $dir 'elle seçilen.wav'
     Invoke-TestProgram $ff @('-loglevel','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=30','-t','3','-c:v','libx264',$kaynak)
     Invoke-TestProgram $ff @('-loglevel','error','-y','-f','lavfi','-i','sine=frequency=700','-t','1','-c:a','pcm_s16le',$ses)
-    Invoke-TestProgram $AppExe @('--pencere-kontrol',(Join-Path $dir 'arayuz.txt'),'--ab-kaynak',$kaynak)
+    Invoke-TestProgram $AppExe @('--pencere-kontrol',(Join-Path $dir 'arayuz.txt'),'--ab-kaynak',$kaynak,'--kuyruk-kontrol')
     $arayuz = Get-Content (Join-Path $dir 'arayuz.txt') -Raw
-    if($arayuz -notmatch 'A/B: A' -or $arayuz -notmatch 'A/B aynı kodlayıcı: A' -or $arayuz -notmatch 'Örnek ön ayar:'){throw 'A/B veya örnek ön ayar sınaması tamamlanmadı'}
+    if($arayuz -notmatch 'Kuyruk: kaydet' -or $arayuz -notmatch 'A/B: A' -or $arayuz -notmatch 'A/B aynı kodlayıcı: A' -or $arayuz -notmatch 'Örnek ön ayar:'){throw 'A/B veya örnek ön ayar sınaması tamamlanmadı'}
     foreach($codec in 'X264','X265','Kopyala'){
         $dest=Join-Path $dir $codec
         $args2=@($kaynak,$dest,'--ses',$ses,'--ayarla',"Video.Kodlayici=$codec",'--ayarla','Video.Hevc10Bit=True')

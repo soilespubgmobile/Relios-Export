@@ -221,8 +221,11 @@ public partial class MainWindow : Window
     private bool _ffmpegOk;
     private bool _closeWhenDone;
 
-    public MainWindow()
+    public MainWindow() : this(KuyrukKaydi.VarsayilanYol) { }
+
+    internal MainWindow(string? kuyrukYolu)
     {
+        _kuyrukYolu = kuyrukYolu;
         InitializeComponent();
 
         _settings = AppSettings.Load();
@@ -241,8 +244,7 @@ public partial class MainWindow : Window
         _kayit = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(600) };
         _kayit.Tick += (_, _) =>
         {
-            _kayit.Stop();
-            _settings.Save();
+            KaydetHemen();
         };
 
         foreach (var profil in _settings.TumProfiller().Where(p => p.OzelId != null))
@@ -267,6 +269,7 @@ public partial class MainWindow : Window
         AyarlariBagla();
         CheckTools();
         OnListChanged();
+        KuyrukKaydiniOku();
     }
 
     /// <summary>Dışa aktarma sürüyor mu (satırlardaki "çıkar" düğmesi buna bakar).</summary>
@@ -328,13 +331,14 @@ public partial class MainWindow : Window
                 item.Reset();
             }
 
+            _islenenKuyrukAyari = null;
             _lastProfile = id;
         }
 
         AyarlariBagla();
         OnListChanged();
         _settings.Platform = id;
-        _settings.Save();
+        if (!_kuyrukYukleniyor) KaydetHemen();
     }
 
     private void OnListChanged()
@@ -398,6 +402,7 @@ public partial class MainWindow : Window
             _ayarlar.Degisti -= OnAyarDegisti;
         }
 
+        if (!IsBusy) _islenenKuyrukAyari = null;
         _ayarlar = _settings.ProfilAyari(SelectedProfile);
         _ayarlar.Degisti += OnAyarDegisti;
         AyarPaneli.DataContext = _ayarlar;
@@ -409,6 +414,7 @@ public partial class MainWindow : Window
 
     private void OnAyarDegisti(object? sender, EventArgs e)
     {
+        if (!IsBusy) _islenenKuyrukAyari = null;
         _kayit.Stop();
         _kayit.Start();
         EtiketleriYaz();
@@ -611,6 +617,7 @@ public partial class MainWindow : Window
     {
         _kayit.Stop();
         _settings.Save();
+        KuyruguKaydet();
     }
 
     private void ProfilAdiniYaz()
@@ -884,6 +891,18 @@ public partial class MainWindow : Window
 
     private void AddPaths(IEnumerable<string> paths)
     {
+        if (_kuyrukKarariBekliyor)
+        {
+            if (_bekleyenKuyruk == null)
+            {
+                StatusText.Text = "Yeni video eklemek için okunamayan liste kaydını sil.";
+                return;
+            }
+            if (!ConfirmDialog.Ask(this, "Yarım kalan liste", "Yeni videoları kaydedilmiş listeye eklemek ister misin?",
+                    "Geri yükle ve ekle", "Vazgeç")) return;
+            if (!KuyruguYukle()) return;
+        }
+
         var skipped = 0;
         var sesler = new List<string>();
         foreach (var path in Expand(paths))
@@ -913,6 +932,7 @@ public partial class MainWindow : Window
             _ = InceleAsync(item);
         }
 
+        KuyruguKaydet();
         var eslesmeyen = sesler.Count(s => !_files.Any(f => AyniYol(f.HariciSes, s)));
         var notlar = new List<string>();
         if (skipped > 0)
@@ -982,6 +1002,7 @@ public partial class MainWindow : Window
         if (!IsBusy && (sender as FrameworkElement)?.DataContext is FileItem item)
         {
             _files.Remove(item);
+            KuyruguKaydet();
         }
     }
 
@@ -1005,6 +1026,7 @@ public partial class MainWindow : Window
         if (!IsBusy)
         {
             _files.Clear();
+            KuyruguKaydet();
         }
     }
 
@@ -1071,13 +1093,14 @@ public partial class MainWindow : Window
 
         // Kuyruktaki her video aynı ayarla kodlanır; kodlama sürerken paneldeki değişiklik sonraki başlatmaya kalır.
         var ayarlar = _ayarlar.Kopya();
-        KaydetHemen();
+        _islenenKuyrukAyari = ayarlar;
         foreach (var item in queue)
         {
             item.Reset();
             item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
         }
 
+        KaydetHemen();
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
         var onKontrol = new OnKontrol();
@@ -1124,6 +1147,7 @@ public partial class MainWindow : Window
                     item.OutputPath = output;
                     item.Progress = 1;
                     item.State = ItemState.Done;
+                    KuyruguKaydet();
                     // LUFS eşitleme açıksa sonucu da yazılır: "-14,0 LUFS", "-16,0 LUFS (hedefe ulaşılamadı)", "-9,2 LUFS (dokunulmadı)".
                     item.Status = "Hazır · " + Path.GetFileName(output)
                                   + (item.Gecen is { } sure ? " · " + FileItem.SureMetni(sure) : string.Empty)
@@ -1159,6 +1183,7 @@ public partial class MainWindow : Window
         {
             _cts.Dispose();
             _cts = null;
+            if (_files.All(f => f.State == ItemState.Done)) _islenenKuyrukAyari = null;
             SetBusy(false);
         }
 

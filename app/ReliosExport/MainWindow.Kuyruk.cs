@@ -1,0 +1,156 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using ReliosExport.Core;
+using ReliosExport.Core.Ayarlar;
+
+namespace ReliosExport;
+
+public partial class MainWindow
+{
+    private readonly string? _kuyrukYolu;
+    private KuyrukKaydi? _bekleyenKuyruk;
+    private ProfilAyarlari? _islenenKuyrukAyari;
+    private bool _kuyrukKarariBekliyor;
+    private bool _kuyrukYukleniyor;
+
+    private void OnKuyrukMenusu(object sender, RoutedEventArgs e)
+    {
+        KuyrukMenuIcerigi.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        KuyrukMenusu.HorizontalOffset = KuyrukMenuDugmesi.ActualWidth - KuyrukMenuIcerigi.DesiredSize.Width;
+        KuyrukMenusu.IsOpen = !KuyrukMenusu.IsOpen;
+    }
+
+    private void OnKuyrukMenusuAcildi(object sender, EventArgs e) => KuyrukHatirlaSecenegi.Focus();
+
+    private void OnKuyrukTus(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        KuyrukMenusu.IsOpen = false;
+        KuyrukMenuDugmesi.Focus();
+        e.Handled = true;
+    }
+
+    private void OnKuyrukHatirla(object sender, RoutedEventArgs e)
+    {
+        KuyrukMenusu.IsOpen = false;
+        KuyrukMenuDugmesi.Focus();
+        _settings.ListeHafizasiKapali = KuyrukHatirlaSecenegi.IsChecked != true;
+        bool tercihYazildi = _settings.KaydetmeyiDene();
+        if (_settings.ListeHafizasiKapali) KaydiSil();
+        else KuyruguKaydet();
+        if (!tercihYazildi) StatusText.Text = "Tercih bu oturumda uygulandı. Ayarlar klasörüne yazılamadı.";
+    }
+
+    private void KuyrukKaydiniOku()
+    {
+        KuyrukHatirlaSecenegi.IsChecked = !_settings.ListeHafizasiKapali;
+        if (_kuyrukYolu == null) return;
+        if (_settings.ListeHafizasiKapali) { KaydiSil(); return; }
+        try
+        {
+            _bekleyenKuyruk = KuyrukKaydi.Oku(_kuyrukYolu);
+            if (_bekleyenKuyruk == null) return;
+            KuyrukMesaji.Text = $"{_bekleyenKuyruk.Dosyalar.Count} video yarım kaldı";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            KuyrukMesaji.Text = "Kaydedilmiş liste okunamadı.";
+            KuyrukMesaji.ToolTip = ex.Message;
+            KuyrukGeriYukle.Visibility = Visibility.Collapsed;
+        }
+        _kuyrukKarariBekliyor = true;
+        KuyrukBildirimi.Visibility = Visibility.Visible;
+    }
+
+    private void KuyruguKaydet()
+    {
+        if (!_ready || _kuyrukYolu == null || _settings.ListeHafizasiKapali || _kuyrukKarariBekliyor || _kuyrukYukleniyor) return;
+        try
+        {
+            var kalan = _files.Where(f => f.State != ItemState.Done).Select(f => new KuyrukDosyasi(f.Path, f.ElleSes)).ToList();
+            if (kalan.Count == 0) KuyrukKaydi.Sil(_kuyrukYolu);
+            else
+            {
+                var p = SelectedProfile;
+                new KuyrukKaydi(1, p.Kimlik, p.DisplayName, p.Id, _islenenKuyrukAyari ?? _ayarlar, _outputFolder, kalan).Yaz(_kuyrukYolu);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { StatusText.Text = "Yarım kalan liste kaydedilemedi. " + ex.Message; }
+    }
+
+    private void OnKaydiSil(object sender, RoutedEventArgs e) => KaydiSil();
+
+    private void KaydiSil()
+    {
+        try
+        {
+            if (_kuyrukYolu != null) KuyrukKaydi.Sil(_kuyrukYolu);
+            _bekleyenKuyruk = null;
+            _kuyrukKarariBekliyor = false;
+            KuyrukBildirimi.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { StatusText.Text = "Kaydedilmiş liste silinemedi. " + ex.Message; }
+    }
+
+    private void OnKuyruguYukle(object sender, RoutedEventArgs e) => KuyruguYukle();
+
+    private bool KuyruguYukle()
+    {
+        if (_bekleyenKuyruk is not { } k || IsBusy) return false;
+        _kuyrukYukleniyor = true;
+        try
+        {
+            var profiller = _settings.TumProfiller().ToList();
+            var p = profiller.FirstOrDefault(t => t.Kimlik == k.ProfilKimligi);
+            RadioButton sekme;
+            if (p == null)
+            {
+                string ad = k.ProfilAdi;
+                for (int i = 2; profiller.Any(t => string.Equals(t.DisplayName, ad, StringComparison.CurrentCultureIgnoreCase)); i++)
+                    ad = k.ProfilAdi[..Math.Min(30, k.ProfilAdi.Length)] + $" ({i})";
+                p = _settings.ProfilEkle(ad, Profiles.Get(k.Temel));
+                sekme = SekmeEkle(p);
+            }
+            else if (p.OzelId != null)
+                sekme = ProfilSekmeleri.Children.OfType<RadioButton>().First(t => t.Tag is ExportProfile profil && profil.Kimlik == p.Kimlik);
+            else
+                sekme = p.Id switch { ExportProfileId.YouTube => RbYouTube, ExportProfileId.Instagram => RbInstagram, _ => RbTikTok };
+            sekme.IsChecked = true;
+            _settings.OnAyariYukle(p, k.Ayarlar);
+            AyarlariBagla();
+            _islenenKuyrukAyari = null;
+            _settings.OutputFolder = _outputFolder = k.CiktiKlasoru;
+            OutputFolderBox.Text = _outputFolder;
+            var yollar = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var d in k.Dosyalar)
+            {
+                if (!yollar.Add(d.Yol)) continue;
+                var item = new FileItem(d.Yol) { ElleSes = d.ElleSes, HariciSes = d.ElleSes ?? HariciSes.Bul(d.Yol) };
+                _files.Add(item);
+                if (File.Exists(d.Yol) && (d.ElleSes == null || File.Exists(d.ElleSes)))
+                {
+                    BekliyorYaz(item);
+                    _ = InceleAsync(item);
+                }
+                else
+                {
+                    item.State = ItemState.Failed;
+                    item.Status = File.Exists(d.Yol) ? "Seçilen ses dosyası bulunamadı" : "Kaynak video bulunamadı";
+                    item.Detail = File.Exists(d.Yol) ? d.ElleSes : d.Yol;
+                }
+            }
+            _bekleyenKuyruk = null;
+            _kuyrukKarariBekliyor = false;
+            KuyrukBildirimi.Visibility = Visibility.Collapsed;
+        }
+        finally { _kuyrukYukleniyor = false; }
+        OnListChanged();
+        KaydetHemen();
+        return true;
+    }
+}

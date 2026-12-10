@@ -40,6 +40,9 @@ public sealed class KendiVarsayilan
 /// </summary>
 public sealed partial class AppSettings
 {
+    [JsonPropertyName("liste_hafizasi_kapali"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ListeHafizasiKapali { get; set; }
+
     [JsonPropertyName("kayit_yeri")]
     public string? OutputFolder { get; set; }
 
@@ -383,7 +386,9 @@ public sealed partial class AppSettings
         return new AppSettings();
     }
 
-    public void Save()
+    public void Save() => KaydetmeyiDene();
+
+    public bool KaydetmeyiDene()
     {
         try
         {
@@ -391,10 +396,11 @@ public sealed partial class AppSettings
             var temp = FilePath + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(this, AyarDosyasi.Secenekler));
             File.Move(temp, FilePath, overwrite: true);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Salt okunur klasör: kaydetmeden devam.
+            return false;
         }
     }
 }
