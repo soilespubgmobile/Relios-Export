@@ -140,16 +140,16 @@ public static class StartupHook
     {
         async Task<JsonElement[]> Streams(string file)
         {
-            string json=await Run(Tool("Ffprobe"),"-v","error","-count_packets","-show_streams","-of","json",file);
+            string json=await Run(Tool("Ffprobe"),"-v","error","-threads","3","-count_frames","-show_streams","-of","json",file);
             using var d=JsonDocument.Parse(json);return d.RootElement.GetProperty("streams").EnumerateArray().Select(x=>x.Clone()).ToArray();
         }
         var input=await Streams(src);var output=await Streams(dest);
         var v=input.First(x=>x.GetProperty("codec_type").GetString()=="video");var ov=output.First(x=>x.GetProperty("codec_type").GetString()=="video");
-        if(ov.GetProperty("codec_name").GetString()!="h264" || new[]{"width","height","nb_read_packets"}.Any(k=>v.GetProperty(k).ToString()!=ov.GetProperty(k).ToString()) ||
+        if(ov.GetProperty("codec_name").GetString()!="h264" || new[]{"width","height","nb_read_frames"}.Any(k=>v.GetProperty(k).ToString()!=ov.GetProperty(k).ToString()) ||
            !output.Any(x=>x.GetProperty("codec_name").GetString()=="aac"))
             throw new InvalidDataException("Unexpected video or audio stream "+dest+" "+string.Join(",",output));
         await Run(Tool("Ffmpeg"),"-v","error","-xerror","-i",dest,"-map","0:v:0","-map","0:a:0","-f","null","-");
-        Log("Decoded "+Path.GetFileName(dest)+" "+ov.GetProperty("nb_read_packets")+" frames "+new FileInfo(dest).Length+" bytes");
+        Log("Decoded "+Path.GetFileName(dest)+" "+ov.GetProperty("nb_read_frames")+" frames "+new FileInfo(dest).Length+" bytes");
     }
     static async Task DiskTest()
     {
