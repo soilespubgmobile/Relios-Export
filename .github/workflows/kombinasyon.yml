@@ -110,6 +110,10 @@ jobs:
           python -X utf8 -I tools/kodlayici_kapsami.py --smoke smoke/ReliosExport.Smoke.exe --sonuc kodlayici.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: SDR, PQ, HLG ve ProRes kaynaklarını video ve ses seçenekleriyle çaprazla
+        if: matrix.parca == 1
+        run: python -X utf8 -I tools/medya_capraz.py --smoke smoke/ReliosExport.Smoke.exe --sonuc medya-capraz.json
+
       - name: Denemeler (parca ${{ matrix.parca }} / 8)
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -126,6 +130,7 @@ jobs:
             sonuc_${{ matrix.parca }}.json
             alanlar.txt
             kodlayici.json
+            medya-capraz.json
           retention-days: 7
 
   ozet:

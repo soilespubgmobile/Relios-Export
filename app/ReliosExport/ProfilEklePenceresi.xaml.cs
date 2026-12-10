@@ -40,15 +40,21 @@ public partial class ProfilEklePenceresi : Window
     private void OnDosyadan(object sender, RoutedEventArgs e)
     {
         var sec = new OpenFileDialog { Title = "Profil dosyasını seç", Filter = ProfilFiltresi };
-        if (sec.ShowDialog(this) != true) return;
+        YedekSec(sec.ShowDialog(this) == true ? sec.FileName : null);
+    }
+
+    internal void YedekSec(string? yol)
+    {
+        if (yol == null) return;
         try
         {
-            _yedek = ProfilYedegi.Oku(sec.FileName);
+            _yedek = ProfilYedegi.Oku(yol);
+            Kaydet.IsEnabled = true;
             Ad.Text = _yedek.Ad;
             Temel.Visibility = TemelEtiketi.Visibility = Visibility.Collapsed;
             Dosyadan.Content = "Başka dosya seç…";
             Kaydet.Content = "Profili ekle";
-            AdNotu.Text = Path.GetFileName(sec.FileName) + " · " + _yedek.Temel;
+            AdNotu.Text = Path.GetFileName(yol) + " · " + _yedek.Temel;
             AdNotu.Visibility = Visibility.Visible;
             Hata.Text = _ayarlar.TumProfiller().Any(p => string.Equals(p.DisplayName, Ad.Text, StringComparison.CurrentCultureIgnoreCase))
                 ? "Bu ad kullanılıyor. Yeni profil için başka bir ad yaz." : "";
@@ -56,12 +62,20 @@ public partial class ProfilEklePenceresi : Window
             Ad.SelectAll();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
-        { Hata.Text = ex.Message; }
+        {
+            _yedek = null;
+            Ad.Clear();
+            AdNotu.Text = "";
+            AdNotu.Visibility = Temel.Visibility = TemelEtiketi.Visibility = Visibility.Collapsed;
+            Kaydet.IsEnabled = false;
+            Dosyadan.Content = "Başka dosya seç…";
+            Hata.Text = ex.Message;
+        }
     }
 
     private void OnOlustur(object sender, RoutedEventArgs e)
     {
-        if (Temel.SelectedItem is not ExportProfile p) return;
+        if (!Kaydet.IsEnabled || Temel.SelectedItem is not ExportProfile p) return;
         try
         {
             if (_duzenlenen != null) Sonuc = _ayarlar.ProfilAdiniDegistir(_duzenlenen, Ad.Text);
@@ -177,8 +191,11 @@ public partial class MainWindow
             return;
         }
         _varsayilanlar.Remove(p);
-        foreach (var item in _files) item.Sonuclar.Remove(p.Kimlik);
-        if (_temizlenen != null) foreach (var item in _temizlenen) item.Sonuclar.Remove(p.Kimlik);
+        foreach (var item in _files.Concat(_temizlenen ?? []))
+        {
+            item.Sonuclar.Remove(p.Kimlik);
+            item.SonDenemeler.Remove(p.Kimlik);
+        }
         if (secili)
         {
             var temel = HazirSekme(p.Id);

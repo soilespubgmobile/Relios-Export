@@ -38,7 +38,7 @@ public partial class MainWindow
         KuyrukMenusu.IsOpen = false;
         KuyrukMenuDugmesi.Focus();
         _settings.ListeHafizasiKapali = KuyrukHatirlaSecenegi.IsChecked != true;
-        bool tercihYazildi = _settings.KaydetmeyiDene();
+        bool tercihYazildi = AyarlariDiskeYaz();
         if (_settings.ListeHafizasiKapali) KaydiSil();
         else KuyruguKaydet();
         if (!tercihYazildi) StatusText.Text = "Tercih bu oturumda uygulandı. Ayarlar klasörüne yazılamadı.";

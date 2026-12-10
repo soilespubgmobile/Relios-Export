@@ -53,8 +53,12 @@ public sealed class FileItem : INotifyPropertyChanged
 
     internal sealed record IsinGirdisi(string Ayarlar, string Klasor, DosyaDamgasi? Kaynak, DosyaDamgasi? Ses);
     internal sealed record Deneme(ItemState Durum, string Metin, string? Ayrinti, string? Gunluk);
-    internal sealed record Sonuc(IsinGirdisi Girdi, string Cikti, string Durum, string? Ayrinti, Deneme? SonDeneme = null);
+    internal sealed record Sonuc(IsinGirdisi Girdi, string Cikti, DosyaDamgasi? CiktiDamgasi, string Durum, string? Ayrinti)
+    {
+        internal bool CiktiDegisti => CiktiDamgasi != DosyaDamgasi.Oku(Cikti);
+    }
     internal Dictionary<string, Sonuc> Sonuclar { get; } = [];
+    internal Dictionary<string, Deneme> SonDenemeler { get; } = [];
     internal bool AyarFarkli { get; set; }
     internal bool KaynakSorunu { get; set; }
     internal bool SesSorunu { get; set; }
@@ -127,6 +131,13 @@ public sealed class FileItem : INotifyPropertyChanged
     {
         SesAdaylari = Core.HariciSes.AdaylariBul(Path).ToArray();
         HariciSes = ElleSes ?? SesAdaylari.FirstOrDefault();
+        if (HariciAkisYolu != null && (!string.Equals(HariciAkisYolu, HariciSes, StringComparison.OrdinalIgnoreCase)
+            || HariciSesDamgasi != DosyaDamgasi.Oku(HariciSes)))
+        {
+            HariciAkis = null;
+            HariciAkisYolu = null;
+            HariciSesDamgasi = null;
+        }
     }
 
     /// <summary>Bittiğinde oluşan dosya.</summary>
@@ -154,6 +165,7 @@ public sealed class FileItem : INotifyPropertyChanged
     public SesAkisi? HariciAkis { get; set; }
 
     public string? HariciAkisYolu { get; set; }
+    internal DosyaDamgasi? HariciSesDamgasi { get; set; }
 
     public ItemState State
     {
@@ -718,11 +730,21 @@ public partial class MainWindow : Window
         KaydetHemen();
     }
 
-    private void KaydetHemen()
+    private void OnAyarlariTekrarKaydet(object sender, RoutedEventArgs e) => KaydetHemen();
+
+    private bool AyarlariDiskeYaz()
+    {
+        bool yazildi = _settings.KaydetmeyiDene();
+        KayitUyarisi.Visibility = yazildi ? Visibility.Collapsed : Visibility.Visible;
+        return yazildi;
+    }
+
+    private bool KaydetHemen()
     {
         _kayit.Stop();
-        _settings.Save();
+        bool yazildi = AyarlariDiskeYaz();
         KuyruguKaydet();
+        return yazildi;
     }
 
     private void ProfilAdiniYaz()
@@ -853,15 +875,17 @@ public partial class MainWindow : Window
         return new(ayarMetni, _outputFolder, FileItem.DosyaDamgasi.Oku(item.Path), FileItem.DosyaDamgasi.Oku(ses));
     }
 
-    private void SonuclariGuncelle()
+    private void SonuclariGuncelle(FileItem? tek = null)
     {
         if (IsBusy) return;
         string profil = SelectedProfile.Kimlik;
         string? ayar = null;
-        foreach (var item in _files)
+        IEnumerable<FileItem> satirlar = tek == null ? _files : [tek];
+        foreach (var item in satirlar)
         {
-            if (item.KaynakSorunu || !item.Sonuclar.TryGetValue(profil, out var sonuc)) continue;
-            if (sonuc.SonDeneme is { } deneme)
+            if (item.KaynakSorunu) continue;
+            item.Sonuclar.TryGetValue(profil, out var sonuc);
+            if (item.SonDenemeler.TryGetValue(profil, out var deneme))
             {
                 item.OutputPath = null;
                 item.AyarFarkli = false;
@@ -871,14 +895,17 @@ public partial class MainWindow : Window
                 item.Detail = deneme.Ayrinti;
                 item.GunlukYolu = deneme.Gunluk;
             }
+            else if (sonuc == null) continue;
             else if (File.Exists(sonuc.Cikti))
             {
-                item.AyarFarkli = sonuc.Girdi != Girdi(item, _ayarlar, ayar ??= AyarDosyasi.Yaz(_ayarlar));
+                bool degisti = sonuc.CiktiDegisti;
+                item.AyarFarkli = degisti || sonuc.Girdi != Girdi(item, _ayarlar, ayar ??= AyarDosyasi.Yaz(_ayarlar));
                 item.State = ItemState.Done;
                 item.Progress = 1;
                 item.OutputPath = sonuc.Cikti;
-                item.Status = item.AyarFarkli ? "Ayarlar veya dosya değişti · Önceki çıktı hazır" : sonuc.Durum;
-                item.Detail = sonuc.Ayrinti;
+                item.Status = degisti ? "Çıktı dosyası sonradan değişti" :
+                    item.AyarFarkli ? "Ayarlar veya dosya değişti · Önceki çıktı hazır" : sonuc.Durum;
+                item.Detail = degisti ? sonuc.Cikti + "\nSon başarılı işlemin ayarları saklanıyor." : sonuc.Ayrinti;
             }
             else
             {
@@ -896,8 +923,7 @@ public partial class MainWindow : Window
 
     private static void SonDenemeyiSakla(FileItem item, string profil)
     {
-        if (item.Sonuclar.TryGetValue(profil, out var sonuc))
-            item.Sonuclar[profil] = sonuc with { SonDeneme = new(item.State, item.Status, item.Detail, item.GunlukYolu) };
+        item.SonDenemeler[profil] = new(item.State, item.Status, item.Detail, item.GunlukYolu);
     }
 
     private void BekleyenleriYaz()
@@ -986,12 +1012,16 @@ public partial class MainWindow : Window
             if (sira != item.IncelemeSirasi) return;
             if (HariciKullanilir(item) && item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
             {
+                var damga = FileItem.DosyaDamgasi.Oku(dosya);
                 var ses = await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, dosya, CancellationToken.None);
-                if (sira != item.IncelemeSirasi) return;
+                if (sira != item.IncelemeSirasi || !AyniYol(item.HariciSes, dosya)) return;
+                if (damga != FileItem.DosyaDamgasi.Oku(dosya))
+                    throw new IOException("Ses dosyası okunurken değişti. Yeniden denetle.");
                 if (ses == null && item.ElleSes != null && _ayarlar.Ses.Kaynak != SesKaynagi.Sessiz)
                     throw new InvalidDataException("Seçilen ses dosyası bulunamadı veya okunabilir ses içermiyor.");
                 item.HariciAkis = ses;
-                item.HariciAkisYolu = dosya;
+                item.HariciAkisYolu = damga == null ? null : dosya;
+                item.HariciSesDamgasi = damga;
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -1019,7 +1049,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Program dışında ses dosyası eklenmiş / silinmiş olabilir: bekleyenler yeniden aranır.</summary>
-    private void HariciSesleriYenile()
+    internal void HariciSesleriYenile()
     {
         foreach (var item in _files)
         {
@@ -1451,7 +1481,8 @@ public partial class MainWindow : Window
                     item.Detail = output
                                   + (notlar.Count > 0 ? "\n\nAyarlanan:\n" + string.Join("\n", notlar.Select(n => "• " + n)) : string.Empty)
                                   + (esitleme is not null ? "\n\n" + esitleme.Ayrinti : string.Empty);
-                    item.Sonuclar[profile.Kimlik] = new(girdi, output, item.Status, item.Detail);
+                    item.Sonuclar[profile.Kimlik] = new(girdi, output, FileItem.DosyaDamgasi.Oku(output), item.Status, item.Detail);
+                    item.SonDenemeler.Remove(profile.Kimlik);
                     ok++;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException && KlasorHatasiMi(ex))
@@ -1465,7 +1496,6 @@ public partial class MainWindow : Window
                     item.State = ItemState.Failed;
                     var metin = HataAciklamasi.Metin(ex);
                     item.Status = "Hata: " + FirstLine(metin);
-                    item.KaynakSorunu = !File.Exists(item.Path) || (item.Medya == null && ex is FfmpegHatasi);
                     item.GunlukYolu = (ex as FfmpegHatasi)?.GunlukDosyasi;
                     item.Detail = metin + (item.GunlukYolu is { } g ? "\n\nAyrıntılı günlük: " + g : string.Empty);
                     item.Progress = 0;
@@ -1588,7 +1618,13 @@ public partial class MainWindow : Window
         if (!IsBusy)
         {
             GirisKutulari.Uygula(this);
-            KaydetHemen();
+            if (!KaydetHemen() && !ConfirmDialog.Ask(this, "Ayarlar diske kaydedilemedi",
+                "Son değişikliklerin bu oturumda geçerli. Kaydetmeden kapatmak istiyor musun?",
+                "Kaydetmeden kapat", "Pencereye dön"))
+            {
+                _closeWhenDone = false;
+                e.Cancel = true;
+            }
             return;
         }
 

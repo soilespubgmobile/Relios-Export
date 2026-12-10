@@ -785,6 +785,11 @@
 
         <!-- ===== Alt çubuk ===== -->
         <Border Grid.Row="2" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="16,10">
+            <DockPanel>
+            <StackPanel x:Name="KayitUyarisi" DockPanel.Dock="Top" Visibility="Collapsed" Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="Ayarlar diske kaydedilemedi. Değişiklikler bu oturumda geçerli." VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}"/>
+                <Button x:Name="BtnAyarlariTekrarKaydet" Content="Yeniden dene" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Height="28" Click="OnAyarlariTekrarKaydet"/>
+            </StackPanel>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -802,6 +807,7 @@
                 </DockPanel>
                 <Button x:Name="BtnStart" Grid.Column="2" Content="Başlat" Style="{StaticResource PrimaryButton}" Height="34" MinWidth="132" Click="OnStartOrCancel"/>
             </Grid>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

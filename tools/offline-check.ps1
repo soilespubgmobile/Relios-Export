@@ -81,6 +81,7 @@ try {
     Invoke-TestProgram $ff @('-loglevel','error','-y','-f','lavfi','-i','sine=frequency=700','-t','1','-c:a','pcm_s16le',$ses)
     Invoke-TestProgram $AppExe @('--pencere-kontrol',(Join-Path $dir 'arayuz.txt'),'--ab-kaynak',$kaynak,'--kuyruk-kontrol')
     $arayuz = Get-Content (Join-Path $dir 'arayuz.txt') -Raw
+    if($arayuz -notmatch 'Kararlılık: kayıt hatası'){throw 'Beş kararlılık denemesi tamamlanmadı'}
     if($arayuz -notmatch 'Dosya akışı: değişen kaynağı oku'){throw 'Kaynak, klasör, ses, ön ayar ve liste denemeleri tamamlanmadı'}
     if($arayuz -notmatch 'Kuyruk: kaydet' -or $arayuz -notmatch 'A/B: A' -or $arayuz -notmatch 'A/B aynı kodlayıcı: A'){throw 'A/B veya kuyruk sınaması tamamlanmadı'}
     foreach($codec in 'X264','X265','Kopyala'){

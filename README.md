@@ -2,6 +2,12 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.2
+
+Ayarlar diske yazılamadığında pencere uyarı gösterir. **Yeniden dene** geçerli ayarları tekrar kaydeder. Silinemeyen ön ayar listede kalır. Geçersiz bir profil yedeği seçersen geçerli bir dosya seçinceye kadar **Profili ekle** düğmesi kapanır.
+
+Program, pencereye döndüğünde aynı yoldaki harici sesin ve başarılı çıktının boyutunu ve son yazma zamanını kontrol eder. Değişen sesin süre ve kanal bilgileri yeniden okunur. Çıktı değişmişse ön ayarı kaydederken son başarılı işlemin ayarlarını kullandığını görürsün. Bir videonun ilk dışa aktarma denemesi hata verirse profil değiştirdikten sonra da o oturumda hata ayrıntısına ve günlüğüne dönebilirsin.
+
 ## 0.23.1
 
 Satır menüsünde ön ayar kaydı için **Bu çıktının ayarlarını ön ayar olarak kaydet…** seçeneğini kullanabilirsin. Bu komut o profille başarıyla oluşturulan dosyada görünür. İşlem sırasında kayıt klasörünü değiştirirsen, önceki klasörde biten videonun satırı işlem biter bitmez güncellenir.

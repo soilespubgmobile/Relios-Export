@@ -49,6 +49,7 @@ public partial class MainWindow
 
     internal ContextMenu DosyaMenusu(FileItem item)
     {
+        SonuclariGuncelle(item);
         var menu = new ContextMenu();
         void Ekle(string ad, Func<Task> islem)
         {
@@ -122,7 +123,7 @@ public partial class MainWindow
                 SahnePenceresi.Uygula(_ayarlar.Video, secilen);
         });
         if (item.Sonuclar.TryGetValue(SelectedProfile.Kimlik, out var sonuc) && File.Exists(sonuc.Cikti))
-            Ekle("Bu çıktının ayarlarını ön ayar olarak kaydet…", () =>
+            Ekle(sonuc.CiktiDegisti ? "Son başarılı işlemin ayarlarını ön ayar olarak kaydet…" : "Bu çıktının ayarlarını ön ayar olarak kaydet…", () =>
             {
                 var dlg = CiktiOnAyarPenceresi(item);
                 dlg.ShowDialog();
@@ -137,13 +138,14 @@ public partial class MainWindow
         if (!File.Exists(sonuc.Cikti)) throw new FileNotFoundException("Çıktı bulunamadı.", sonuc.Cikti);
         var a = AyarDosyasi.Oku(sonuc.Girdi.Ayarlar) ?? throw new InvalidDataException("Çıktının profil ayarları okunamadı.");
         var dlg = new OnAyarPenceresi(_settings, SelectedProfile, a) { Owner = this };
-        dlg.CiktidanKayit(sonuc.Cikti);
+        dlg.CiktidanKayit(sonuc.Cikti, sonuc.CiktiDegisti);
         return dlg;
     }
 
     internal async Task KaynagiDene(FileItem item)
     {
         if (IsBusy || !_files.Contains(item)) return;
+        item.SonDenemeler.Remove(SelectedProfile.Kimlik);
         item.Reset();
         item.SesSorunu = item.KaynakSorunu = false;
         item.Medya = null;

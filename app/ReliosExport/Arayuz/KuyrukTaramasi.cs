@@ -47,6 +47,18 @@ internal static class KuyrukTaramasi
             video.HedefMb = 50;
             string dosya = Path.Combine(alan, "oyun.reliosprofil");
             ayarlar.ProfilYedeginiAl(p).Yaz(dosya);
+            var al = new ProfilEklePenceresi(ayarlar, Profiles.YouTube);
+            al.YedekSec(dosya);
+            al.YedekSec(null);
+            Dene(al.Kaydet.IsEnabled && al.Ad.Text == p.DisplayName, "dosya seçimini iptal etmek geçerli yedeği korur");
+            var bozukProfil = Path.Combine(alan, "bozuk.reliosprofil");
+            File.WriteAllText(bozukProfil, "{");
+            al.YedekSec(bozukProfil);
+            Dene(!al.Kaydet.IsEnabled && al.Ad.Text.Length == 0 && al.AdNotu.Text.Length == 0 &&
+                al.Hata.Text.Length > 0 && al.Sonuc == null, "bozuk dosyadan sonra önceki yedek eklenemez");
+            al.YedekSec(dosya);
+            Dene(al.Kaydet.IsEnabled && al.Ad.Text == p.DisplayName, "geçerli yedek tekrar seçilebilir");
+            al.Close();
             var yedek = ProfilYedegi.Oku(dosya);
             try { ayarlar.YedektenEkle(yedek, p.DisplayName); throw new InvalidOperationException("Aynı ad kabul edildi."); }
             catch (ArgumentException) { }
@@ -258,6 +270,18 @@ internal static class KuyrukTaramasi
         w.KontrolEkle(dosyalar[1]);
         var degisen = satirlar[0];
         await Bekle(() => satirlar.All(f => f.Medya != null));
+        await Bekle(() => degisen.HariciAkis?.Sure is > 0.9 and < 1.1);
+        await FfmpegRunner.RunAsync(["-y","-v","error","-f","lavfi","-i","sine=sample_rate=48000","-t","3",wav], 0, null, sure.Token);
+        w.HariciSesleriYenile();
+        Dene(degisen.Detail?.Contains("sessizlik") == false, "eski sessizlik uyarısı hemen kalkar");
+        await Bekle(() => degisen.HariciAkis?.Sure is > 2.9 and < 3.1);
+        Dene(degisen.Detail?.Contains("Süreler eşleşiyor") == true && degisen.HariciAkis?.OrnekHizi == 48000,
+            "aynı yoldaki yeni sesin süre ve örnekleme hızı okunur");
+        degisen.ElleSes = wav;
+        File.Copy(ses, wav, true);
+        w.HariciSesleriYenile();
+        await Bekle(() => degisen.Detail?.Contains("2 sn sessizlik") == true);
+        degisen.ElleSes = null;
         string guncel = Path.Combine(alan, "yeni.mkv");
         await FfmpegRunner.RunAsync(["-v","error","-f","lavfi","-i","color=s=640x360:r=25","-t","1","-c:v","libx264",guncel], 0, null, sure.Token);
         File.Copy(guncel, degisen.Path, true);
@@ -323,6 +347,60 @@ internal static class KuyrukTaramasi
             AyarDosyasi.Oku(satirlar[1].Sonuclar[Profiles.YouTube.Kimlik].Girdi.Ayarlar)!.Video.X264.Crf == 31
             && Directory.GetFiles(ilkKlasor).Length == 1 && Directory.GetFiles(yeniKlasor).Length == 2,
             "aynı klasör düzeldiğinde yalnızca seçili video devam eder");
+
+        var biten = satirlar[1];
+        var cikti = biten.OutputPath!;
+        File.SetLastWriteTimeUtc(cikti, File.GetLastWriteTimeUtc(cikti).AddMinutes(-2));
+        Dene(Menu(biten).Contains("Son başarılı işlemin ayarlarını ön ayar olarak kaydet…") &&
+            biten.Status == "Çıktı dosyası sonradan değişti" && !biten.Status.Contains("MB"),
+            "aynı boyutta değişen çıktı ve ön ayarın kaynağı");
+        var degismisCikti = w.CiktiOnAyarPenceresi(biten);
+        Dene(degismisCikti.Aciklama.Text.Contains("sonradan değişti"), "değişen çıktının ön ayar açıklaması");
+        degismisCikti.Close();
+        var damga = biten.Sonuclar[Profiles.YouTube.Kimlik].CiktiDamgasi!;
+        File.Copy(kaynak, cikti, true);
+        File.SetLastWriteTimeUtc(cikti, new DateTime(damga.Zaman, DateTimeKind.Utc));
+        Dene(Menu(biten).Any(m => m.StartsWith("Son başarılı")), "zamanı aynı ama boyutu değişen çıktı");
+        File.Delete(cikti);
+        Dene(!Menu(biten).Any(m => m.Contains("ön ayar")) && biten.State == ItemState.Waiting, "çıktı silinmişse satır yenilenir");
+
+        var ilkDeneme = Path.Combine(alan, "ilk deneme.mkv");
+        File.Copy(kaynak, ilkDeneme);
+        w.KontrolEkle(ilkDeneme);
+        var yeni = satirlar[^1];
+        await Bekle(() => yeni.Medya != null);
+        using (File.Open(ilkDeneme, FileMode.Open, FileAccess.Read, FileShare.None)) await w.VideolariIsle(yeni);
+        string? gunluk = yeni.GunlukYolu;
+        string hata = yeni.Status;
+        w.RbInstagram.IsChecked = true;
+        Dene(yeni.State == ItemState.Waiting && yeni.GunlukYolu == null, "ilk hata başka profile taşınmaz");
+        w.RbYouTube.IsChecked = true;
+        Dene(yeni.State == ItemState.Failed && yeni.Status == hata && File.Exists(gunluk) && yeni.GunlukYolu == gunluk,
+            "ilk denemenin hatası ve günlüğü profil değişince korunur");
+        await w.VideolariIsle(yeni);
+        w.RbInstagram.IsChecked = true;
+        w.RbYouTube.IsChecked = true;
+        Dene(yeni.State == ItemState.Done && yeni.GunlukYolu == null, "başarılı tekrar ilk hatayı kaldırır");
+
+        string ayarYolu = Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json");
+        var ayarlar = AppSettings.Load();
+        var silinecek = ayarlar.OnAyarlar.Single(x => x.Ad == ad);
+        var onAyar = new OnAyarPenceresi(ayarlar, Profiles.YouTube, a);
+        using (File.Open(ayarYolu, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            string eski = File.ReadAllText(ayarYolu);
+            w.KontrolAyarlari.Video.X264.Crf = 22;
+            await Bekle(() => w.KayitUyarisi.IsVisible);
+            MainWindow.KontrolTikla(w.BtnAyarlariTekrarKaydet);
+            onAyar.OnAyariSil(silinecek);
+            Dene(w.KayitUyarisi.IsVisible && File.ReadAllText(ayarYolu) == eski &&
+                ayarlar.OnAyarlar.Contains(silinecek) && onAyar.Bilgi.Text.Contains("silinemedi"),
+                "kilitli ayar dosyası bildirilir ve silinemeyen ön ayar korunur");
+        }
+        MainWindow.KontrolTikla(w.BtnAyarlariTekrarKaydet);
+        Dene(!w.KayitUyarisi.IsVisible && AppSettings.Load().ProfilAyari(Profiles.YouTube).Video.X264.Crf == 22,
+            "yeniden dene güncel ayarı diske yazar");
+        onAyar.Close();
     }
 
     // Popup ayrı bir Windows yüzeyi olduğundan iki gerçek WPF yüzeyini ekran konumlarıyla birlikte yakala.

@@ -81,10 +81,11 @@ public partial class OnAyarPenceresi : Window
         }
     }
 
-    internal void CiktidanKayit(string cikti)
+    internal void CiktidanKayit(string cikti, bool degisti)
     {
-        Title = "Çıktının ayarlarını kaydet";
-        Aciklama.Text = System.IO.Path.GetFileName(cikti) + " için işlem başlatılırken seçilen profil ayarları kaydedilecek.";
+        Title = degisti ? "Son başarılı işlemin ayarlarını kaydet" : "Çıktının ayarlarını kaydet";
+        Aciklama.Text = (degisti ? "Çıktı dosyası sonradan değişti. " : "")
+            + System.IO.Path.GetFileName(cikti) + " için son başarılı işlem başlatılırken seçilen profil ayarları kaydedilecek.";
         KayitBasligi.Text = "ÖN AYARIN ADI";
         AdKutusu.Text = System.IO.Path.GetFileNameWithoutExtension(cikti);
         Sekmeler.Visibility = Listeler.Visibility = Visibility.Collapsed;
@@ -156,8 +157,21 @@ public partial class OnAyarPenceresi : Window
             return;
         }
 
-        _settings.OnAyarlar.Remove(o);
-        _settings.Save();
+        OnAyariSil(o);
+    }
+
+    internal void OnAyariSil(KayitliOnAyar o)
+    {
+        var liste = _settings.OnAyarlar;
+        int sira = liste.IndexOf(o);
+        if (sira < 0) return;
+        liste.RemoveAt(sira);
+        if (!_settings.KaydetmeyiDene())
+        {
+            liste.Insert(sira, o);
+            Bilgi.Text = "Ön ayar silinemedi. Ayarlar dosyasına yazılamadı.";
+            return;
+        }
         Bilgi.Text = $"\"{o.Ad}\" silindi.";
         Yenile();
     }
