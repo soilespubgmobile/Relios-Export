@@ -76,12 +76,14 @@ internal static class VideoCiktisi
         if (a.Video.HedefMb == 0) return null;
         if (HedefCakismaUyarisi(a, m) is { } uyari)
             throw new InvalidOperationException(uyari);
-        if (m.DurationSeconds <= 0)
+        var videoSuresi = BoyutTahmini.VideoSuresi(m);
+        if (videoSuresi <= 0)
             throw new InvalidOperationException("Süre okunamadığı için boyut hedefi hesaplanamadı.");
 
         // MB ondalıktır. Kap başlıkları, ses paketleri ve kodlayıcı sapması için yer bırak.
-        var toplam = (a.Video.HedefMb * 1000000d * 0.94 - 8192) * 8 / (1000 * m.DurationSeconds);
-        var deger = Math.Floor((toplam - BoyutTahmini.SesBitHizi(a.Ses, ses)) * pay);
+        var toplamKbit = (a.Video.HedefMb * 1000000d * 0.94 - 8192) * 8 / 1000;
+        var sesKbit = BoyutTahmini.SesBitHizi(a.Ses, ses) * BoyutTahmini.SesSuresi(a, m, ses);
+        var deger = Math.Floor((toplamKbit - sesKbit) / videoSuresi * pay);
         if (deger < 32) throw new InvalidOperationException("Ses ve kap bilgileri bu hedefe sığmıyor. MB değerini artır veya ses bit hızını düşür.");
         var kbps = (int)Math.Min(deger, 1000000);
         if (a.Video.Kodlayici == VideoKodlayici.X264)
@@ -133,7 +135,7 @@ internal static class VideoCiktisi
         string motor, IProgress<double>? progress, CancellationToken ct)
     {
         // Filtre ve kaynak çözücü onaylı motorda. NUT borusu kare zamanlarını ve 10 bit örnekleri taşır.
-        string[] komut = ["-hide_banner", "-nostdin", "-loglevel", "error", "-i", input, "-map", "0:v:0", "-an",
+        string[] komut = ["-hide_banner", "-nostdin", "-loglevel", "error", "-i", input, "-map", "0:V:0", "-an",
             "-vf", string.Join(',', ArgsBuilder.VideoFiltreleri(a, m)), "-c:v", "rawvideo", "-threads:v", "1",
             "-fps_mode", "passthrough", "-enc_time_base", "filter", "-f", "nut", "pipe:1"];
         await HevcBorusundaKodla(komut, args, motor, m.DurationSeconds, Exporter.ToplamKare(m, a), progress, ct);

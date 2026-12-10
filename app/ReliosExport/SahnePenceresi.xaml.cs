@@ -143,7 +143,7 @@ public partial class SahnePenceresi : Window
             var ornek = Path.Combine(_klasor, "sahne.mkv");
             var uzunluk = Math.Min(10, sure - bas);
             await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-y", "-ss", bas.ToString("0.######", CultureInfo.InvariantCulture),
-                "-i", _dosya.Path, "-t", uzunluk.ToString("0.######", CultureInfo.InvariantCulture), "-map", "0:v:0", "-an",
+                "-i", _dosya.Path, "-t", uzunluk.ToString("0.######", CultureInfo.InvariantCulture), "-map", "0:V:0", "-an",
                 "-fps_mode", "passthrough", "-c:v", "ffv1", ornek], uzunluk, null, ct);
             async Task<(string Yol, string Ozet)> Kodla(string ad, ProfilAyarlari taraf)
             {

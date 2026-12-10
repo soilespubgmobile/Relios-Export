@@ -75,6 +75,7 @@ public sealed record MediaInfo(
     public double VideoSunumSonu { get; init; }
     internal double DosyaBaslangici { get; init; }
     internal uint IzKimligi { get; init; }
+    internal bool EtikettenSure { get; init; }
     internal bool IzSonuFarkli { get; init; }
     public bool DegiskenKareHizi { get; init; }
     internal double? SonKareZamani { get; init; }
@@ -149,7 +150,7 @@ public static class MediaProbe
     /// <summary>İlk karelerin renk bilgisi (ilk 10 paket çözülür).</summary>
     public static IReadOnlyList<string> KareArgumanlari(string inputPath) =>
     [
-        "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#10",
+        "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#10",
         "-show_entries", "frame=color_transfer,color_primaries,color_space,color_range", "-print_format", "json", inputPath,
     ];
 
@@ -167,7 +168,7 @@ public static class MediaProbe
         var p = m.PikselBicimi ?? string.Empty;
         var yuksekBit = p.Contains("10", StringComparison.Ordinal) || p.Contains("12", StringComparison.Ordinal)
                         || p.Contains("16", StringComparison.Ordinal) || p.StartsWith("p01", StringComparison.Ordinal);
-        return yuksekBit || m.ColorPrimaries is "bt2020" || m.ColorTransfer is "bt2020-10" or "bt2020-12";
+        return yuksekBit || Bilinmiyor(m.ColorPrimaries) || Bilinmiyor(m.ColorTransfer) || m.ColorPrimaries is "bt2020" || m.ColorTransfer is "bt2020-10" or "bt2020-12";
     }
 
     /// <summary>
@@ -183,31 +184,27 @@ public static class MediaProbe
 
         foreach (var k in kareler.EnumerateArray())
         {
-            var aktarim = ReadString(k, "color_transfer");
-            if (Hdr.AktarimCoz(aktarim) == HdrAktarim.Yok)
+            string? Tamamla(string? akis, string alan)
             {
-                if (aktarim is null or "unknown" or "unspecified" or "reserved")
-                {
-                    continue;
-                }
-
-                return m;
+                var deger = ReadString(k, alan);
+                return Bilinmiyor(akis) && !Bilinmiyor(deger) ? deger : akis;
             }
-
-            return m with
+            var aktarim = ReadString(k, "color_transfer");
+            var hdr = Hdr.AktarimCoz(aktarim) != HdrAktarim.Yok;
+            m = m with
             {
-                ColorTransfer = aktarim,
-                HdrKareden = true,
-                ColorPrimaries = Bilinmiyor(m.ColorPrimaries) ? ReadString(k, "color_primaries") ?? m.ColorPrimaries : m.ColorPrimaries,
-                ColorSpace = Bilinmiyor(m.ColorSpace) ? ReadString(k, "color_space") ?? m.ColorSpace : m.ColorSpace,
-                ColorRange = Bilinmiyor(m.ColorRange) ? ReadString(k, "color_range") ?? m.ColorRange : m.ColorRange,
+                ColorTransfer = hdr ? aktarim : Tamamla(m.ColorTransfer, "color_transfer"),
+                HdrKareden = hdr,
+                ColorPrimaries = Tamamla(m.ColorPrimaries, "color_primaries"),
+                ColorSpace = Tamamla(m.ColorSpace, "color_space"),
+                ColorRange = Tamamla(m.ColorRange, "color_range"),
             };
+            if (hdr) break;
         }
-
         return m;
-
-        static bool Bilinmiyor(string? s) => s is null or "" or "unknown" or "unspecified" or "reserved";
     }
+
+    private static bool Bilinmiyor(string? s) => s is null or "" or "unknown" or "unspecified" or "reserved";
 
     /// <summary>ffprobe çıkış kodu 0 değilse fırlatılan hata: Türkçe açıklama ilk satırda, ardından son 8 satır.</summary>
     public static FfmpegHatasi OkumaHatasi(string stderr, int kod)
@@ -290,7 +287,7 @@ public static class MediaProbe
         root.TryGetProperty("format", out var format);
         double dosyaBas = format.ValueKind == JsonValueKind.Object ? Sayi(format, "start_time") : 0;
         double bas = Math.Max(0, Sayi(v, "start_time") - dosyaBas);
-        double sure = ReadStreamDuration(v);
+        double sure = ReadStreamDuration(v, out var etiketten);
         var nominal = Oran(ReadString(v, "r_frame_rate"));
         var kimlik = ReadString(v, "id");
         uint iz = 0;
@@ -316,7 +313,8 @@ public static class MediaProbe
             VideoBaslangici = bas,
             DosyaBaslangici = dosyaBas,
             IzKimligi = iz,
-            VideoSunumSonu = sure > 0 ? (ReadString(v, "duration") != null ? bas + sure : sure - dosyaBas) : 0,
+            EtikettenSure = etiketten,
+            VideoSunumSonu = sure > 0 ? bas + sure : 0,
             DegiskenKareHizi = nominal > 0 && fps > 0 && Math.Abs(nominal - fps) > fps * 0.005,
             VideoSeviye = v.TryGetProperty("level", out var lv) && lv.ValueKind == JsonValueKind.Number && lv.TryGetInt32(out var l) && l > 0
                 ? l
@@ -334,7 +332,7 @@ public static class MediaProbe
         {
             if (s.TryGetProperty("codec_type", out var t) && t.GetString() == "audio")
             {
-                var sure = ReadStreamDuration(s);
+                var sure = ReadStreamDuration(s, out _);
                 return ReadAudio(s) with { Sure = sure > 0 ? sure : ReadDuration(doc.RootElement, s) };
             }
         }
@@ -379,13 +377,16 @@ public static class MediaProbe
             bitRate > 0 ? bitRate : null)
         {
             Duzen = string.IsNullOrWhiteSpace(duzen) ? null : duzen,
+            Sure = ReadStreamDuration(s, out _),
         };
     }
 
     private static bool IsAttachedPicture(JsonElement s) =>
         s.TryGetProperty("disposition", out var d)
-        && d.TryGetProperty("attached_pic", out var ap)
-        && ap.GetInt32() == 1;
+        && (IsSet(d, "attached_pic") || IsSet(d, "timed_thumbnails") || IsSet(d, "still_image"));
+
+    private static bool IsSet(JsonElement disposition, string key) =>
+        disposition.TryGetProperty(key, out var flag) && flag.GetInt32() == 1;
 
     private static (int, int) ParseRatio(string? r)
     {
@@ -470,7 +471,7 @@ public static class MediaProbe
 
     internal static async Task<MediaInfo> SonKareyiOku(string ffprobe, string yol, MediaInfo m, CancellationToken ct)
     {
-        if (!(m.DegiskenKareHizi || m.IzSonuFarkli) || m.VideoSunumSonu <= 0) return m;
+        if (!(m.EtikettenSure || m.DegiskenKareHizi || m.IzSonuFarkli) || m.VideoSunumSonu <= 0) return m;
         var bas = Math.Max(m.DosyaBaslangici, m.DosyaBaslangici + m.VideoSunumSonu - 2);
         try
         {
@@ -529,8 +530,9 @@ public static class MediaProbe
     /// Akışın kendi süresi (sn): "duration" alanı (MP4, MOV, AVI…) ya da Matroska / WebM'in "DURATION" etiketi
     /// ("00:00:25.042000000"); ikisi de yoksa 0.
     /// </summary>
-    private static double ReadStreamDuration(JsonElement s)
+    private static double ReadStreamDuration(JsonElement s, out bool etiketten)
     {
+        etiketten = false;
         if (s.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.String
             && double.TryParse(d.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var sn)
             && double.IsFinite(sn) && sn > 0)
@@ -559,7 +561,9 @@ public static class MediaProbe
             var toplam = (saat * 3600.0) + (dakika * 60.0) + saniye;
             if (double.IsFinite(toplam) && toplam > 0)
             {
-                return toplam;
+                // Matroska DURATION zaman çizgisindeki bitiştir.
+                etiketten = true;
+                return Math.Max(0, toplam - Sayi(s, "start_time"));
             }
         }
 

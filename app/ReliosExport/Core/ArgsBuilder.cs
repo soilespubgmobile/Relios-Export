@@ -330,7 +330,7 @@ public static class ArgsBuilder
             if (media.VideoBaslangici > 0) args.AddRange(["-itsoffset", media.VideoBaslangici.ToString("R", Inv)]);
             args.AddRange(["-i", hazirVideo]);
         }
-        args.AddRange(["-map", hazirVideo is null ? "0:v:0" : harici ? "2:v:0" : "1:v:0"]);
+        args.AddRange(["-map", hazirVideo is null ? "0:V:0" : harici ? "2:v:0" : "1:v:0"]);
         if (sesVar)
         {
             args.AddRange(["-map", harici ? "1:a:0" : "0:a:" + ses.Iz.ToString(Inv)]);
@@ -460,7 +460,17 @@ public static class ArgsBuilder
         var tamRenk = v.HassasYuvarlama || (MatrisCevriliyor(media) && PikselBicimi(a, media) == "yuv444p");
         var flags = "flags=" + v.Olcekleme + (tamRenk ? "+accurate_rnd+full_chroma_int" : string.Empty);
         var matris = InputMatrix(media);
-        if (!media.IsHdr && media.ColorPrimaries is "bt2020" or "smpte432")
+        if (SdrRenkUyarisi(a, media) is { } uyari) throw new InvalidOperationException(uyari);
+        if (!media.IsHdr && media.ColorTransfer is "smpte428" or "bt1361e")
+        {
+            var trc = media.ColorTransfer == "smpte428" ? 17 : 12;
+            var giris = media.ColorSpaceUnknown ? matris : media.ColorSpace == "bt2020nc" ? "bt2020" : media.ColorSpace;
+            var primer = media.ColorPrimaries is null or "unknown" or "unspecified" ? "bt709" : media.ColorPrimaries;
+            var aralik = media.ColorRange == "pc" ? "pc" : "tv";
+            filters.Add($"scale=iw:ih:in_color_matrix={giris}:in_range={aralik}:in_primaries={primer}:in_transfer={trc}:out_color_matrix=bt709:out_range=tv:out_primaries=bt709:out_transfer=bt709,format=yuv444p12le");
+            matris = "bt709";
+        }
+        else if (!media.IsHdr && media.ColorPrimaries is "bt2020" or "smpte432")
         {
             // Primerleri ilk ölçeklemeden önce, özgün matris ve aktarım bilgisiyle dönüştür.
             var giris = media.ColorSpaceUnknown ? (matris == "bt709" ? "bt709" : "smpte170m") : media.ColorSpace;
@@ -2371,6 +2381,14 @@ public static class ArgsBuilder
 
         var matris = InputMatrix(m) == "auto" ? m.ColorSpace : InputMatrix(m);
         return matris is not (null or "" or "bt709" or "gbr" or "rgb");
+    }
+
+    internal static string? SdrRenkUyarisi(ProfilAyarlari a, MediaInfo? m)
+    {
+        if (m is null || m.IsHdr || a.Video.Kodlayici == VideoKodlayici.Kopyala) return null;
+        var tanim = m.ColorSpace == "bt2020c" ? m.ColorSpace :
+            m.ColorTransfer is "log100" or "log316" ? m.ColorTransfer : null;
+        return tanim is null ? null : $"Kaynağın ‘{tanim}’ renk tanımı gömülü motorda BT.709'a dönüştürülemiyor. Özgün rengi korumak için uygun bir kapta Görüntüyü kopyala seçilebilir.";
     }
 
     public static string InputMatrix(MediaInfo m)

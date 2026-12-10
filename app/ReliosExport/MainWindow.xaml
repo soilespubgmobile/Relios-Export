@@ -504,7 +504,7 @@
 
                                     <StackPanel x:Name="HedefUyumsuz" Margin="0,2,0,8" Visibility="Collapsed">
                                         <TextBlock x:Name="HedefUyarisi" TextWrapping="Wrap" Foreground="{StaticResource Warning}"/>
-                                        <WrapPanel Margin="0,5,0,0">
+                                        <WrapPanel x:Name="HedefIslemleri" Margin="0,5,0,0">
                                             <Button Content="Boyut sınırını kaldır" Style="{StaticResource SecondaryButton}" Click="OnHedefiKaldir" Margin="0,0,5,0"/>
                                             <Button x:Name="HedefKodlayiciDugmesi" Style="{StaticResource SecondaryButton}" Click="OnHedefKodlayici"/>
                                         </WrapPanel>

@@ -351,7 +351,7 @@ internal static partial class BirimKontrol
         Console.WriteLine();
         Console.WriteLine("--- HDR: en parlak yerin ölçümü");
         var olcumKomutu = string.Join(' ', Hdr.OlcumKomutu(Varsayilanlar.TikTok(), HdrKaynak("smpte2084"), "KAYNAK.mov", @"C:\T\h"));
-        Iceriyor("Ölçüm komutu: yalnızca görüntü", olcumKomutu, " -i KAYNAK.mov -map 0:v:0 -an -sn -dn -vf ");
+        Iceriyor("Ölçüm komutu: yalnızca görüntü", olcumKomutu, " -i KAYNAK.mov -map 0:V:0 -an -sn -dn -vf ");
         Iceriyor("Ölçüm komutu: doğrusal ışık",
             olcumKomutu,
             "-vf scale=in_color_matrix=bt2020:in_range=tv:flags=lanczos+accurate_rnd+full_chroma_int,format=gbrpf32le,"

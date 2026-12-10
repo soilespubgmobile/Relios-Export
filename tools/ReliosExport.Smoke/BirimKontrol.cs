@@ -1395,7 +1395,7 @@ internal static partial class BirimKontrol
             " " + string.Join(' ', ArgsBuilder.Olustur(a, m, "KAYNAK.mp4", ses, "CIKTI.mov", "GECIS", olcum).Gecisler[0]) + " ";
         var tt = Varsayilanlar.TikTok();
         var k = Komut(tt, Video(6, 6), harici);
-        Iceriyor("TikTok + harici ses", k, " -i KAYNAK.mp4 -i SES.wav -map 0:v:0 -map 1:a:0 ");
+        Iceriyor("TikTok + harici ses", k, " -i KAYNAK.mp4 -i SES.wav -map 0:V:0 -map 1:a:0 ");
         Iceriyor("TikTok + harici ses: videonun süresine tam (kısaysa sessizlik, uzunsa kesilir)", k,
             " -af aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
         Icermiyor("TikTok + harici ses: süre belli, -shortest yok (son AAC karesini keserdi)", k, "-shortest");
@@ -2274,7 +2274,7 @@ internal static partial class BirimKontrol
         Iceriyor("CapCut: kaynak 1080x1920 60 fps High@4.2: profil yine Main, seviye 4.2",
             Komut(cc, Kaynak(1080, 1920, 60, "High", 42)).Son, " -profile:v main -level:v 4.2 ");
         Kontrol("CapCut: tahmini boyut (60 sn, sabit 34375 + AAC 192)", "tahmini 259 MB",
-            BoyutTahmini.Hesapla(cc, Kaynak(1080, 1920, 60, "High", 42) with { DurationSeconds = 60 },
+            BoyutTahmini.Hesapla(cc, Kaynak(1080, 1920, 60, "High", 42) with { DurationSeconds = 60, VideoSuresi = 60 },
                 ArgsBuilder.SesSec(cc.Ses, Kaynak(1080, 1920, 60, "High", 42), "KAYNAK.mp4"))?.Metin ?? "yok");
         var ccx = Bul("capcut");
         ccx.Video.Kodlayici = VideoKodlayici.X264;

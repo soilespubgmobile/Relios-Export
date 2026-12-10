@@ -31,7 +31,7 @@ public static class BoyutTahmini
         }
 
         var sesKbps = SesBitHizi(a.Ses, ses);
-        var kbit = (video.Kbps + sesKbps) * m.DurationSeconds;
+        var kbit = video.Kbps * VideoSuresi(m) + sesKbps * SesSuresi(a, m, ses);
         if (video.Tur == TahminTuru.EnCok && TamponPayi(a, m) is { } pay)
         {
             // Üst sınırda kodlayıcının tamponu da sayılır: video başında tampondaki bitleri harcayabilir, kısa
@@ -40,6 +40,16 @@ public static class BoyutTahmini
         }
 
         return new BoyutTahmin((long)Math.Round(kbit * 1000.0 / 8), video.Tur);
+    }
+
+    internal static double VideoSuresi(MediaInfo m) => m.VideoSuresi > 0 ? m.VideoSuresi : m.DurationSeconds;
+
+    internal static double SesSuresi(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
+    {
+        if (ses.Tur == SesSecimTuru.Yok) return 0;
+        if (ses.Tur == SesSecimTuru.Video && a.Ses.Gecikme == 0 &&
+            m.SesAkislari.ElementAtOrDefault(ses.Iz) is { Sure: > 0 } iz) return iz.Sure;
+        return ArgsBuilder.SesSuresi(m, ses);
     }
 
     /// <summary>

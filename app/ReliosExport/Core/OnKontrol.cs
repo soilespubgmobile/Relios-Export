@@ -30,6 +30,7 @@ public sealed class OnKontrol
         Action<string>? bilgi, Action<string>? not, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (ArgsBuilder.SdrRenkUyarisi(a, m) is { } uyari) throw new InvalidOperationException(uyari);
         KlasoruDene(klasor);
 
         if (ses.Dosya is { } yol && await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, yol, ct) is null)

@@ -489,8 +489,12 @@ public partial class MainWindow : Window
             ? VideoCiktisi.HedefCakismaUyarisi(_ayarlar, null)
             : _files.Where(f => tekrar || f.State != ItemState.Done)
                 .Select(f => VideoCiktisi.HedefCakismaUyarisi(_ayarlar, f.Medya)).FirstOrDefault(u => u != null);
-        bool uyumsuz = uyari != null;
-        HedefUyarisi.Text = uyari ?? "";
+        var renkUyarisi = _ayarlar == null ? null : _files.Where(f => tekrar || f.State != ItemState.Done)
+            .Select(f => ArgsBuilder.SdrRenkUyarisi(_ayarlar, f.Medya) is { } mesaj ? f.ListeAdi + " · " + mesaj : null)
+            .FirstOrDefault(mesaj => mesaj != null);
+        bool uyumsuz = uyari != null || renkUyarisi != null;
+        HedefIslemleri.Visibility = uyari != null ? Visibility.Visible : Visibility.Collapsed;
+        HedefUyarisi.Text = uyari ?? renkUyarisi ?? "";
         HedefKodlayiciDugmesi.Content = _ayarlar?.Video.Kodlayici == VideoKodlayici.Kopyala ? "Kodlayıcı seç…"
             : _ayarlar != null && VideoCiktisi.HedefEkKalite(_ayarlar.Video) != null ? "Ek parametreleri düzenle…" : "Bit hızıyla kodla";
         HedefUyumsuz.Visibility = uyumsuz ? Visibility.Visible : Visibility.Collapsed;
@@ -1410,6 +1414,11 @@ public partial class MainWindow : Window
             TekrarIslenecekMi ? _files.ToList() : _files.Where(f => f.State != ItemState.Done).ToList();
         if (!_ffmpegOk || queue.Count == 0)
         {
+            return;
+        }
+        if (queue.Select(f => ArgsBuilder.SdrRenkUyarisi(_ayarlar, f.Medya)).FirstOrDefault(u => u != null) is { } renkUyarisi)
+        {
+            StatusText.Text = renkUyarisi;
             return;
         }
         if (queue.Select(f => VideoCiktisi.HedefCakismaUyarisi(_ayarlar, f.Medya)).FirstOrDefault(u => u != null) is { } uyari)

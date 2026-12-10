@@ -38,7 +38,7 @@ public partial class KarePenceresi : Window
 
     private static async Task<double[]> KareZamanlari(string yol, CancellationToken ct)
     {
-        var json = await MediaProbe.RunProbeAsync(Tools.Ffprobe, ["-v","error","-select_streams","v:0","-show_frames",
+        var json = await MediaProbe.RunProbeAsync(Tools.Ffprobe, ["-v","error","-select_streams","V:0","-show_frames",
             "-show_entries","frame=best_effort_timestamp_time","-of","json",yol], ct);
         using var doc = JsonDocument.Parse(json);
         var zamanlar = new List<double>();
@@ -63,7 +63,7 @@ public partial class KarePenceresi : Window
     private async Task<BitmapSource> Oku(string yol, string ad, int kare)
     {
         var png = Path.Combine(_klasor, "incele-" + ad + ".png");
-        await FfmpegRunner.RunAsync(["-hide_banner","-nostdin","-loglevel","error","-y","-i",yol,"-map","0:v:0","-an",
+        await FfmpegRunner.RunAsync(["-hide_banner","-nostdin","-loglevel","error","-y","-i",yol,"-map","0:V:0","-an",
             "-vf",$"select=eq(n\\,{kare})","-frames:v","1","-fps_mode","passthrough","-pix_fmt","rgb48be","-c:v","png","-threads:v","1",
             "-f","image2","-update","1",png], 0, null, _iptal.Token);
         using var f = File.OpenRead(png);
