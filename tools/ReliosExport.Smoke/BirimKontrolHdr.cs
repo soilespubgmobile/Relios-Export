@@ -297,13 +297,13 @@ internal static partial class BirimKontrol
                  {
                      ("etiketsiz SD (BT.601 kabul edilir) · 4:2:0: 0.16.1'deki gibi", sd, null, "flags=lanczos:in_color_matrix=bt601:"),
                      ("BT.601 etiketli · 4:2:0: 0.16.1'deki gibi", sd601, null, "flags=lanczos:in_color_matrix=auto:"),
-                     ("SDR BT.2020 10 bit · 4:2:0: 0.16.1'deki gibi", sdr2020, null, "flags=lanczos:in_color_matrix=auto:"),
-                     ("SDR BT.2020 10 bit · High 10 (4:2:0, 10 bit): 0.16.1'deki gibi", sdr2020, X264Profil("high10"), "flags=lanczos:in_color_matrix=auto:"),
+                     ("SDR BT.2020 10 bit · 4:2:0: primer dönüşümünden sonra BT.709", sdr2020, null, "flags=lanczos:in_color_matrix=bt709:"),
+                     ("SDR BT.2020 10 bit · High 10 (4:2:0, 10 bit): primer dönüşümünden sonra BT.709", sdr2020, X264Profil("high10"), "flags=lanczos:in_color_matrix=bt709:"),
                      ("BT.601 etiketli · High 4:2:2: 0.16.1'deki gibi", sd601, X264Profil("high422"), "flags=lanczos:in_color_matrix=auto:"),
                      ("BT.601 etiketli · NVENC 4:2:0: 0.16.1'deki gibi", sd601, nvenc420, "flags=lanczos:in_color_matrix=auto:"),
                      ("etiketsiz SD · x264 High 4:4:4: tam çözünürlüklü renk", sd, X264Profil("high444"), $"flags=lanczos{Tam}:in_color_matrix=bt601:"),
                      ("BT.601 etiketli · x264 High 4:4:4: tam çözünürlüklü renk", sd601, X264Profil("high444"), $"flags=lanczos{Tam}:in_color_matrix=auto:"),
-                     ("SDR BT.2020 10 bit · x264 High 4:4:4: tam çözünürlüklü renk", sdr2020, X264Profil("high444"), $"flags=lanczos{Tam}:in_color_matrix=auto:"),
+                     ("SDR BT.2020 10 bit · x264 High 4:4:4: tam çözünürlüklü renk", sdr2020, X264Profil("high444"), $"flags=lanczos{Tam}:in_color_matrix=bt709:"),
                      ("BT.601 etiketli · NVENC High 4:4:4: tam çözünürlüklü renk", sd601, nvenc444, $"flags=lanczos{Tam}:in_color_matrix=auto:"),
                      ("etiketsiz HD (BT.709 kabul edilir: dönüşmez)", hd, null, "flags=lanczos:in_color_matrix=bt709:"),
                      ("etiketsiz HD · High 4:4:4 (dönüşmez)", hd, X264Profil("high444"), "flags=lanczos:in_color_matrix=bt709:"),
@@ -316,6 +316,8 @@ internal static partial class BirimKontrol
             Iceriyor("Matris dönüşümü: " + ad, Vf(kaynak, ayar), beklenen);
         }
 
+        Iceriyor("Geniş gamutlu SDR kaynak ölçeklemeden önce BT.709 olur", Vf(sdr2020),
+            "colorspace=all=bt709:range=tv:ispace=bt2020nc:irange=tv:iprimaries=bt2020");
         // 4:2:0 çıktıda 0.16.1'in zinciri (bütün süzgeç dizisi; 0.17.0'da "+full_chroma_int" vardı).
         Kontrol("Matris dönüşümü: etiketsiz SD · 4:2:0 süzgeç dizisi 0.16.1'inkiyle aynı",
             "scale=trunc(iw*sar/2)*2:trunc(ih/2)*2:flags=lanczos:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
