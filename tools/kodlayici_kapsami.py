@@ -212,7 +212,7 @@ def dene(args):
             temel = ['Video.Kodlayici='+codec]
             bir(codec,'Video.Kodlayici',codec,temel)
             for mb in ('0','1'):
-                ret = 'Hedef boyut için' if codec == 'Kopyala' and mb == '1' else None
+                ret = 'Görüntü kopyalanırken hedef boyut uygulanamaz.' if codec == 'Kopyala' and mb == '1' else None
                 bir(codec,'Video.HedefMb',mb,temel+['Video.HedefMb='+mb],ret=ret)
             kayipsiz = {
                 'X264': ['Video.X264.Profil=high444', 'Video.X264.Mod=SabitQp', 'Video.X264.Qp=0'],
