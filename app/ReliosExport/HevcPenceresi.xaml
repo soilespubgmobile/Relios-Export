@@ -203,7 +203,7 @@
                         </DockPanel>
                         <DockPanel Style="{StaticResource FormSatiri}">
                             <TextBlock Text="Kodlama ağacı birimi (CTU)" Style="{StaticResource PencereEtiketi}"/>
-                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcCtu}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Ctu}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcCtu}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Ctu}" ToolTip="placebo ve CTU 16 birlikte seçildiğinde kare içi ve kareler arası dönüşüm derinliği 3 olur."/>
                         </DockPanel>
                     </StackPanel>
                     <StackPanel x:Name="HevcNvencDetay">

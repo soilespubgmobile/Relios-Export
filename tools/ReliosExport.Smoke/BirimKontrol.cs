@@ -2351,6 +2351,8 @@ internal static partial class BirimKontrol
             Ilk(HataAciklamasi.Metin(new DirectoryNotFoundException("Could not find a part of the path 'Q:\\x'."))));
         Kontrol("Disk dolu (ERROR_DISK_FULL)", "Diskte yer kalmadı. Kayıt yerinde yer açın ya da başka bir kayıt yeri seçin.",
             Ilk(HataAciklamasi.Metin(new IOException("Diskte yeterli alan yok.", unchecked((int)0x80070070)))));
+        foreach (var tur in new[] { "Inter", "Intra" })
+            Iceriyor("x265 CTU " + tur, HataAciklamasi.Bul("moov atom not found\nx265 [error]: QuadtreeTUMaxDepth" + tur) ?? "", "CTU boyutu");
         Kontrol("Başka dosya hatası: ileti olduğu gibi", "kilitli", HataAciklamasi.Metin(new IOException("kilitli")));
         Kontrol("ffmpeg hatası: açıklaması olduğu gibi", "NVENC kullanılamadı", HataAciklamasi.Metin(new FfmpegHatasi("NVENC kullanılamadı", "günlük")));
         Kontrol("NVENC kayıpsız + AQ (ek parametrelerle)",

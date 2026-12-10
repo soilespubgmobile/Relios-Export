@@ -136,7 +136,7 @@
                         </DockPanel>
                         <DockPanel Style="{StaticResource FormSatiri}" IsEnabled="{Binding AgirlikliTahmin, Converter={StaticResource Degil}}">
                             <TextBlock Text="B-kare referans modu" Style="{StaticResource PencereEtiketi}"/>
-                            <ComboBox ItemsSource="{x:Static a:Secenekler.BRefModlari}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding BRefModu}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.BRefModlari}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding BRefModu}" ToolTip="H.264 intra yenileme açıkken B-kareler referans olarak kullanılmaz."/>
                         </DockPanel>
                         <CheckBox Content="Uyarlamalı B-kare (b_adapt)" IsChecked="{Binding UyarlamaliB}" Margin="0,0,0,10"
                                   IsEnabled="{Binding AgirlikliTahmin, Converter={StaticResource Degil}}"/>

@@ -2,6 +2,10 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.3
+
+H.264 NVIDIA kodlamasında intra yenileme açıkken referans B-kare kullanımı devre dışı kalır. B-kare sayısı korunur. x264 kayıpsız kodlamada renk örneklerini korumak için hızlı P atlamayı kapatır ve VBV sınırlarını uygulamaz. x265, `placebo` ile 16 piksellik CTU seçildiğinde desteklenen dönüşüm derinliğini kullanır.
+
 ## 0.23.2
 
 Ayarlar diske yazılamadığında pencere uyarı gösterir. **Yeniden dene** geçerli ayarları tekrar kaydeder. Silinemeyen ön ayar listede kalır. Geçersiz bir profil yedeği seçersen geçerli bir dosya seçinceye kadar **Profili ekle** düğmesi kapanır.

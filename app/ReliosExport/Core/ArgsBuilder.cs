@@ -654,6 +654,7 @@ public static class ArgsBuilder
         var x = a.Video.X264;
         var k = a.AnahtarKare;
         var cbr = x.Mod == X264Modu.Cbr;
+        bool kayipsiz = X264KayipsizMi(a, media);
         var p = new List<string>();
 
         // Profilin sınırları x264'teki gibi her ayarın önüne geçer (x264 --profile: "overrides all other settings").
@@ -719,7 +720,8 @@ public static class ArgsBuilder
         Ekle("cqm", main && x.Cqm is { } cqm && !string.Equals(cqm, "flat", StringComparison.OrdinalIgnoreCase) ? null : x.Cqm);
         Ekle("deadzone-inter", x.OluBolgeInter);
         Ekle("deadzone-intra", x.OluBolgeIntra);
-        Ekle("fast-pskip", x.HizliPAtlama);
+        // Kayıpsız 4:4:4 kodlamada hızlı P atlama bazı renk örneklerini değiştirebilir.
+        Ekle("fast-pskip", kayipsiz ? false : x.HizliPAtlama);
         Ekle("nr", x.GurultuAzaltma);
         Ekle("dct-decimate", x.DctSeyreltme);
         Ekle("interlaced", x.Gecmeli && !baseline);
@@ -742,7 +744,7 @@ public static class ArgsBuilder
         {
             case X264Modu.Crf:
                 Ekle("crf", crf.ToString("0.##", Inv));
-                if (x.CrfTavani is { } tavan && tavan > crf && !X264KayipsizMi(a, media) && X264Vbv(x).Tampon.HasValue)
+                if (x.CrfTavani is { } tavan && tavan > crf && !kayipsiz && X264Vbv(x).Tampon.HasValue)
                     Ekle("crf-max", tavan.ToString("0.##", Inv));
                 break;
             case X264Modu.SabitQp:
@@ -758,10 +760,13 @@ public static class ArgsBuilder
         Ekle("qpmin", x.QpMin);
         Ekle("qpmax", x.QpMax);
         Ekle("qpstep", x.QpAdim);
-        Ekle("vbv-maxrate", cbr ? x.BitHizi : x.VbvMaks);
-        Ekle("vbv-bufsize", cbr ? x.VbvTampon ?? x.BitHizi * 2 : x.VbvTampon);
-        Ekle("nal-hrd", cbr ? "cbr" : x.NalHrd);
-        Ekle("filler", cbr || x.Dolgu);
+        if (!kayipsiz)
+        {
+            Ekle("vbv-maxrate", cbr ? x.BitHizi : x.VbvMaks);
+            Ekle("vbv-bufsize", cbr ? x.VbvTampon ?? x.BitHizi * 2 : x.VbvTampon);
+            Ekle("nal-hrd", cbr ? "cbr" : x.NalHrd);
+            Ekle("filler", cbr || x.Dolgu);
+        }
         if (x.IpOrani is { } ip)
         {
             p.Add("ipratio=" + Iki(ip));
@@ -813,7 +818,7 @@ public static class ArgsBuilder
             p.Add("qblur=" + Iki(qb));
         }
 
-        if (x.VbvBaslangic is { } vi)
+        if (!kayipsiz && x.VbvBaslangic is { } vi)
         {
             p.Add("vbv-init=" + Iki(vi));
         }
@@ -835,7 +840,13 @@ public static class ArgsBuilder
 
         if (!string.IsNullOrWhiteSpace(x.EkParametreler))
         {
-            p.Add(x.EkParametreler.Trim().Trim(':'));
+            foreach (var ek in x.EkParametreler.Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                string ad = ek.Split('=', 2)[0].Trim().Replace('_', '-').ToLowerInvariant();
+                if (kayipsiz && ad is ("vbv-maxrate" or "vbv-bufsize" or "vbv-init" or "nal-hrd" or "filler" or "fast-pskip" or "no-fast-pskip"))
+                    continue;
+                p.Add(ek);
+            }
         }
 
         return p;
@@ -1353,7 +1364,7 @@ public static class ArgsBuilder
 
         var (w, h) = CiktiBoyutu(a, media);
         var fps = CiktiKareHizi(a, media);
-        var (vbvMaks, vbvTampon) = X264Vbv(x);
+        var (vbvMaks, vbvTampon) = X264KayipsizMi(a, media) ? (null, null) : X264Vbv(x);
         var gerekli = H264Seviye.EnAz(
             w, h, fps, vbvMaks, vbvTampon, X264Dpb(x, AnahtarKareHesabi.Aralik(a.AnahtarKare, fps).EnBuyuk, media),
             high: X264HighYazilirMi(x, media));
@@ -1696,6 +1707,18 @@ public static class ArgsBuilder
         if (!string.IsNullOrWhiteSpace(n.EkParametreler))
         {
             args.AddRange(n.EkParametreler.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+
+        // Son geçerli seçenek FFmpeg'de önceliklidir. B-kare sayısını koru ancak
+        // intra yenilemeyle referans B-kareyi birleştirme (RTX'te bozuk dilimler üretir).
+        int intra = args.FindLastIndex(s => s is "-intra-refresh" or "-intra-refresh:v" or "-intra-refresh:v:0" or "-intra-refresh:0");
+        if (intra >= 0 && intra + 1 < args.Count && args[intra + 1].ToLowerInvariant() is "1" or "true" or "yes" or "on")
+        {
+            // Tek video akışını hedefleyen ek parametreler de aynı kurala tabidir.
+            for (int i = args.Count - 2; i >= 0; i--)
+                if (args[i] is "-b_ref_mode" or "-b_ref_mode:v" or "-b_ref_mode:v:0" or "-b_ref_mode:0")
+                    args.RemoveRange(i, 2);
+            args.AddRange(["-b_ref_mode", "disabled"]);
         }
     }
 

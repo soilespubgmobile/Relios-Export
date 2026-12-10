@@ -3,7 +3,7 @@ name: Relios Export (uygulama)
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'codex/export-0.18.0', 'codex/export-0.19.0', 'codex/export-0.19.1', 'codex/export-0.19.2', 'codex/export-0.19.3', 'codex/export-0.20.0', 'codex/export-0.21.0', 'codex/export-0.22.0', 'codex/export-0.23.0', 'codex/export-0.23.1', 'codex/export-0.23.2']
+    branches: [main, 'codex/export-0.18.0', 'codex/export-0.19.0', 'codex/export-0.19.1', 'codex/export-0.19.2', 'codex/export-0.19.3', 'codex/export-0.20.0', 'codex/export-0.21.0', 'codex/export-0.22.0', 'codex/export-0.23.0', 'codex/export-0.23.1', 'codex/export-0.23.2', 'codex/export-0.23.3']
     paths:
       - 'app/**'
       - 'tools/**'
@@ -89,6 +89,17 @@ jobs:
           & ./smoke/ReliosExport.Smoke.exe --birim-kontrol
           if ($LASTEXITCODE -ne 0) {exit 1}
           ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall
+
+      - name: x264 ve x265 gerçek çıktı, H.264 NVENC komut regresyonları
+        run: python tools/kodlayici_regresyonlari.py --smoke smoke/ReliosExport.Smoke.exe --out codec-regression
+
+      - name: Kodlayıcı regresyon sonuçları
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kodlayici-regresyonlari
+          path: codec-regression/regresyon.json
+          if-no-files-found: warn
 
       - name: Tek exe kontrolu
         run: |

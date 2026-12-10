@@ -58,6 +58,8 @@ public static class HataAciklamasi
             "FDK AAC bu birleşimi kabul etmedi: profil, bit hızı, örnekleme hızı ve kanal sayısı birbirine uymuyor (ör. HE-AAC için bit hızı çok yüksek)."),
         (["Incomplete MB-tree stats file", "stats file", "ratecontrol_init: can't open stats file"],
             "Çok geçişli x264'te geçiş dosyası okunamadı. Bir kez daha deneyin; sürerse tek geçişli (CRF) kullanın."),
+        (["QuadtreeTUMaxDepthInter", "QuadtreeTUMaxDepthIntra"],
+            "x265 seçilen CTU boyutu ile dönüşüm derinliğini birlikte kullanamadı. CTU için ön ayar değerini seçin."),
         (["moov atom not found", "Invalid data found when processing input", "could not find codec parameters"],
             "Video dosyası okunamadı: bozuk, yarım kopyalanmış ya da desteklenmeyen bir dosya."),
         (["No such file or directory"],

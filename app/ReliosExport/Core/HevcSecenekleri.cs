@@ -161,6 +161,12 @@ internal static class HevcSecenekleri
             Param("wpp", x.Wpp);
             Param("frame-threads", x.IsParcacigi);
             Param("ctu", x.Ctu);
+            // CTU 16 ve en küçük TU 4 için her iki dönüşüm ağacı da en fazla üç düzeylidir.
+            if (x.OnAyar == "placebo" && x.Ctu == 16)
+            {
+                Param("tu-inter-depth", 3);
+                Param("tu-intra-depth", 3);
+            }
             Param("scenecut", a.AnahtarKare.SahneDegisimi);
             Param("open-gop", a.AnahtarKare.AcikGop);
             if (mod == HevcModu.Kayipsiz) Param("lossless", true);
