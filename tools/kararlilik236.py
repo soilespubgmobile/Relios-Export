@@ -14,6 +14,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--smoke', type=Path, required=True)
 parser.add_argument('--out', type=Path, required=True)
 parser.add_argument('--gpu', action='store_true')
+parser.add_argument('--rtx-kayit', type=Path, help='Aynı senaryoları fiziksel RTX çıktıları üzerinde tekrar ölç')
 options = parser.parse_args()
 app = options.smoke.resolve()
 out = options.out.resolve()
@@ -28,6 +29,10 @@ base = ['Video.BoyutSecimi=kaynak', 'Video.KareHiziSecimi=kaynak', 'Video.Kap=Mp
         'Ses.OrnekHizi=48000', 'Ses.Esitleme=false', 'Ses.Sinirlayici=false']
 pcm = ['Video.Kap=Mov', 'Ses.Kodlayici=Wav', 'Ses.WavBit=Bit24']
 rows = []
+recorded = {}
+if options.rtx_kayit:
+    recorded = {(r['test'], r['codec']): r for r in json.loads(
+        (options.rtx_kayit / 'sonuc.json').read_text(encoding='utf8')) if r.get('sha256')}
 
 
 def run(*args):
@@ -80,20 +85,23 @@ def track_end(p):
 
 
 def check(name, codec, source, settings, verify, *, external=None, command=False, conflict=False):
+    if options.rtx_kayit and (codec not in ('Nvenc', 'HevcNvenc') or command or conflict):
+        return
     folder = out / (name + '-' + codec)
     folder.mkdir(exist_ok=True)
     cmd = [app, source, folder, '--profil', 'youtube']
     if external:
         cmd.extend(['--ses', external])
-    for opt in ['Video.Kodlayici=' + codec] + base + settings:
+    for opt in ['Video.Kodlayici=' + codec] + ([] if name.startswith('07-') else base) + settings:
         cmd.extend(['--ayarla', opt])
     if command:
         cmd.extend(['--sadece-komut', '--kodlayici-kontrol'])
     row = dict(test=name, codec=codec)
     try:
-        p = run(*cmd)
-        log = (p.stdout + p.stderr).decode('utf8', 'replace')
-        (folder / 'test.log').write_text(log, encoding='utf8')
+        if not options.rtx_kayit:
+            p = run(*cmd)
+            log = (p.stdout + p.stderr).decode('utf8', 'replace')
+            (folder / 'test.log').write_text(log, encoding='utf8')
         if conflict:
             assert p.returncode != 0 and 'birlikte kullanılamaz' in log and not list(folder.glob('*.mp4')), log[-500:]
             result = 'başlamadan uyarı'
@@ -102,16 +110,21 @@ def check(name, codec, source, settings, verify, *, external=None, command=False
             cmdline = json.loads(next(s.split('=', 1)[1] for s in log.splitlines() if s.startswith('KODLAYICI_JSON=')))
             result = verify(cmdline)
         else:
-            assert p.returncode == 0, log[-750:]
-            files = [f for f in folder.iterdir() if f.suffix.lower() in ('.mov', '.mp4')]
-            assert len(files) == 1, files
-            file = files[0]
+            if options.rtx_kayit:
+                proof = recorded[name, codec]
+                file = options.rtx_kayit / proof['file']
+                equal(hashlib.sha256(file.read_bytes()).hexdigest(), proof['sha256'])
+            else:
+                assert p.returncode == 0, log[-750:]
+                files = [f for f in folder.iterdir() if f.suffix.lower() in ('.mov', '.mp4')]
+                assert len(files) == 1, files
+                file = files[0]
             errors = run(ff, '-nostdin', '-v', 'error', '-xerror', '-err_detect', 'explode', '-i', file, '-map', '0:v:0',
                          '-map', '0:a?', '-fps_mode:v', 'passthrough', '-enc_time_base:v', 'demux', '-f', 'null', '-')
             assert not errors.returncode and not errors.stderr.strip(), errors.stderr
             result = verify(file)
             if codec in ('Nvenc', 'HevcNvenc'):
-                row.update(file=str(file.relative_to(out)), sha256=hashlib.sha256(file.read_bytes()).hexdigest())
+                row.update(file=str(file.relative_to(options.rtx_kayit or out)), sha256=hashlib.sha256(file.read_bytes()).hexdigest())
         row.update(ok=True, observed=result)
     except Exception as e:
         row.update(ok=False, error=str(e))
@@ -173,11 +186,12 @@ def nv_level(x):
 
 def low_gop(x):
     g = int(x[x.index('-g')+1])
-    assert g >= 5, g
+    b = int(x[x.index('-bf')+1]) if '-bf' in x else 4
+    assert g > b, (g,b)
     return g
 
 
-encoders = ['X264', 'X265'] + (['Nvenc', 'HevcNvenc'] if options.gpu else [])
+encoders = ['Nvenc', 'HevcNvenc'] if options.rtx_kayit else ['X264', 'X265'] + (['Nvenc', 'HevcNvenc'] if options.gpu else [])
 with tempfile.TemporaryDirectory(prefix='relios-isimsiniri-') as temp:
     long_source = Path(temp) / ('k'*235 + '.mp4')
     shutil.copyfile(fixtures / 'v01_h264_320x180_30.mp4', long_source)
@@ -214,7 +228,7 @@ for sample in ('B0.mp4','B3.mp4','B3-rtx.mp4'):
 for c, value in [('X264','vbv-maxrate=8000:vbv-bufsize=8000:bitrate=8000'),('Nvenc','-rc constqp -qp 18'),
                  ('Nvenc','-rc:v constqp -qp:v 0'),('Nvenc','-maxrate 8M -b:v 8M')]:
     check('10-hedef-'+str(len(rows)),c,fixtures/'hedef-12sn.mkv',['Video.HedefMb=2',f'Video.{c}.EkParametreler={value}'],None,conflict=True)
-if not options.gpu:
+if not options.gpu and not options.rtx_kayit:
     check('06-komut','Nvenc',samples/'B0.mp4',['Video.Nvenc.Seviye=kaynak'],nv_level,command=True)
     for c in ('Nvenc','HevcNvenc'):
         check('07-komut',c,samples/'d1.mp4',[],low_gop,command=True)
