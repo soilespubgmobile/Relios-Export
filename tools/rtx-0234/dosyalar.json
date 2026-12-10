@@ -1,0 +1,38 @@
+[
+  {
+    "id": "nvenc-ek-acik",
+    "sha256": "5200b93d649f82c5489fd0d75d22b773333a02e5ea11c72620b4b29613b3ca7b"
+  },
+  {
+    "id": "nvenc-ek-kapali",
+    "sha256": "d1989495bd20147edcd1222309ccc350b21340dd0f0582371d19dfa1f60e3ead"
+  },
+  {
+    "id": "nvenc-ek-normal",
+    "sha256": "00dcc4c828b8ba9f3f4a69c08fb405ffb09270ad0fcf19b4449fb0dd6d96ac4e"
+  },
+  {
+    "id": "nvenc-ek-arti",
+    "sha256": "6e8d9ba6c4b5528438bf574619ec2a5b16e892158c1629b5cfb766979af922f9"
+  },
+  {
+    "id": "nvenc-ek-buyuk-v",
+    "sha256": "793caf3187339d72f1f70f0963dc4d23201b2a869e438f892bdeb1155a69bb00"
+  },
+  {
+    "id": "nvenc-ek-enabled",
+    "sha256": "803a1c30e6981b18a0601eca2925a47bb2452ab9fe3844dc2395fa2300b8afcf"
+  },
+  {
+    "id": "nvenc-ek-son-kapali",
+    "sha256": "799f87013954ba818de6cfbeb23fc8dd2dea189703e3c88e1ebb58b6e484be2b"
+  },
+  {
+    "id": "eski-arti",
+    "sha256": "08929b57a59766d320cba79954e2cbe6d077b2953f813d64b42771b1cc4ebe9e"
+  },
+  {
+    "id": "eski-buyuk-v",
+    "sha256": "c9b4e16ab2e5ba8850232efab7fe895e871d42614a2ff060c2d0a2c6787ddbc2"
+  }
+]

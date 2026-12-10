@@ -1,0 +1,42 @@
+[
+  {
+    "id": "nvenc030",
+    "message": "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+    "driver": "[h264_nvenc @ 0000026d18697980] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1"
+  },
+  {
+    "id": "nvenc036",
+    "message": "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+    "driver": "[h264_nvenc @ 0000013ee1873b80] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1"
+  },
+  {
+    "id": "nvenc047",
+    "message": "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+    "driver": "[h264_nvenc @ 00000191c20e0900] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1"
+  },
+  {
+    "id": "nvenc094",
+    "message": "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+    "driver": "[h264_nvenc @ 000001b01e0e17c0] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1"
+  },
+  {
+    "id": "nvenc134",
+    "message": "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+    "driver": "[h264_nvenc @ 000001fa1e0d4740] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1"
+  },
+  {
+    "id": "nvenc168",
+    "message": "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+    "driver": "[h264_nvenc @ 000001cbea8b2a00] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1"
+  },
+  {
+    "id": "nvenc183",
+    "message": "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+    "driver": "[h264_nvenc @ 0000019111210900] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1"
+  },
+  {
+    "id": "nvenc249",
+    "message": "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+    "driver": "[h264_nvenc @ 000001c077290740] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1"
+  }
+]
