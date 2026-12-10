@@ -2,6 +2,12 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.7
+
+MKV kaynakta geç başlayan görüntünün süresi ve kaynak kare hızındaki son karenin gösterim bitişi korunur. MP4 kapak resmi, asıl görüntü izinden ayrılır. Hedef boyut hesabı videonun süresini ve seçilen sesin çıktıdaki süresini kullanır.
+
+Eksik SDR renk bilgileri karelerden tamamlanır. BT.1361 ve SMPTE 428 aktarımları BT.709’a dönüştürülür. Gömülü motorun dönüştüremediği log100, log316 ve BT.2020 sabit parlaklık tanımları için Başlat öncesinde açıklama gösterilir.
+
 ## 0.23.5
 
 H.264 işlemci ve NVIDIA kodlamasında “Kaynakla aynı” seçeneği, değişken kare hızlı kaydın gösterim zamanlarını tek ve çok geçişli kodlamada korur. Hedef boyutu ile etkin x264 ek parametresi `qp` veya `crf` çakıştığında Başlat düğmesi kapanır. Uyarıdan ek parametreleri düzenleyebilir veya boyut sınırını kaldırabilirsin.

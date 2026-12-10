@@ -392,7 +392,10 @@ public static class ArgsBuilder
 
         if (sonGecis && media.SonKareZamani is double son)
         {
-            var sure = string.Create(Inv, $"setts=pts=PTS:dts=DTS:duration=if(eq(PTS\\,round({son:R}/TB))\\,max(1\\,round({media.VideoSunumSonu:R}/TB)-PTS)\\,DURATION)");
+            // Yeniden sıralanan paketin DTS aralığı, kendisinden sonraki görüntü süresinden uzun olabilir.
+            // Hiçbir paketin gösterimi kaynak izinin sonunu aşmamalı.
+            var kalan = string.Create(Inv, $"max(1\\,round({media.VideoSunumSonu:R}/TB)-PTS)");
+            var sure = string.Create(Inv, $"setts=pts=PTS:dts=DTS:duration=if(eq(PTS\\,round({son:R}/TB))\\,{kalan}\\,min(DURATION\\,{kalan}))");
             int bsf = args.IndexOf("-bsf:v");
             if (bsf < 0) args.AddRange(["-bsf:v", sure]);
             else args[bsf + 1] += "," + sure;

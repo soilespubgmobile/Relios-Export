@@ -118,6 +118,8 @@ def test(args):
             one(n,n+'.mkv',c)
         for n,f in [('son-vfr','vfr-mkv.mkv'),('son-bekle','bekle.mkv')]:
             one(n,f,c,['Ses.Kaynak=Sessiz'])
+        for b in (0, 1, 2, 3, 4):
+            one('son-seyrek-b'+str(b),'seyrek.mkv',c,['Ses.Kaynak=Sessiz',f'Video.{c}.BKare={b}'])
         one('kapak','kapak-once.mp4',c)
         one('hedef-harici','bir-arti-otuz.mp4',c,['Video.HedefMb=2','Ses.Kodlayici=Wav','Ses.WavBit=Bit24','Ses.Kanal=Stereo','Ses.OrnekHizi=48000'],root/'kararlilik/uzun-ton-5.wav')
         one('hedef-sessiz','bir-arti-300.mp4',c,['Video.HedefMb=1','Ses.Kaynak=Sessiz'])
