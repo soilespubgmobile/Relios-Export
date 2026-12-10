@@ -1,0 +1,44 @@
+name: RTX 5060 Ti gerçek çıktılarını yeniden ölç (0.23.6)
+on:
+  push:
+    branches: ['test/export-0.23.6-rtx']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rtx:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Onaylı bağımsız FFmpeg çözücüsünü hazırla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $id = (Get-Content ffmpeg-build/ONAYLI_DERLEME -Raw).Trim()
+          gh run download $id -R $env:GITHUB_REPOSITORY -D ffart
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $zip = Get-ChildItem -Recurse ffart -Filter *.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath ffx
+          $bin = (Get-ChildItem -Recurse ffx -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName
+          New-Item -ItemType Directory -Force verifier/ffmpeg | Out-Null
+          foreach ($line in Get-Content ffmpeg-build/ONAYLI_SHA256) {
+            if ($line -match '^([0-9a-f]{64})\s+(\S+)$') {
+              $sha = $Matches[1]
+              $name = $Matches[2]
+              if ((Get-FileHash "$bin/$name" -Algorithm SHA256).Hash -ne $sha) { throw $name }
+              Copy-Item "$bin/$name" verifier/ffmpeg/
+            }
+          }
+      - name: RTX çıktılarının SHA-256, kare, ses, geometri ve renk ölçümleri
+        run: |
+          python -m zipfile -e tools/rtx-0236.zip "$env:RUNNER_TEMP/rtx"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -X utf8 tools/kararlilik236.py --smoke verifier/placeholder.exe --rtx-kayit "$env:RUNNER_TEMP/rtx" --out rtx-verify
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rtx-kararlilik236
+          path: rtx-verify/sonuc.json
