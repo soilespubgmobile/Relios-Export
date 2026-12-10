@@ -1,22 +1,22 @@
 [
   {
     "id": "Nvenc-48-0mb",
-    "sha256": "c2dd3a2c4e5b0a6e20559d457f1eb2c6a1629c04ab5b552d77b4292280b5a354"
+    "sha256": "750443512af77078656dcacd91f86f9d686b456e214505aa308a0217dc30e2e1"
   },
   {
     "id": "Nvenc-48-2mb",
-    "sha256": "857f5b55bc36875da37540f1e6751d97b1fac4313a3e8e285aace019aed68e1f"
+    "sha256": "ce88b2cdef762fcca36c4aed18c807d7492863156b4054f21d0c2bda6cc8463f"
   },
   {
     "id": "Nvenc-120-0mb",
-    "sha256": "c6521bc46923b7734ad1d0586bddbc3e88b60543c876756ac638909ac1d871ed"
+    "sha256": "90167fe8065d895edfcabbae085aec6b1ca2fd5b804f14ddd6cadca8cb68b58e"
   },
   {
     "id": "Nvenc-120-2mb",
-    "sha256": "3d8bff0d5b9fe77cc7e38c66f8eba84a426ec0a22251fc62bd826b7632feaac9"
+    "sha256": "a56d1cad575c16c2dafd62aa223f4155d016b2ea09732549dfec48d385e01bf0"
   },
   {
     "id": "Nvenc-sabit30",
-    "sha256": "6ab1e838ad428e41db2099b5aa743d64a9a47e9110507f4d74956a442e5768f7"
+    "sha256": "a2b0440076b1db5859bf4d4577b1273fdc5ef347993e3cefe508bc1466fe3550"
   }
 ]
