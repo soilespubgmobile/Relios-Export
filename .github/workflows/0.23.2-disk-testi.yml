@@ -1,0 +1,99 @@
+name: 0.23.2 gercek disk dolmasi ve pencere kontrolleri
+on:
+  push:
+    branches: ['test/0.23.2-dort-senaryo']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: ga
+      - name: Teslim kaydini ve ana motoru al
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release='61370b8430b0ea2949e760ef8f5a42a7376f2bc1'
+          git fetch --depth=1 origin $release
+          if($LASTEXITCODE){exit 1}
+          git checkout $release -- app tools/build-hevc.sh ffmpeg-build
+          if($LASTEXITCODE){exit 1}
+          $run=(Get-Content ffmpeg-build/ONAYLI_DERLEME -Raw).Trim()
+          gh run download $run -R $env:GITHUB_REPOSITORY -D ffart
+          if($LASTEXITCODE){exit 1}
+          $zip=Get-ChildItem ffart -Recurse -Filter *.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName ffx
+          $dir=(Get-ChildItem ffx -Recurse -Filter ffmpeg.exe |Select-Object -First 1).DirectoryName
+          $null=New-Item -Type Directory app/ReliosExport/ffmpeg -Force
+          $matchesCount=0
+          foreach($line in Get-Content ffmpeg-build/ONAYLI_SHA256){
+            if($line -match '^([a-f0-9]{64})\s+(\S+)$'){
+              $path=Join-Path $dir $Matches[2]
+              if((Get-FileHash -LiteralPath $path).Hash -ne $Matches[1]){throw 'Hash mismatch'}
+              Copy-Item -LiteralPath $path app/ReliosExport/ffmpeg/
+              $matchesCount++
+            }
+          }
+          if($matchesCount -ne 2){throw 'Expected two approved binaries'}
+      - uses: ./.github/actions/hevc-motoru
+      - name: Orijinal uygulamayi ve bagimsiz test surucusunu derle
+        shell: pwsh
+        run: |
+          dotnet publish app/ReliosExport/ReliosExport.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:SourceRevisionId=61370b8430b0ea2949e760ef8f5a42a7376f2bc1 -o compiled
+          if($LASTEXITCODE){exit 1}
+          dotnet build tools/ReleaseChecks -c Release -o hook
+          if($LASTEXITCODE){exit 1}
+      - name: Pencere ve gercek VHD dolmasi
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $lab=New-Item -Type Directory (Join-Path $env:RUNNER_TEMP ([Guid]::NewGuid().ToString('N')))
+          $img=Join-Path $lab 'scratch.vhd'
+          $cmdFile=Join-Path $lab 'create.txt'
+          "create vdisk file=`"$img`" maximum=128 type=fixed" | Set-Content $cmdFile -Encoding ascii
+          diskpart /s $cmdFile
+          if($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $img)){throw 'Cannot create VHD'}
+          try {
+            $disk=Mount-DiskImage -ImagePath $img -PassThru -ErrorAction Stop | Get-Disk
+            if($disk.PartitionStyle -ne 'RAW' -or $disk.Size -gt 135MB -or $disk.IsSystem -or $disk.IsBoot){throw 'Unexpected scratch disk'}
+            $disk | Initialize-Disk -PartitionStyle MBR -PassThru | New-Partition -UseMaximumSize -AssignDriveLetter | Format-Volume -FileSystem NTFS -NewFileSystemLabel ReliosTest -Confirm:$false | Out-Null
+            $part=Get-DiskImage -ImagePath $img | Get-Disk | Get-Partition | Where-Object DriveLetter | Select-Object -Last 1
+            $env:RELIOS_TEST_DISK="$($part.DriveLetter):\"
+            foreach($scenario in 'close','cancel','disk'){
+              $env:RELIOS_CHECK_DIR=(New-Item -Type Directory $scenario).FullName
+              Copy-Item 'compiled/Relios Export.exe' $env:RELIOS_CHECK_DIR
+              if($scenario -ne 'close'){
+                $src=Join-Path $env:RELIOS_CHECK_DIR 'source.mkv'
+                & ./app/ReliosExport/ffmpeg/ffmpeg.exe -v error -f lavfi -i 'testsrc2=s=1280x720:r=30' -f lavfi -i 'sine=sample_rate=48000:frequency=590' -t 20 -pix_fmt yuv420p -c:v libx264 -bf 0 -preset ultrafast -c:a pcm_s16le $src
+                if($LASTEXITCODE){exit 1}
+              }
+              $env:RELIOS_CHECK_MODE=$scenario
+              $env:DOTNET_STARTUP_HOOKS=(Resolve-Path hook/ReleaseChecks.dll).Path
+              $target=Join-Path $env:RELIOS_CHECK_DIR 'Relios Export.exe'
+              $proc=Start-Process $target -WindowStyle Hidden -PassThru
+              if(!$proc.WaitForExit(240000)){ $proc.Kill($true); throw 'Scenario timed out' }
+              Get-Content (Join-Path $scenario 'events.log')
+              if($proc.ExitCode -ne 0){throw "$scenario exit $($proc.ExitCode)"}
+            }
+          } finally {
+            Remove-Item Env:DOTNET_STARTUP_HOOKS -ErrorAction SilentlyContinue
+            if((Get-DiskImage -ImagePath $img).Attached){Dismount-DiskImage -ImagePath $img}
+          }
+      - name: Sonuc dosyalari
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: 0232-senaryo-kayitlari
+          path: |
+            close/events.log
+            cancel/events.log
+            disk/events.log
+            disk/disk-error.txt
+          retention-days: 7
