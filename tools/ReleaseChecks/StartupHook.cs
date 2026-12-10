@@ -200,14 +200,15 @@ public static class StartupHook
         int count=0;TimeSpan elapsed=TimeSpan.Zero;
         while(elapsed.TotalHours<2 || count<36)
         {
-            int batch=count==0?36:Math.Clamp((int)Math.Ceiling((7500-elapsed.TotalSeconds)*count/elapsed.TotalSeconds),1,16);
+            int batch=count==0?72:Math.Clamp((int)Math.Ceiling((7500-elapsed.TotalSeconds)*count/elapsed.TotalSeconds),1,16);
             string[] sources=new string[batch];
             for(int i=0;i<batch;i++)
             {
                 int seq=count+i;
                 sources[i]=Path.Combine(Root,$"clip-{seq+1:000}.mkv");
+                if(File.Exists(sources[i])) continue;
                 await Run(Tool("Ffmpeg"),"-v","error","-nostdin","-stream_loop","-1","-i",Path.Combine(Root,$"base{seq%4}.mkv"),
-                    "-t",(duration+seq%9).ToString(),"-map","0","-c","copy",sources[i]);
+                    "-t",(duration+seq%9+seq/9).ToString(),"-map","0","-c","copy",sources[i]);
             }
             Add(sources);
             await Until(()=>Rows().All(r=>Get(r,"Medya")!=null),180);
