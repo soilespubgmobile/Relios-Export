@@ -10,6 +10,8 @@ Görüntü kopyalama ve hedef boyut birlikte seçildiğinde Video → Kodlayıc�
 
 Kişisel profilin **⋯ → Profili dosyaya kaydet…** komutu güncel ayarlarını, fabrika ayarını ve varsa kişisel varsayılanını yerel bir `.reliosprofil` dosyasına yazar. **＋ Profil ekle → Dosyadan ekle…** ile yeni bir sekmeye yüklenir. A/B sahne başlangıcı saniye, dakika:saniye veya saat:dakika:saniye kabul eder.
 
+Kodlayıcı testleri GitHub’da x264, x265 ve görüntü kopyalama ile dosya üretir. NVIDIA seçeneklerinde üretilen komutları denetler. NVIDIA ekran kartı olan bir bilgisayarda aynı testler `tools/kodlayici_kapsami.py --smoke <Smoke.exe> --sonuc kodlayici.json --gpu` ile gerçek kodlama yapar.
+
 ## 0.21.0
 
 Kayıpsız kodlama ve hedef boyut çakıştığında Video → Kodlayıcı bölümünde birini seçebilirsin. Hedef ve çıktı boyutlarında 1 MB = 1.000.000 bayttır. Sessiz MP4 çıktısı, önceki ses ayarı WAV olsa da MP4 kalır.

@@ -130,6 +130,23 @@ var komutMedya = media.IsHdr
     ? media with { HdrPlani = new HdrPlani("HDR_TABLOLARI", Hdr.VarsayilanTepeNit / Hdr.ReferansBeyaz, false) }
     : media;
 var plan = ArgsBuilder.Olustur(ayarlar, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar, ses), "GECIS", hazirVideo: ayarlar.Video.Hevc ? "HEVC.mp4" : null);
+if (args.Contains("--kodlayici-kontrol"))
+{
+    try
+    {
+        var a = ayarlar.Kopya();
+        var kbps = VideoCiktisi.Butce(a, media, ses);
+        var secenekler = a.Video.Hevc
+            ? HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, media), kbps)
+            : ArgsBuilder.Olustur(a, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(a, ses), "GECIS").Gecisler[^1];
+        Console.WriteLine("KODLAYICI_JSON=" + System.Text.Json.JsonSerializer.Serialize(secenekler));
+    }
+    catch (InvalidOperationException ex)
+    {
+        Console.Error.WriteLine("HATA: " + ex.Message);
+        return 5;
+    }
+}
 for (var g = 0; g < plan.Gecisler.Count; g++)
 {
     var komut = string.Join(' ', plan.Gecisler[g].Select(a =>

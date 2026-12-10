@@ -1,0 +1,32 @@
+name: Kararlı HEVC motoru
+description: Doğrulanmış kaynaklardan çevrimdışı Windows motorunu hazırlar
+runs:
+  using: composite
+  steps:
+    - name: Doğrulanan kaynaklardan derlenen HEVC motorunun önbelleği
+      id: hevc-cache
+      uses: actions/cache/restore@v5
+      with:
+        path: app/ReliosExport/ffmpeg/hevc.exe
+        key: hevc-win64-stable-${{ hashFiles('tools/build-hevc.sh') }}
+
+    - uses: msys2/setup-msys2@v2
+      if: steps.hevc-cache.outputs.cache-hit != 'true'
+      with:
+        msystem: UCRT64
+        update: true
+        install: git make diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf
+
+    - name: Kararlı HEVC motorunu resmî kaynaklarından derle
+      if: steps.hevc-cache.outputs.cache-hit != 'true'
+      shell: msys2 {0}
+      run: |
+        mkdir -p /tmp/relios-hevc "$PWD/app/ReliosExport/ffmpeg"
+        bash tools/build-hevc.sh /tmp/relios-hevc "$PWD/app/ReliosExport/ffmpeg"
+
+    - name: Derlenen HEVC motorunu sonraki deneme için sakla
+      if: steps.hevc-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: app/ReliosExport/ffmpeg/hevc.exe
+        key: ${{ steps.hevc-cache.outputs.cache-primary-key }}
