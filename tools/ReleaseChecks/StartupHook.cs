@@ -63,6 +63,7 @@ public static class StartupHook
                     else if(Mode=="disk") await DiskTest();
                     else if(Mode=="soak") await Soak();
                     else if(Mode=="footage") await TestCaptureQueue();
+                    else if(Mode=="target") await TestSmallTarget();
                     else throw new InvalidOperationException(Mode);
                 }
                 Log("PASS "+Mode);
@@ -190,6 +191,40 @@ public static class StartupHook
         Check(State(row)=="Done","Retry after restoring space succeeded");
         await Verify(src,(string)Get(row,"OutputPath"));
     }
+    static async Task TestSmallTarget()
+    {
+        var src = Path.Combine(Root, "source.mkv");
+        var settings = Get(Win, "KontrolAyarlari");
+        var video = Get(settings, "Video");
+        Set(Get(video, "X264"), "OnAyar", "veryfast");
+        Set(video, "HedefMb", 1);
+        var audio = Get(settings, "Ses");
+        Set(audio, "Kanal", "Stereo");
+        Set(audio, "OrnekHizi", 48000);
+        Add(src);
+        var item = Rows().Single();
+        await Until(() => Get(item, "Medya") != null);
+        await Render(item);
+        string firstState = State(item);
+        Log($"Small target: {firstState} {Get(item, "Status")} {Get(item, "Detail")}");
+        if (firstState == "Done")
+        {
+            var file = (string)Get(item, "OutputPath");
+            Check(new FileInfo(file).Length <= 1_000_000L, "Accepted media within 1 MB");
+            await Verify(src, file);
+        }
+        else
+        {
+            Check(firstState == "Failed" && !Directory.EnumerateFiles(Out).Any(), "Over-limit first attempt left no output");
+        }
+        Set(video, "HedefMb", 2);
+        await Render(item);
+        Check(State(item) == "Done", "Window operational; second request completed");
+        string path = (string)Get(item, "OutputPath");
+        Check(new FileInfo(path).Length <= 2_000_000L, "Second output within 2 MB");
+        await Verify(src, path);
+    }
+
     private sealed record CaptureSource(string Path, double Seconds);
 
     static async Task TestCaptureQueue()
