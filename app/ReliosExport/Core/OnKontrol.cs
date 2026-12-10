@@ -69,16 +69,16 @@ public sealed class OnKontrol
         {
             string motor = Path.Combine(Tools.Folder, "hevc.exe");
             if (!File.Exists(motor)) throw new FileNotFoundException("HEVC motoru bulunamadı.", motor);
-            string ornek = Path.Combine(Path.GetTempPath(), "relios-kontrol-" + Guid.NewGuid().ToString("N") + ".nut");
-            try
-            {
-                await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-f", "lavfi", "-i", kaynak,
-                    "-frames:v", "1", "-c:v", "rawvideo", "-pix_fmt", v.Hevc10Bit ? "yuv420p10le" : "yuv420p", "-f", "nut", ornek], 0, null, ct);
-                await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-y", "-f", "nut", "-i", ornek, "-frames:v", "1",
-                    .. secenekler,
-                    "-movflags", "empty_moov+frag_keyframe", "-f", "mp4", "NUL"], 0, null, ct, motor: motor);
-            }
-            finally { if (File.Exists(ornek)) File.Delete(ornek); }
+            // x265 4.3 iki referans gecikmesi kullanabilir. Üç ardışık PTS ile ilk DTS tanımlı olur.
+            // Test kareleri gerçek kodlama gibi aynı borudan geçer; ham 4K kareler diske yazılmaz.
+            string kare = v.Kodlayici == VideoKodlayici.X265 ? "3" : "1";
+            string[] ham = ["-hide_banner", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", kaynak,
+                "-frames:v", kare, "-c:v", "rawvideo", "-threads:v", "1", "-pix_fmt", v.Hevc10Bit ? "yuv420p10le" : "yuv420p",
+                "-f", "nut", "pipe:1"];
+            string[] kodla = ["-hide_banner", "-nostdin", "-y", "-f", "nut", "-i", "pipe:0",
+                "-fps_mode", "passthrough", "-enc_time_base", "demux", .. secenekler,
+                "-movflags", "empty_moov+frag_keyframe", "-f", "mp4", "NUL"];
+            await VideoCiktisi.HevcBorusundaKodla(ham, kodla, motor, 0, 0, null, ct);
         }
         _denenen.Add(anahtar);
     }

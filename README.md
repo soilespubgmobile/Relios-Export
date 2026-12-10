@@ -10,7 +10,7 @@ Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram v
 
 ## 0.19.2 dışa aktarma ve karşılaştırma
 
-Başlat ön kontrolü, seçilen kodlayıcıyı çıktı boyutu ve kare hızında bir deneme karesiyle açar. H.264 işlemci ve NVIDIA için profil, piksel biçimi ve kodlayıcı ayarları da kullanılır. Aynı kuyrukta etkin ayar veya boyut değiştiğinde deneme tekrarlanır.
+Başlat ön kontrolü, seçilen kodlayıcıyı çıktı boyutu ve kare hızında sınar. x265 için üç test karesi, diğer kodlayıcılar için bir test karesi kullanır. H.264 işlemci ve NVIDIA için profil, piksel biçimi ve kodlayıcı ayarları da kullanılır. Aynı kuyrukta etkin ayar veya boyut değiştiğinde deneme tekrarlanır.
 
 A/B sahne karşılaştırmasında A ve B için aynı kodlayıcıyı seçebilir, her tarafın ayrıntılarını kendi ayar düğmesinden değiştirebilirsin. Kazananı seçmek o kodlayıcının ayarlarını profile uygular. On saniyelik örnek sessiz ve boyut sınırı kapalı hazırlanır. Asıl dışa aktarmanın sesi ve boyut hedefi profilde saklanır.
 

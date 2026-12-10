@@ -74,21 +74,27 @@ internal static class VideoCiktisi
     private static async Task HevcGecisi(ProfilAyarlari a, MediaInfo m, string input, List<string> args,
         string motor, IProgress<double>? progress, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo(Tools.Ffmpeg)
-        {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-        };
         // Filtre ve kaynak çözücü onaylı motorda. NUT borusu kare zamanlarını ve 10 bit örnekleri taşır.
         string[] komut = ["-hide_banner", "-nostdin", "-loglevel", "error", "-i", input, "-map", "0:v:0", "-an",
             "-vf", string.Join(',', ArgsBuilder.VideoFiltreleri(a, m)), "-c:v", "rawvideo", "-threads:v", "1",
             "-fps_mode", "passthrough", "-enc_time_base", "filter", "-f", "nut", "pipe:1"];
+        await HevcBorusundaKodla(komut, args, motor, m.DurationSeconds, Exporter.ToplamKare(m, a), progress, ct);
+    }
+
+    internal static async Task HevcBorusundaKodla(IReadOnlyList<string> komut, IReadOnlyList<string> args, string motor,
+        double sure, double kare, IProgress<double>? progress, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(Tools.Ffmpeg)
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+        };
         foreach (var arg in komut) psi.ArgumentList.Add(arg);
         using var kaynak = Process.Start(psi) ?? throw new IOException("Kaynak video açılamadı.");
         var hata = kaynak.StandardError.ReadToEndAsync();
         try
         {
-            await FfmpegRunner.RunAsync(args, m.DurationSeconds, progress, ct,
-                toplamKare: Exporter.ToplamKare(m, a), motor: motor, girdi: kaynak.StandardOutput.BaseStream);
+            await FfmpegRunner.RunAsync(args, sure, progress, ct,
+                toplamKare: kare, motor: motor, girdi: kaynak.StandardOutput.BaseStream);
             await kaynak.WaitForExitAsync(ct);
             if (kaynak.ExitCode != 0) throw new FfmpegHatasi("HEVC için kaynak görüntü okunamadı. " + await hata, await hata);
         }
