@@ -102,12 +102,13 @@ public partial class OnAyarPenceresi : Window
             }
 
             mevcut.Profil = _profil.Id;
+            mevcut.OzelProfilId = _profil.OzelId;
             mevcut.OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName;
             mevcut.Ayarlar = _simdiki.Kopya();
         }
         else
         {
-            _settings.OnAyarlar.Add(new KayitliOnAyar { Ad = ad, Profil = _profil.Id, OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName, Ayarlar = _simdiki.Kopya() });
+            _settings.OnAyarlar.Add(new KayitliOnAyar { Ad = ad, Profil = _profil.Id, OzelProfilId = _profil.OzelId, OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName, Ayarlar = _simdiki.Kopya() });
         }
 
         _settings.Save();

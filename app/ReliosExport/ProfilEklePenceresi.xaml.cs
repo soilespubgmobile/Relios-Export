@@ -128,6 +128,8 @@ public partial class MainWindow
             return;
         }
         _varsayilanlar.Remove(p);
+        foreach (var item in _files) item.Sonuclar.Remove(p.Kimlik);
+        if (_temizlenen != null) foreach (var item in _temizlenen) item.Sonuclar.Remove(p.Kimlik);
         if (secili)
         {
             var temel = HazirSekme(p.Id);

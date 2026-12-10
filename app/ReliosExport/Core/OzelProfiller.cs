@@ -59,7 +59,8 @@ public sealed partial class AppSettings
         ad = ProfilAdiniDogrula(ad, key);
         var eski = p.Ad;
         if (ad == eski) return profil;
-        var onAyarlar = OnAyarlar.Where(o => o.OzelProfilAdi == eski && o.Profil == p.Temel).ToList();
+        var onAyarlar = OnAyarlar.Where(o => o.OzelProfilId == key ||
+            (o.OzelProfilId == null && o.OzelProfilAdi == eski && o.Profil == p.Temel)).ToList();
         p.Ad = ad;
         foreach (var o in onAyarlar) o.OzelProfilAdi = ad;
         if (KaydetmeyiDene()) return Tanim(key, p);
@@ -81,11 +82,15 @@ public sealed partial class AppSettings
     public bool ProfiliSilmeyiDene(ExportProfile p, bool kuyrukta)
     {
         if (p.OzelId is not { } key || !OzelProfiller.Remove(key, out var silinen)) return false;
+        // Eski ayar dosyalarındaki ön ayar da silinen profile bağlı kalır; aynı adla açılan yeni profile geçmez.
+        var eskiOnAyarlar = OnAyarlar.Where(o => o.OzelProfilId == null && o.OzelProfilAdi == p.DisplayName && o.Profil == p.Id).ToList();
+        foreach (var o in eskiOnAyarlar) o.OzelProfilId = key;
         var eskiPlatform = Platform;
         var eskiKuyrukProfili = SilinenKuyrukProfili;
         if (Platform == key) Platform = p.Id.ToString();
         if (kuyrukta) SilinenKuyrukProfili = key;
         if (KaydetmeyiDene()) return true;
+        foreach (var o in eskiOnAyarlar) o.OzelProfilId = null;
         OzelProfiller.Add(key, silinen);
         Platform = eskiPlatform;
         SilinenKuyrukProfili = eskiKuyrukProfili;

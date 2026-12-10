@@ -13,6 +13,8 @@ public sealed class KayitliOnAyar
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? OzelProfilAdi { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OzelProfilId { get; set; }
     [JsonIgnore]
     public string ProfilEtiketi => OzelProfilAdi ?? Profil.ToString();
 

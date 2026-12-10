@@ -129,7 +129,7 @@ Console.WriteLine($"HDR_KAYNAK={Hdr.Ad(media.HdrAktarimi)} KAREDEN={media.HdrKar
 var komutMedya = media.IsHdr
     ? media with { HdrPlani = new HdrPlani("HDR_TABLOLARI", Hdr.VarsayilanTepeNit / Hdr.ReferansBeyaz, false) }
     : media;
-var plan = ArgsBuilder.Olustur(ayarlar, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar), "GECIS", hazirVideo: ayarlar.Video.Hevc ? "HEVC.mp4" : null);
+var plan = ArgsBuilder.Olustur(ayarlar, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar, ses), "GECIS", hazirVideo: ayarlar.Video.Hevc ? "HEVC.mp4" : null);
 for (var g = 0; g < plan.Gecisler.Count; g++)
 {
     var komut = string.Join(' ', plan.Gecisler[g].Select(a =>

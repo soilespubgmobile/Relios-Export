@@ -285,6 +285,8 @@ public partial class MainWindow : Window
             {
                 CheckTools();
                 HariciSesleriYenile();
+                SonuclariGuncelle();
+                EtiketleriYaz();
             }
         };
 
@@ -348,7 +350,7 @@ public partial class MainWindow : Window
         var id = SelectedProfile.Kimlik;
         if (id != _lastProfile)
         {
-            // Liste seçili platform için dışa aktarılır: önceki platformdaki sonuçlar sıfırlanır.
+            // Yeni profilin kayıtlı sonucu aşağıda AyarlariBagla ile gösterilir.
             foreach (var item in _files)
             {
                 if (!item.KaynakSorunu) item.Reset();
@@ -413,7 +415,7 @@ public partial class MainWindow : Window
         if (!IsBusy)
         {
             // Bütün videolar bittiyse düğme "Tekrar işle" olur: hepsi paneldeki o anki ayarlarla yeniden kodlanır.
-            var tekrar = _files.Count > 0 && _files.All(f => f.State == ItemState.Done || f.AyarFarkli);
+            var tekrar = TekrarIslenecekMi;
             BtnStart.Content = tekrar ? "Tekrar işle" : "Başlat";
             BtnStart.ToolTip = uyumsuz ? "Video → Kodlayıcı bölümünde kayıpsız kodlama veya hedef boyut seç." : tekrar
                 ? "Bütün videoları şu anki ayarlarla yeniden işler. Önceki dosyalar silinmez; yenileri ayrı adla kaydedilir."
@@ -775,7 +777,6 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- aynı adlı ses
 
-    /// <summary>Bekleyen videoların durum satırı: hangi sesin kullanılacağı.</summary>
     private FileItem.IsinGirdisi Girdi(FileItem item, ProfilAyarlari a, string ayarMetni)
     {
         var ses = a.Ses.Kaynak == SesKaynagi.Sessiz ? null : item.ElleSes ??
@@ -791,20 +792,20 @@ public partial class MainWindow : Window
         foreach (var item in _files)
         {
             if (item.KaynakSorunu || !item.Sonuclar.TryGetValue(profil, out var sonuc)) continue;
-            bool ayni = sonuc.Girdi == Girdi(item, _ayarlar, ayar ??= AyarDosyasi.Yaz(_ayarlar)) && File.Exists(sonuc.Cikti);
-            if (ayni)
+            if (File.Exists(sonuc.Cikti))
             {
-                item.AyarFarkli = false;
+                item.AyarFarkli = sonuc.Girdi != Girdi(item, _ayarlar, ayar ??= AyarDosyasi.Yaz(_ayarlar));
                 item.State = ItemState.Done;
                 item.Progress = 1;
                 item.OutputPath = sonuc.Cikti;
-                item.Status = sonuc.Durum;
+                item.Status = item.AyarFarkli ? "Ayarlar veya dosya değişti · Önceki çıktı hazır" : sonuc.Durum;
                 item.Detail = sonuc.Ayrinti;
             }
             else
             {
                 item.Reset();
-                item.AyarFarkli = true;
+                item.AyarFarkli = false;
+                item.Sonuclar.Remove(profil);
             }
         }
         UpdateStartState();
@@ -839,9 +840,6 @@ public partial class MainWindow : Window
                 item.Detail = null;
                 break;
         }
-
-        if (item.AyarFarkli)
-            item.Status = "Ayarlar veya dosya değişti · Yeniden işlemeye hazır" + tahmin;
 
         if (_ayarlar.Video.HedefMb > 0)
             item.Detail = (item.Detail is null ? "" : item.Detail + "\n\n") + "Ses dahil dosya sınırı: " + (_ayarlar.Video.HedefMb * 1_000_000L).ToString("N0", CultureInfo.GetCultureInfo("tr-TR")) + " bayt.";
@@ -893,6 +891,8 @@ public partial class MainWindow : Window
             {
                 var ses = await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, dosya, CancellationToken.None);
                 if (sira != item.IncelemeSirasi) return;
+                if (ses == null && item.ElleSes != null && _ayarlar.Ses.Kaynak != SesKaynagi.Sessiz)
+                    throw new InvalidDataException("Seçilen ses dosyası bulunamadı veya okunabilir ses içermiyor.");
                 item.HariciAkis = ses;
                 item.HariciAkisYolu = dosya;
             }

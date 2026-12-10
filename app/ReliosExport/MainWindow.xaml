@@ -581,7 +581,7 @@
                                         </DockPanel>
                                         <Button Content="Tüm NVENC ayarları…" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" HorizontalAlignment="Left"
                                                 Margin="130,2,0,6" Click="OnNvencAyrintili"/>
-                                        <TextBlock Style="{StaticResource Ipucu}" Margin="130,0,0,6" Visibility="{Binding Kayipsiz, Converter={StaticResource DogruysaGorunur}}"
+                                        <TextBlock x:Name="NvencKayipsizNotu" Style="{StaticResource Ipucu}" Margin="130,0,0,6" Visibility="{Binding Kayipsiz, Converter={StaticResource DogruysaGorunur}}"
                                                    Text="Kayıpsız: görüntü bit bit aynı kalır; kodlama modu, bit hızı ve uyarlamalı niceleme (AQ) kullanılmaz, dosya çok büyük olur. Profil her zaman High 4:4:4 Predictive olur."/>
                                         <TextBlock Style="{StaticResource Ipucu}" Margin="130,0,0,8" Text="NVIDIA ekran kartı ve güncel sürücü gerekir."/>
                                     </StackPanel>

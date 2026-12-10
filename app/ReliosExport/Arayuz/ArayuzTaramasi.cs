@@ -1329,7 +1329,7 @@ internal static class ArayuzTaramasi
             async Task<bool> NotGorunur()
             {
                 var aciklama = Mantiksal(kok).OfType<TextBlock>()
-                    .FirstOrDefault(t => t.Text.StartsWith("Kayıpsız", StringComparison.Ordinal));
+                    .FirstOrDefault(t => t.Name == "NvencKayipsizNotu");
                 if (aciklama is null)
                 {
                     return false;

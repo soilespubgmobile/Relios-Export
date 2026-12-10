@@ -56,6 +56,17 @@ public partial class MainWindow
             };
             menu.Items.Add(satir);
         }
+        if (item.State == ItemState.Done && item.AyarFarkli)
+            Ekle("Yeniden işlemek için sıraya al", () =>
+            {
+                item.Sonuclar.Remove(SelectedProfile.Kimlik);
+                item.Reset();
+                item.AyarFarkli = false;
+                BekliyorYaz(item);
+                OnListChanged();
+                KuyruguKaydet();
+                return Task.CompletedTask;
+            });
         if (item.KaynakSorunu || item.State == ItemState.Failed || !File.Exists(item.Path))
         {
             Ekle("Yeniden denetle", () => KaynagiDene(item));
