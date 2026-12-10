@@ -112,6 +112,14 @@ internal static class KuyrukTaramasi
             File.Copy(kaynak, bozukYol, true);
             await dort.KaynagiDene(satir);
             Dene(satir.State == ItemState.Waiting && satir.Medya != null, "aynı kaynağı tekrar oku");
+            var oncekiSes = dort.KontrolAyarlari.Ses.Kaynak;
+            satir.ElleSes = Path.Combine(alan, "bulunmayan.wav");
+            dort.KontrolAyarlari.Ses.Kaynak = SesKaynagi.VideonunSesi;
+            await dort.KaynagiDene(satir);
+            Dene(satir.State == ItemState.Failed && satir.SesSorunu, "elle seçilen eksik ses");
+            dort.KontrolAyarlari.Ses.Kaynak = SesKaynagi.Sessiz;
+            Dene(satir.State == ItemState.Waiting && !satir.KaynakSorunu, "sessiz çıktıda eksik ses gerekmiyor");
+            dort.KontrolAyarlari.Ses.Kaynak = oncekiSes;
             satir.ElleSes = ses;
             await dort.KaynagiDegistir(satir, videolar[3]);
             Dene(dort.KontrolSatirlar[^1].Path == videolar[3] && dort.KontrolSatirlar[^1].ElleSes == ses, "kaynağı değiştir");

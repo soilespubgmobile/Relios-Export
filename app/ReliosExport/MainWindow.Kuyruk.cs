@@ -133,13 +133,14 @@ public partial class MainWindow
                 if (!yollar.Add(d.Yol)) continue;
                 var item = new FileItem(d.Yol) { ElleSes = d.ElleSes, HariciSes = d.ElleSes ?? HariciSes.Bul(d.Yol) };
                 _files.Add(item);
-                if (File.Exists(d.Yol) && (d.ElleSes == null || File.Exists(d.ElleSes)))
+                if (File.Exists(d.Yol) && (!HariciKullanilir(item) || d.ElleSes == null || File.Exists(d.ElleSes)))
                 {
                     BekliyorYaz(item);
                     _ = InceleAsync(item);
                 }
                 else
                 {
+                    item.SesSorunu = File.Exists(d.Yol);
                     item.KaynakSorunu = true;
                     item.State = ItemState.Failed;
                     item.Status = File.Exists(d.Yol) ? "Seçilen ses dosyası bulunamadı" : "Kaynak video bulunamadı";

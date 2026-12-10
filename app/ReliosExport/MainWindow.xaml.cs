@@ -56,6 +56,7 @@ public sealed class FileItem : INotifyPropertyChanged
     internal Dictionary<string, Sonuc> Sonuclar { get; } = [];
     internal bool AyarFarkli { get; set; }
     internal bool KaynakSorunu { get; set; }
+    internal bool SesSorunu { get; set; }
     internal int IncelemeSirasi { get; set; }
 
     public FileItem(string path) => Path = path;
@@ -677,8 +678,8 @@ public partial class MainWindow : Window
         ProfileTags.ItemsSource = Etiketler(_ayarlar, uzanti);
     }
 
-    private bool HariciKullanilir(FileItem f) => f.ElleSes != null ||
-        (_ayarlar.Ses.Kaynak == SesKaynagi.AyniAdliDosyaOncelikli && f.HariciSes != null);
+    private bool HariciKullanilir(FileItem f) => _ayarlar.Ses.Kaynak != SesKaynagi.Sessiz &&
+        (f.ElleSes != null || (_ayarlar.Ses.Kaynak == SesKaynagi.AyniAdliDosyaOncelikli && f.HariciSes != null));
 
     /// <summary>Üst çubuktaki bir özet: başlık, kısa değer ve üstüne gelince görünen ayrıntı.</summary>
     public sealed record OzetParcasi(string Baslik, string Deger, string Ayrinti);
@@ -815,6 +816,12 @@ public partial class MainWindow : Window
     {
         foreach (var item in _files)
         {
+            if (item.SesSorunu && !HariciKullanilir(item))
+            {
+                item.KaynakSorunu = item.SesSorunu = false;
+                item.Reset();
+                if (item.Medya == null) _ = InceleAsync(item);
+            }
             if (item.State == ItemState.Waiting)
             {
                 BekliyorYaz(item);
@@ -887,7 +894,7 @@ public partial class MainWindow : Window
             var medya = item.Medya ?? await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, CancellationToken.None);
             if (sira != item.IncelemeSirasi) return;
             item.Medya = medya;
-            if (item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
+            if (HariciKullanilir(item) && item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
             {
                 var ses = await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, dosya, CancellationToken.None);
                 if (sira != item.IncelemeSirasi) return;
@@ -900,6 +907,8 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             if (sira != item.IncelemeSirasi || IsBusy || !_files.Contains(item) || item.State != ItemState.Waiting) return;
+            if (item.Medya != null && !HariciKullanilir(item)) { BekliyorYaz(item); return; }
+            item.SesSorunu = item.Medya != null;
             item.KaynakSorunu = true;
             item.State = ItemState.Failed;
             item.Status = item.Medya == null ? "Kaynak okunamadı" : "Ses dosyası okunamadı";
@@ -928,7 +937,7 @@ public partial class MainWindow : Window
             {
                 item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
                 BekliyorYaz(item);
-                if (item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
+                if (HariciKullanilir(item) && item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
                 {
                     _ = InceleAsync(item);
                 }
@@ -1230,7 +1239,7 @@ public partial class MainWindow : Window
         {
             item.Reset();
             item.IncelemeSirasi++;
-            item.KaynakSorunu = item.AyarFarkli = false;
+            item.SesSorunu = item.KaynakSorunu = item.AyarFarkli = false;
             item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
         }
 

@@ -116,7 +116,7 @@ public partial class MainWindow
     {
         if (IsBusy || !_files.Contains(item)) return;
         item.Reset();
-        item.KaynakSorunu = false;
+        item.SesSorunu = item.KaynakSorunu = false;
         item.Medya = null;
         item.HariciAkis = null;
         item.HariciAkisYolu = null;
