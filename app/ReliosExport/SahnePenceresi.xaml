@@ -4,8 +4,10 @@
  <Grid Margin="20">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Grid.Row="0" Margin="0,0,0,12">
-   <TextBlock Text="Sahne başlangıcı (sn)" VerticalAlignment="Center" Margin="0,0,10,0"/>
-   <TextBox x:Name="Basla" Width="75" Text="0" Style="{StaticResource InputBox}" HorizontalAlignment="Left"/>
+   <TextBlock Text="Sahne başlangıcı" VerticalAlignment="Center" Margin="0,0,10,0"/>
+   <TextBox x:Name="Basla" Width="108" Text="0" Style="{StaticResource InputBox}" HorizontalAlignment="Left"
+            ToolTip="Saniye, dk:sn veya sa:dk:sn. Örnek: 42, 02:15, 01:12:35,500" AutomationProperties.Name="Sahne başlangıcı"/>
+   <TextBlock Text="sn / dk:sn / sa:dk:sn" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource TextSecondary}"/>
    <TextBlock x:Name="Sure" VerticalAlignment="Center" Margin="12,0"/>
   </DockPanel>
   <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,12">

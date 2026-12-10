@@ -56,11 +56,19 @@ public partial class MainWindow
             };
             menu.Items.Add(satir);
         }
+        Ekle("Yalnız bu videoyu işle", () => VideolariIsle(item));
+        if (OncekiCikti(item) is { } onceki)
+            Ekle("Önceki çıktıyı aç", () =>
+            {
+                if (!File.Exists(onceki)) throw new FileNotFoundException("Önceki çıktı bulunamadı.", onceki);
+                OpenExplorer($"\"{onceki}\"");
+                return Task.CompletedTask;
+            });
         if (item.State == ItemState.Done && item.AyarFarkli)
             Ekle("Yeniden işlemek için sıraya al", () =>
             {
-                item.Sonuclar.Remove(SelectedProfile.Kimlik);
                 item.Reset();
+                SonDenemeyiSakla(item, SelectedProfile.Kimlik);
                 item.AyarFarkli = false;
                 BekliyorYaz(item);
                 OnListChanged();

@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.IO;
+using Microsoft.Win32;
 using ReliosExport.Core;
 using ReliosExport.Arayuz;
 
@@ -10,6 +12,8 @@ public partial class ProfilEklePenceresi : Window
 {
     private readonly AppSettings _ayarlar;
     private readonly ExportProfile? _duzenlenen;
+    private ProfilYedegi? _yedek;
+    internal const string ProfilFiltresi = "Relios Export profili|*.reliosprofil";
     public ExportProfile? Sonuc { get; private set; }
 
     public ProfilEklePenceresi(AppSettings ayarlar, ExportProfile secili, bool adDegistir = false)
@@ -22,7 +26,7 @@ public partial class ProfilEklePenceresi : Window
         {
             _duzenlenen = secili;
             Title = "Profil adını değiştir";
-            Temel.Visibility = TemelEtiketi.Visibility = Visibility.Collapsed;
+            Dosyadan.Visibility = Temel.Visibility = TemelEtiketi.Visibility = Visibility.Collapsed;
             AdNotu.Visibility = Visibility.Visible;
             Kaydet.Content = "Kaydet";
             Ad.Text = secili.DisplayName;
@@ -33,10 +37,38 @@ public partial class ProfilEklePenceresi : Window
 
     protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); WindowTheme.Apply(this); }
 
+    private void OnDosyadan(object sender, RoutedEventArgs e)
+    {
+        var sec = new OpenFileDialog { Title = "Profil dosyasını seç", Filter = ProfilFiltresi };
+        if (sec.ShowDialog(this) != true) return;
+        try
+        {
+            _yedek = ProfilYedegi.Oku(sec.FileName);
+            Ad.Text = _yedek.Ad;
+            Temel.Visibility = TemelEtiketi.Visibility = Visibility.Collapsed;
+            Dosyadan.Content = "Başka dosya seç…";
+            Kaydet.Content = "Profili ekle";
+            AdNotu.Text = Path.GetFileName(sec.FileName) + " · " + _yedek.Temel;
+            AdNotu.Visibility = Visibility.Visible;
+            Hata.Text = _ayarlar.TumProfiller().Any(p => string.Equals(p.DisplayName, Ad.Text, StringComparison.CurrentCultureIgnoreCase))
+                ? "Bu ad kullanılıyor. Yeni profil için başka bir ad yaz." : "";
+            Ad.Focus();
+            Ad.SelectAll();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
+        { Hata.Text = ex.Message; }
+    }
+
     private void OnOlustur(object sender, RoutedEventArgs e)
     {
         if (Temel.SelectedItem is not ExportProfile p) return;
-        try { Sonuc = _duzenlenen == null ? _ayarlar.ProfilEkle(Ad.Text, p) : _ayarlar.ProfilAdiniDegistir(_duzenlenen, Ad.Text); DialogResult = true; }
+        try
+        {
+            if (_duzenlenen != null) Sonuc = _ayarlar.ProfilAdiniDegistir(_duzenlenen, Ad.Text);
+            else if (_yedek != null) Sonuc = _ayarlar.YedektenEkle(_yedek, Ad.Text);
+            else Sonuc = _ayarlar.ProfilEkle(Ad.Text, p);
+            DialogResult = true;
+        }
         catch (Exception ex) when (ex is ArgumentException or System.IO.IOException) { Hata.Text = ex.Message; Ad.Focus(); }
     }
 }
@@ -84,6 +116,23 @@ public partial class MainWindow
     }
 
     private void OnProfilMenusuAcildi(object sender, EventArgs e) => BtnProfilAdiniDegistir.Focus();
+
+    private void OnProfiliKaydet(object sender, RoutedEventArgs e)
+    {
+        ProfilMenusu.IsOpen = false;
+        if (IsBusy || ProfilMenusu.PlacementTarget is not Button { Tag: ExportProfile { OzelId: not null } p }) return;
+        GirisKutulari.Uygula(this);
+        var sec = new SaveFileDialog { Title = "Profili dosyaya kaydet", Filter = ProfilEklePenceresi.ProfilFiltresi,
+            DefaultExt = ProfilYedegi.Uzanti, FileName = p.FileSuffix[1..] + ProfilYedegi.Uzanti };
+        if (sec.ShowDialog(this) != true) return;
+        try
+        {
+            _settings.ProfilYedeginiAl(p).Yaz(sec.FileName);
+            StatusText.Text = "Profil kaydedildi · " + Path.GetFileName(sec.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
+        { StatusText.Text = "Profil kaydedilemedi. " + ex.Message; }
+    }
 
     private void OnProfilMenuTus(object sender, KeyEventArgs e)
     {

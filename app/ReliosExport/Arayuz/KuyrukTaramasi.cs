@@ -30,6 +30,44 @@ internal static class KuyrukTaramasi
             if (!tamam) throw new InvalidOperationException("Kuyruk testi: " + ad);
         }
         static void Bas(ButtonBase b) => MainWindow.KontrolTikla(b);
+        foreach (var (metin, saniye) in new[] { ("42", 42d), ("02:15", 135d), ("01:12:35", 4355d),
+            ("01:12:35,500", 4355.5), ("72:35.25", 4355.25), ("0", 0d) })
+            Dene(SahnePenceresi.ZamaniOku(metin, 5000, out var deger) && deger == saniye, "sahne " + metin);
+        foreach (var gecersiz in new[] { "1:60", "1:60:00", "-1", "NaN", "1::3", "0:10", "00:09,9.8" })
+            Dene(!SahnePenceresi.ZamaniOku(gecersiz, 10, out _), "geçersiz sahne " + gecersiz);
+        void YedegiDene()
+        {
+            var ayarlar = AppSettings.Load();
+            var p = ayarlar.ProfilEkle("Yedek denemesi", Profiles.YouTube);
+            var video = ayarlar.ProfilAyari(p).Video;
+            video.Kodlayici = VideoKodlayici.HevcNvenc;
+            video.HedefMb = 30;
+            ayarlar.KendiVarsayilaniKaydet(p, ayarlar.ProfilAyari(p), DateTimeOffset.Now);
+            video.Kodlayici = VideoKodlayici.X265;
+            video.HedefMb = 50;
+            string dosya = Path.Combine(alan, "oyun.reliosprofil");
+            ayarlar.ProfilYedeginiAl(p).Yaz(dosya);
+            var yedek = ProfilYedegi.Oku(dosya);
+            try { ayarlar.YedektenEkle(yedek, p.DisplayName); throw new InvalidOperationException("Aynı ad kabul edildi."); }
+            catch (ArgumentException) { }
+            var yeni = ayarlar.YedektenEkle(yedek, "Yedekten oyun");
+            var tekrar = AppSettings.Load();
+            Dene(p.Kimlik != yeni.Kimlik && tekrar.ProfilAyari(yeni).Video.HedefMb == 50 &&
+                AyarDosyasi.Yaz(tekrar.ProfilAyari(yeni)) == AyarDosyasi.Yaz(ayarlar.ProfilAyari(p)) &&
+                AyarDosyasi.Yaz(tekrar.Fabrika(yeni)) == AyarDosyasi.Yaz(ayarlar.Fabrika(p)) &&
+                tekrar.KendiVarsayilani(yeni)?.Ayarlar.Video.Kodlayici == VideoKodlayici.HevcNvenc,
+                "güncel ayar, fabrika ve kişisel varsayılan ayrı geri yüklenir");
+            var json = File.ReadAllText(dosya);
+            foreach (var bozuk in new[] { "{}", json.Replace("\"Surum\": 1,", "\"Surum\": 2,"),
+                json.Replace("\"Fabrika\": {", "\"Fabrika\": null, \"bozuk\": {") })
+            {
+                File.WriteAllText(dosya, bozuk);
+                try { ProfilYedegi.Oku(dosya); throw new InvalidOperationException("Bozuk profil kabul edildi."); }
+                catch (InvalidDataException) { }
+            }
+            Dene(ayarlar.ProfiliSilmeyiDene(p, false) && ayarlar.ProfiliSilmeyiDene(yeni, false), "deneme profillerini kaldır");
+        }
+        YedegiDene();
         var ilk = Ac();
         try
         {
@@ -95,6 +133,35 @@ internal static class KuyrukTaramasi
             dort.KontrolAyarlari.Video.X264.Crf = eski;
             Dene(dort.KontrolSatirlar[0].State == ItemState.Done, "aynı ayarlar yeniden hazır");
             dort.KontrolEkle(videolar[1]);
+            var ilkSatir = dort.KontrolSatirlar[0];
+            var ayarlar = dort.KontrolAyarlari.Video;
+            ayarlar.Kodlayici = VideoKodlayici.Kopyala;
+            ayarlar.HedefMb = 50;
+            Dene(!dort.BtnStart.IsEnabled &&
+                dort.HedefUyumsuz.Visibility == Visibility.Visible, "kopya ve hedef başlatılmamalı");
+            await dort.VideolariIsle(ilkSatir);
+            Dene(ilkSatir.OutputPath == oncekiCikti && ilkSatir.State == ItemState.Done, "tek video da çakışmayı denetler");
+            ayarlar.Kodlayici = VideoKodlayici.X264;
+            Dene(ayarlar.HedefMb == 50, "kodlayıcı seçimi hedefi korur");
+            ayarlar.HedefMb = 0;
+            var tekrar = dort.VideolariIsle(ilkSatir);
+            Bas(dort.BtnStart);
+            await tekrar;
+            dort.RbInstagram.IsChecked = true;
+            dort.RbYouTube.IsChecked = true;
+            Dene(ilkSatir.State == ItemState.Canceled && dort.OncekiCikti(ilkSatir) == oncekiCikti &&
+                File.Exists(oncekiCikti), "iptal ve önceki çıktı profil yenilemesinde korunur");
+            using (File.Open(ilkSatir.Path, FileMode.Open, FileAccess.Read, FileShare.None))
+                await dort.VideolariIsle(ilkSatir);
+            var hata = ilkSatir.Status;
+            dort.RbInstagram.IsChecked = true;
+            dort.RbYouTube.IsChecked = true;
+            Dene(ilkSatir.State == ItemState.Failed && ilkSatir.Status == hata &&
+                dort.OncekiCikti(ilkSatir) == oncekiCikti, "yeniden deneme hatası ve önceki çıktı korunur");
+            await dort.VideolariIsle(ilkSatir);
+            Dene(ilkSatir.State == ItemState.Done && File.Exists(ilkSatir.OutputPath) && ilkSatir.OutputPath != oncekiCikti &&
+                File.Exists(oncekiCikti) && dort.KontrolSatirlar[1].State == ItemState.Waiting &&
+                KuyrukKaydi.Oku(yol)?.Dosyalar.Count == 1, "tek video ayrı adla işlenir ve diğer video sırada kalır");
             dort.KontrolSatirlar[1].ElleSes = ses;
             Bas(dort.BtnClear);
             Dene(dort.KontrolSatirlar.Count == 0 && !File.Exists(yol), "Temizle");

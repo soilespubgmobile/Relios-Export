@@ -103,12 +103,29 @@ public partial class SahnePenceresi : Window
 
     private async void OnHazirla(object sender, RoutedEventArgs e) => await KarsilastirAsync();
 
+    internal static bool ZamaniOku(string metin, double sure, out double baslangic)
+    {
+        baslangic = 0;
+        var parcalar = metin.Trim().Split(':');
+        var kultur = CultureInfo.InvariantCulture;
+        if (parcalar.Length > 3 || !double.TryParse(parcalar[^1].Replace(',', '.'), NumberStyles.AllowDecimalPoint, kultur, out var saniye) ||
+            !double.IsFinite(saniye) || saniye < 0 || (parcalar.Length > 1 && saniye >= 60)) return false;
+        double toplam = 0;
+        for (int i = 0; i < parcalar.Length - 1; i++)
+        {
+            if (!int.TryParse(parcalar[i], NumberStyles.None, kultur, out int parca) || (i > 0 && parca >= 60)) return false;
+            toplam = toplam * 60 + parca;
+        }
+        baslangic = toplam * 60 + saniye;
+        return baslangic < sure;
+    }
+
     internal async Task KarsilastirAsync()
     {
         if (_iptal != null) { _iptal.Cancel(); return; }
         var sure = _dosya.Medya!.VideoSuresi > 0 ? _dosya.Medya.VideoSuresi : _dosya.Medya.DurationSeconds;
-        if (!double.TryParse(Basla.Text, out var bas) || !double.IsFinite(bas) || bas < 0 || bas >= sure)
-        { Bilgi.Text = "Başlangıç videonun süresi içinde olmalı."; return; }
+        if (!ZamaniOku(Basla.Text, sure, out var bas))
+        { Bilgi.Text = "Videonun süresi içinde bir başlangıç yaz. Örnek: 42, 02:15 veya 01:12:35."; return; }
         _iptal = new();
         var ct = _iptal.Token;
         Oynatici.Close();

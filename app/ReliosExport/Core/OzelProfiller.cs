@@ -97,6 +97,29 @@ public sealed partial class AppSettings
         return false;
     }
 
+    internal ProfilYedegi ProfilYedeginiAl(ExportProfile profil)
+    {
+        var p = OzelProfiller[profil.Kimlik];
+        return new(1, p.Ad, p.Temel, p.Ayarlar, p.Fabrika, p.Varsayilan);
+    }
+
+    internal ExportProfile YedektenEkle(ProfilYedegi yedek, string ad)
+    {
+        ad = ProfilAdiniDogrula(ad);
+        ProfilAyarlari Kopya(ProfilAyarlari a) => Yukselt(yedek.Temel, a.Kopya(), onAyar: true);
+        KendiVarsayilan AyarKaydi(KendiVarsayilan k) => new() { Zaman = k.Zaman, Ayarlar = Kopya(k.Ayarlar) };
+        var p = new OzelProfil
+        {
+            Ad = ad, Temel = yedek.Temel, Ayarlar = Kopya(yedek.Ayarlar), Fabrika = AyarKaydi(yedek.Fabrika),
+            Varsayilan = yedek.Varsayilan == null ? null : AyarKaydi(yedek.Varsayilan)
+        };
+        var kimlik = Guid.NewGuid().ToString("N");
+        OzelProfiller.Add(kimlik, p);
+        if (KaydetmeyiDene()) return Tanim(kimlik, p);
+        OzelProfiller.Remove(kimlik);
+        throw new IOException("Ayarlar dosyasına yazılamadığı için profil eklenemedi.");
+    }
+
     public ProfilAyarlari ProfilAyari(ExportProfile p) =>
         p.OzelId is { } key ? OzelProfiller[key].Ayarlar : ProfilAyari(p.Id);
 

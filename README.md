@@ -2,6 +2,14 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.22.0
+
+Videonun **⋯ → Yalnız bu videoyu işle** komutu tek satırı mevcut profil ile işler. Yeniden deneme iptal edilirse veya hata verirse satır son denemeyi gösterir. Önceki başarılı dosyaya aynı menüden ulaşabilirsin.
+
+Görüntü kopyalama ve hedef boyut birlikte seçildiğinde Video → Kodlayıcı bölümünde boyut sınırını kaldırabilir veya başka bir kodlayıcı seçebilirsin.
+
+Kişisel profilin **⋯ → Profili dosyaya kaydet…** komutu güncel ayarlarını, fabrika ayarını ve varsa kişisel varsayılanını yerel bir `.reliosprofil` dosyasına yazar. **＋ Profil ekle → Dosyadan ekle…** ile yeni bir sekmeye yüklenir. A/B sahne başlangıcı saniye, dakika:saniye veya saat:dakika:saniye kabul eder.
+
 ## 0.21.0
 
 Kayıpsız kodlama ve hedef boyut çakıştığında Video → Kodlayıcı bölümünde birini seçebilirsin. Hedef ve çıktı boyutlarında 1 MB = 1.000.000 bayttır. Sessiz MP4 çıktısı, önceki ses ayarı WAV olsa da MP4 kalır.

@@ -343,6 +343,7 @@ public partial class App : Application
                         {
                             await KuyrukTaramasi.Calistir(w, ornek, Path.GetDirectoryName(Path.GetFullPath(path))!);
                             text += "Kuyruk: kaydet, yeniden aç, geri yükle, tamamla, devre dışı bırak ve sil geçti.\n";
+                            text += "Tek video, iptal ve hata sonrası önceki çıktı, kopya ve hedef boyut kontrolü, yerel profil yedeği ve sahne zamanı geçti.\n";
                         }
                         var temel = Varsayilanlar.YouTube();
                         var ab = new SahnePenceresi(item, Profiles.YouTube, temel) { Owner = w };
@@ -353,7 +354,7 @@ public partial class App : Application
                             {
                                 ab.Sol.SelectedValue = VideoKodlayici.X264;
                                 ab.Sag.SelectedValue = VideoKodlayici.X265;
-                                ab.Basla.Text = "1";
+                                ab.Basla.Text = "00:01";
                                 await ab.KarsilastirAsync();
                                 if (!ab.SecA.IsEnabled || !ab.SecB.IsEnabled) throw new InvalidOperationException(ab.Bilgi.Text);
                                 text += "A/B: " + ab.Bilgi.Text + "\n";
