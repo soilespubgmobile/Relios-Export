@@ -1,0 +1,24 @@
+name: RTX 5060 Ti H.264 kare zamanları (0.23.5)
+on:
+  push:
+    branches: ['test/export-0.23.5-rtx']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  zamanlar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Yazılımsal çözücüyü hazırla
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get -o Acquire::Retries=3 install -y -qq ffmpeg
+          fi
+      - name: Gerçek RTX çıktılarının her karesini ve sesini doğrula
+        run: python3 tools/rtx-0235/dogrula.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rtx-h264-kare-zamanlari
+          path: rtx-vfr.json

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "Nvenc-48-0mb",
+    "sha256": "c2dd3a2c4e5b0a6e20559d457f1eb2c6a1629c04ab5b552d77b4292280b5a354"
+  },
+  {
+    "id": "Nvenc-48-2mb",
+    "sha256": "857f5b55bc36875da37540f1e6751d97b1fac4313a3e8e285aace019aed68e1f"
+  },
+  {
+    "id": "Nvenc-120-0mb",
+    "sha256": "c6521bc46923b7734ad1d0586bddbc3e88b60543c876756ac638909ac1d871ed"
+  },
+  {
+    "id": "Nvenc-120-2mb",
+    "sha256": "3d8bff0d5b9fe77cc7e38c66f8eba84a426ec0a22251fc62bd826b7632feaac9"
+  },
+  {
+    "id": "Nvenc-sabit30",
+    "sha256": "6ab1e838ad428e41db2099b5aa743d64a9a47e9110507f4d74956a442e5768f7"
+  }
+]
