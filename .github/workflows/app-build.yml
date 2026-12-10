@@ -82,14 +82,6 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           -o out
 
-      - name: Birim kontrolleri ve çevrimdışı çıktı testi
-        run: |
-          dotnet publish tools/ReliosExport.Smoke/ReliosExport.Smoke.csproj -c Release -r win-x64 --self-contained true -o smoke
-          if ($LASTEXITCODE -ne 0) {exit 1}
-          & ./smoke/ReliosExport.Smoke.exe --birim-kontrol
-          if ($LASTEXITCODE -ne 0) {exit 1}
-          ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall
-
       - name: 0.23.8 için doğrulama örneklerini hazırla
         run: |
           New-Item -ItemType Directory codec238-sources -Force | Out-Null
@@ -97,10 +89,24 @@ jobs:
           foreach ($item in $sources.GetEnumerator()) {
             $file = Join-Path codec238-sources $item.Key
             curl.exe --fail --silent --show-error --location --retry 3 --max-time 120 --output $file $item.Value.url
+            if ($LASTEXITCODE -eq 6) {
+              # Some hosted DNS resolvers intermittently fail to resolve the FFmpeg sample mirror.
+              # Keep TLS hostname validation and the pinned digest when using its public IPv4 address.
+              $name = ([Uri]$item.Value.url).DnsSafeHost
+              curl.exe --fail --silent --show-error --location --max-time 120 --resolve "${name}:443:79.124.17.100" --output $file $item.Value.url
+            }
             if ($LASTEXITCODE -ne 0 -or (Get-FileHash $file -Algorithm SHA256).Hash -ne $item.Value.sha256) {
               throw "Örnek doğrulanamadı ($($item.Key))"
             }
           }
+
+      - name: Birim kontrolleri ve çevrimdışı çıktı testi
+        run: |
+          dotnet publish tools/ReliosExport.Smoke/ReliosExport.Smoke.csproj -c Release -r win-x64 --self-contained true -o smoke
+          if ($LASTEXITCODE -ne 0) {exit 1}
+          & ./smoke/ReliosExport.Smoke.exe --birim-kontrol
+          if ($LASTEXITCODE -ne 0) {exit 1}
+          ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall
 
       - name: DXV3, DVCPRO HD, H.263I, MetaSound, DPX ve VVC gerçek çıktı kontrolü
         run: python -X utf8 tools/kararlilik238.py --smoke smoke/ReliosExport.Smoke.exe --sources codec238-sources --out kararlilik238
