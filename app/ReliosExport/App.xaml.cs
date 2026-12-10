@@ -333,12 +333,6 @@ public partial class App : Application
                     text += await PencereleriDeneAsync(w, ekran);
                     if (ornek != null)
                     {
-                        var item = new FileItem(ornek) { Medya = await MediaProbe.ProbeAsync(Tools.Ffprobe, ornek, default) };
-                        var (taslak, alanlar) = await ReliosExport.MainWindow.OrnegiOku(item, Varsayilanlar.YouTube());
-                        if (taslak.Video.Genislik != item.Medya.DisplayWidth || taslak.Video.Yukseklik != item.Medya.DisplayHeight
-                            || taslak.Video.KareHiziModu != KareHiziModu.Sabit || (taslak.Ses.Kaynak == SesKaynagi.Sessiz) != !item.Medya.HasAudio)
-                            throw new InvalidOperationException("Örnek dosya ön ayarına aktarılamadı.");
-                        text += "Örnek ön ayar: " + string.Join(", ", alanlar) + "\n";
                         if (Environment.GetCommandLineArgs().Contains("--kuyruk-kontrol"))
                         {
                             await KuyrukTaramasi.Calistir(w, ornek, Path.GetDirectoryName(Path.GetFullPath(path))!);
@@ -346,6 +340,8 @@ public partial class App : Application
                             text += "Dosya akışı: değişen kaynağı oku, klasörde bekle ve devam et, ses eşleşmeleri, çıktıdan ön ayar ve listede numaralandırma geçti.\n";
                             text += "Tek video, iptal ve hata sonrası önceki çıktı, kopya ve hedef boyut kontrolü, yerel profil yedeği ve sahne zamanı geçti.\n";
                         }
+                        var item = new FileItem(ornek);
+                        await item.GuncelMedyayiOku();
                         var temel = Varsayilanlar.YouTube();
                         var ab = new SahnePenceresi(item, Profiles.YouTube, temel) { Owner = w };
                         Exception? hata = null;

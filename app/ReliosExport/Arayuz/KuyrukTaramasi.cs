@@ -241,6 +241,11 @@ internal static class KuyrukTaramasi
         await FfmpegRunner.RunAsync(["-v","error","-i",wav,"-c:a","flac",flac], 0, null, sure.Token);
         w.KontrolEkle([.. dosyalar, flac, wav, dosyalar[1]]);
         var satirlar = w.KontrolSatirlar;
+        string[] Menu(FileItem item) => w.DosyaMenusu(item).Items.OfType<System.Windows.Controls.MenuItem>()
+            .Select(m => (string)m.Header).ToArray();
+        var bekleyenMenu = Menu(satirlar[0]);
+        Dene(bekleyenMenu.Any(m => m.StartsWith("A/B")) && !bekleyenMenu.Any(m => m.Contains("ön ayar")),
+            "bekleyen videoda A/B görünür, dosyadan ön ayar sunulmaz");
         Dene(satirlar.Select(f => f.ListeAdi).SequenceEqual(["final.mkv","final.mkv (2)","final.mkv (3)"]) &&
             satirlar[0].HariciSes == wav && satirlar[0].Detail?.Contains("final.flac") == true &&
             !w.KontrolDurum.Contains("listede yok"), "aynı adlı videolar, WAV önceliği ve FLAC eşleşmesi");
@@ -256,8 +261,8 @@ internal static class KuyrukTaramasi
         string guncel = Path.Combine(alan, "yeni.mkv");
         await FfmpegRunner.RunAsync(["-v","error","-f","lavfi","-i","color=s=640x360:r=25","-t","1","-c:v","libx264",guncel], 0, null, sure.Token);
         File.Copy(guncel, degisen.Path, true);
-        var (ornek, _) = await MainWindow.OrnegiOku(degisen, a);
-        Dene(ornek.Video.Genislik == 640 && ornek.Video.Yukseklik == 360, "örnek aynı yoldaki yeni videoyu okur");
+        var medya = await degisen.GuncelMedyayiOku();
+        Dene(medya.DisplayWidth == 640 && medya.DisplayHeight == 360, "A/B açılmadan aynı yoldaki yeni video okunur");
         var ab = new SahnePenceresi(degisen, Profiles.YouTube, a.Kopya()) { Owner = w };
         File.Copy(kaynak, degisen.Path, true);
         ab.Basla.Text = "99:00";
@@ -282,11 +287,15 @@ internal static class KuyrukTaramasi
         await Task.Delay(200);
         await Bekle(() => w.KlasorUyarisi.IsVisible || islem.IsCompleted);
         Dene(!islem.IsCompleted && satirlar[2].State == ItemState.Waiting, "geçersiz klasöre tekrar deneme");
-        a.Video.X264.Crf = 31;
         w.KayitKlasorunuUygula(yeniKlasor);
         await islem.WaitAsync(sure.Token);
         Dene(satirlar.All(f => f.State == ItemState.Done) && Directory.GetFiles(ilkKlasor).Length == 1 &&
             Directory.GetFiles(yeniKlasor).Length == 2, "tamamlanan video atlanır, kalan iki çıktı yeni klasöre yazılır");
+        Dene(degisen.AyarFarkli && !satirlar[1].AyarFarkli && !satirlar[2].AyarFarkli,
+            "yalnızca klasör değiştiğinde önceki klasördeki çıktı hemen ayırt edilir");
+        var kayitKomutlari = Menu(satirlar[1]).Where(m => m.Contains("ön ayar")).ToArray();
+        Dene(kayitKomutlari.SequenceEqual(["Bu çıktının ayarlarını ön ayar olarak kaydet…"]), "çıktıda tek ön ayar komutu");
+        a.Video.X264.Crf = 31;
         w.KontrolCiktiKlasoru(kapali);
         islem = w.VideolariIsle(satirlar[1]);
         await Bekle(() => w.KlasorUyarisi.IsVisible || islem.IsCompleted);
@@ -307,9 +316,11 @@ internal static class KuyrukTaramasi
         await Bekle(() => w.KlasorUyarisi.IsVisible || islem.IsCompleted);
         File.Delete(kapali);
         Directory.CreateDirectory(kapali);
+        a.Video.X264.Crf = 17;
         MainWindow.KontrolTikla(w.KlasoruTekrarDene);
         await islem.WaitAsync(sure.Token);
-        Dene(satirlar[1].State == ItemState.Done && Directory.GetFiles(kapali).Length == 1
+        Dene(satirlar[1].State == ItemState.Done && Directory.GetFiles(kapali).Length == 1 &&
+            AyarDosyasi.Oku(satirlar[1].Sonuclar[Profiles.YouTube.Kimlik].Girdi.Ayarlar)!.Video.X264.Crf == 31
             && Directory.GetFiles(ilkKlasor).Length == 1 && Directory.GetFiles(yeniKlasor).Length == 2,
             "aynı klasör düzeldiğinde yalnızca seçili video devam eder");
     }

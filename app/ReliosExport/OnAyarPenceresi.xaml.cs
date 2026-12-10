@@ -81,14 +81,12 @@ public partial class OnAyarPenceresi : Window
         }
     }
 
-    internal void OrnekAdi(string ad) => AdKutusu.Text = ad;
-
     internal void CiktidanKayit(string cikti)
     {
         Title = "Çıktının ayarlarını kaydet";
         Aciklama.Text = System.IO.Path.GetFileName(cikti) + " için işlem başlatılırken seçilen profil ayarları kaydedilecek.";
         KayitBasligi.Text = "ÖN AYARIN ADI";
-        OrnekAdi(System.IO.Path.GetFileNameWithoutExtension(cikti));
+        AdKutusu.Text = System.IO.Path.GetFileNameWithoutExtension(cikti);
         Sekmeler.Visibility = Listeler.Visibility = Visibility.Collapsed;
         MinHeight = 0;
         SizeToContent = SizeToContent.Height;

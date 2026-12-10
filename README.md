@@ -2,11 +2,15 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.1
+
+Satır menüsünde ön ayar kaydı için **Bu çıktının ayarlarını ön ayar olarak kaydet…** seçeneğini kullanabilirsin. Bu komut o profille başarıyla oluşturulan dosyada görünür. İşlem sırasında kayıt klasörünü değiştirirsen, önceki klasörde biten videonun satırı işlem biter bitmez güncellenir.
+
 ## 0.23.0
 
 Farklı klasörlerden gelen aynı adlı videolar listede `final.mp4`, `final.mp4 (2)`, `final.mp4 (3)` olarak görünür. İmleci adın üzerinde tutarak kaynağın tam yolunu görebilirsin. Aynı klasörde videoyla aynı adı taşıyan birden fazla ses varsa, satırın durum ipucu otomatik seçilen sesi ve diğer eşleşmeleri gösterir.
 
-Örnekten ön ayar ve A/B karşılaştırması kaynak videonun boyutunu ve son yazma zamanını denetler. Dosya aynı yolda değişmişse bilgilerini yeniden okur. Başarılı bir çıktının satır menüsündeki **Bu çıktının ayarlarını ön ayar olarak kaydet…** komutu, o video için işlem başlatılırken seçilen ayarları saklar.
+A/B karşılaştırması kaynak videonun boyutunu ve son yazma zamanını denetler. Dosya aynı yolda değişmişse bilgilerini yeniden okur. Başarılı bir çıktının satır menüsündeki **Bu çıktının ayarlarını ön ayar olarak kaydet…** komutu, o video için işlem başlatılırken seçilen ayarları saklar.
 
 Kayıt klasörüne yazılamazsa sıra o videoda bekler. **Yeniden dene** aynı klasörü kullanır. **Klasör seç…** ile yeni bir yerel klasör seçtiğinde işlem aynı videodan, başlangıçtaki ayarlarla devam eder. **İptal** beklemeyi de sonlandırır.
 
@@ -67,7 +71,7 @@ x264 için en büyük dilim boyutu (bayt) ve NVIDIA H.264 için CBR/VBR modları
 - **＋ Profil ekle** ile adını yaz ve başlangıç ayarlarını kopyalayacağın profili seç. Her profilin son ayarları, kişisel varsayılanı ve fabrika ayarı ayrı saklanır.
 - **Video → Kodlayıcı** altında işlemci için **HEVC / H.265 · x265**, NVIDIA için **HEVC / H.265 · NVENC** bulunur. **10 bit** kapalıyken Main 8 bit, açıkken Main 10 kullanılır. Kalite değeri düştükçe hedef kalite yükselir. 10 bit seçiminde de HDR kaynaklar mevcut BT.709 SDR dönüşümünden geçer.
 - Aynı menüde **Görüntüyü kopyala** seçeneği video izini yeniden kodlamadan sesi değiştirir. **Hedef boyut** ses dahil ondalık MB sınırıdır. Sıfır yazıldığında kapanır ve kalite ayarı kullanılır.
-- Video satırındaki **⋯** menüsünden farklı adlı bir ses dosyası seçilebilir, örnek dosyadan ön ayar çıkarılabilir veya başlangıcı seçilen en çok 10 saniye iki kodlayıcıyla karşılaştırılabilir. A/B önizleme sessiz çalışır ve her iki örneğin dosya boyutunu ve kodlama süresini gösterir.
+- Video satırındaki **⋯** menüsünden farklı adlı bir ses dosyası seçilebilir veya başlangıcı seçilen en çok 10 saniye iki kodlayıcıyla karşılaştırılabilir. A/B önizleme sessiz çalışır ve her iki örneğin dosya boyutunu ve kodlama süresini gösterir.
 - **Varsayılan → Şu anki ayarları fabrika ayarı yap** iki onayla seçilen profilin fabrika ayarını kaydeder. **Başlat** kaynak dosyaları, çıktı klasörü ve seçilen kodlayıcıyı yerelde kontrol eder. Biten dosyanın video ve ses bilgileri son ad verilmeden önce yeniden okunur.
 
 GitHub Actions, onaylı 9.0.3 ana motorunun SHA-256 değerlerini doğrular. Görüntü kodlamasında kullanılan ek HEVC motoru FFmpeg 9.0.3, x265 4.3 ve NVENC başlıkları 13.1.15.0 kaynaklarından derlenir. Sürümler ve kaynak kimlikleri `tools/build-hevc.sh` içinde sabittir. Çalışma anında üç araç da tek EXE içinden açılır. Windows test makinesi `tools/offline-check.ps1` ile giden bağlantılar engellenmişken derlemeyi sınar.

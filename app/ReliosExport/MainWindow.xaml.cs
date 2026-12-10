@@ -1382,6 +1382,7 @@ public partial class MainWindow : Window
         // Kuyruktaki her video aynı ayarla kodlanır; kodlama sürerken paneldeki değişiklik sonraki başlatmaya kalır.
         var ayarlar = _ayarlar.Kopya();
         var ayarMetni = AyarDosyasi.Yaz(ayarlar);
+        var baslangicKlasoru = _outputFolder;
         if (secili == null) _islenenKuyrukAyari = ayarlar;
         foreach (var item in queue)
         {
@@ -1488,7 +1489,7 @@ public partial class MainWindow : Window
             _cts = null;
             if (_files.All(f => f.State == ItemState.Done)) _islenenKuyrukAyari = null;
             SetBusy(false);
-            if (AyarDosyasi.Yaz(_ayarlar) != ayarMetni)
+            if (!AyniYol(baslangicKlasoru, _outputFolder) || AyarDosyasi.Yaz(_ayarlar) != ayarMetni)
             {
                 SonuclariGuncelle();
                 BekleyenleriYaz();

@@ -82,7 +82,7 @@ try {
     Invoke-TestProgram $AppExe @('--pencere-kontrol',(Join-Path $dir 'arayuz.txt'),'--ab-kaynak',$kaynak,'--kuyruk-kontrol')
     $arayuz = Get-Content (Join-Path $dir 'arayuz.txt') -Raw
     if($arayuz -notmatch 'Dosya akışı: değişen kaynağı oku'){throw 'Kaynak, klasör, ses, ön ayar ve liste denemeleri tamamlanmadı'}
-    if($arayuz -notmatch 'Kuyruk: kaydet' -or $arayuz -notmatch 'A/B: A' -or $arayuz -notmatch 'A/B aynı kodlayıcı: A' -or $arayuz -notmatch 'Örnek ön ayar:'){throw 'A/B veya örnek ön ayar sınaması tamamlanmadı'}
+    if($arayuz -notmatch 'Kuyruk: kaydet' -or $arayuz -notmatch 'A/B: A' -or $arayuz -notmatch 'A/B aynı kodlayıcı: A'){throw 'A/B veya kuyruk sınaması tamamlanmadı'}
     foreach($codec in 'X264','X265','Kopyala'){
         $dest=Join-Path $dir $codec
         $args2=@($kaynak,$dest,'--ses',$ses,'--ayarla',"Video.Kodlayici=$codec",'--ayarla','Video.Hevc10Bit=True')
