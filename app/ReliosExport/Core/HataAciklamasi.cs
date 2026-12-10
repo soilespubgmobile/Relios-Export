@@ -45,6 +45,8 @@ public static class HataAciklamasi
             "NVENC: B-kareler referans olarak kullanılınca referans kare (DPB) en az 3 olmalı. Referans kare sayısını artırın ya da B-kare referans modunu kapatın (ek parametrelerdeki -dpb_size de)."),
         (["Adaptive quantization is not supported with lossless encoding"],
             "NVENC kayıpsız kodlamada uyarlamalı nicelemeyi (AQ) kabul etmiyor: ek parametrelerdeki -spatial-aq / -temporal-aq'yu kaldırın."),
+        (["Gop Length should be greater than number of B frames + 1"],
+            "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın."),
         (["InitializeEncoder failed", "Provided device doesn't support required NVENC features", "Lossless encoding not supported",
           "B frames as references are not supported", "Weighted prediction"],
             "NVENC bu ayarları kabul etmedi (profil, seviye, B-kare ya da ağırlıklı tahmin kartta desteklenmiyor). NVENC ayarlarını değiştirin."),

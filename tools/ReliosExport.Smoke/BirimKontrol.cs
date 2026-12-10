@@ -2351,6 +2351,9 @@ internal static partial class BirimKontrol
             Ilk(HataAciklamasi.Metin(new DirectoryNotFoundException("Could not find a part of the path 'Q:\\x'."))));
         Kontrol("Disk dolu (ERROR_DISK_FULL)", "Diskte yer kalmadı. Kayıt yerinde yer açın ya da başka bir kayıt yeri seçin.",
             Ilk(HataAciklamasi.Metin(new IOException("Diskte yeterli alan yok.", unchecked((int)0x80070070)))));
+        Kontrol("NVENC kısa GOP: genel NVIDIA hatasından önce açıklanır",
+            "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+            HataAciklamasi.Bul("[h264_nvenc] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1") ?? "");
         foreach (var tur in new[] { "Inter", "Intra" })
             Iceriyor("x265 CTU " + tur, HataAciklamasi.Bul("moov atom not found\nx265 [error]: QuadtreeTUMaxDepth" + tur) ?? "", "CTU boyutu");
         Kontrol("Başka dosya hatası: ileti olduğu gibi", "kilitli", HataAciklamasi.Metin(new IOException("kilitli")));
@@ -2995,6 +2998,17 @@ internal static partial class BirimKontrol
         kp.Video.X264.Mod = X264Modu.SabitQp;
         kp.Video.X264.Qp = 0;
         Kontrol("Kayıpsız mı: QP 0, otomatik profil", "True", ArgsBuilder.X264KayipsizMi(kp, m).ToString());
+        kp.Video.X264.Profil = "high444";
+        foreach (var (ek, kayipsiz) in new[] {
+            ("qp=0:crf=20", false), ("crf=20:qp=+0", true), ("qp=0:bitrate=2000", false),
+            ("qp=0:crf=15:qp=19", false), ("qp=19:crf=15:qp=0", true) })
+        {
+            kp.Video.X264.EkParametreler = ek;
+            Kontrol("Ek hız kontrolü " + ek, kayipsiz.ToString(), ArgsBuilder.X264KayipsizMi(kp, m).ToString());
+            var etkin = ArgsBuilder.X264ParametreMetni(kp, 30).Split(':')
+                .Where(s => s.StartsWith("qp=") || s.StartsWith("crf=") || s.StartsWith("bitrate="));
+            Kontrol("Tek etkin hız parametresi " + ek, ek.Split(':')[^1], string.Join(':', etkin));
+        }
         var dusukQp = Varsayilanlar.YouTube();
         dusukQp.Video.X264.QpMax = 10;
         Kontrol("CRF + VBV, qpmax 10: x264 VBV'ye uyamaz, \"en çok\" yok", "yok", BoyutTahmini.Hesapla(dusukQp, m, SesSecimi.Yok)?.Metin ?? "yok");

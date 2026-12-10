@@ -654,7 +654,8 @@ public static class ArgsBuilder
         var x = a.Video.X264;
         var k = a.AnahtarKare;
         var cbr = x.Mod == X264Modu.Cbr;
-        bool kayipsiz = X264KayipsizMi(a, media);
+        var ekHiz = X264EkHizKontrolu(x);
+        bool kayipsiz = X264KayipsizMi(a, media, ekHiz);
         var p = new List<string>();
 
         // Profilin sınırları x264'teki gibi her ayarın önüne geçer (x264 --profile: "overrides all other settings").
@@ -743,12 +744,12 @@ public static class ArgsBuilder
         switch (x.Mod)
         {
             case X264Modu.Crf:
-                Ekle("crf", crf.ToString("0.##", Inv));
+                if (ekHiz is null) Ekle("crf", crf.ToString("0.##", Inv));
                 if (x.CrfTavani is { } tavan && tavan > crf && !kayipsiz && X264Vbv(x).Tampon.HasValue)
                     Ekle("crf-max", tavan.ToString("0.##", Inv));
                 break;
             case X264Modu.SabitQp:
-                Ekle("qp", qp);
+                if (ekHiz is null) Ekle("qp", qp);
                 break;
         }
 
@@ -842,11 +843,17 @@ public static class ArgsBuilder
         {
             foreach (var ek in x.EkParametreler.Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
-                string ad = ek.Split('=', 2)[0].Trim().Replace('_', '-').ToLowerInvariant();
+                var kv = ek.Split('=', 2, StringSplitOptions.TrimEntries);
+                string ad = kv[0].Replace('_', '-').ToLowerInvariant();
+                // FFmpeg aynı sözlük anahtarını yerinde günceller. Hız kontrolünü
+                // tek kez yazarak son qp/crf/bitrate tercihinin sırasını koru.
+                if (kv.Length == 2 && kv[0] is ("qp" or "crf" or "bitrate"))
+                    continue;
                 if (kayipsiz && ad is ("vbv-maxrate" or "vbv-bufsize" or "vbv-init" or "nal-hrd" or "filler" or "fast-pskip" or "no-fast-pskip"))
                     continue;
                 p.Add(ek);
             }
+            if (ekHiz is { } hiz) p.Add(hiz.Ad + "=" + hiz.Deger);
         }
 
         return p;
@@ -1077,7 +1084,22 @@ public static class ArgsBuilder
     /// 4:4:4; <see cref="X264Kayipsiz"/>). x264 kayıpsızda sabit QP'ye geçer ve VBV'yi (en yüksek bit hızı / tampon) yok
     /// sayar. 10 bitte CRF 0 kayıpsız değildir (x264'te QP 12).
     /// </summary>
-    public static bool X264KayipsizMi(ProfilAyarlari a, MediaInfo? m)
+    public static bool X264KayipsizMi(ProfilAyarlari a, MediaInfo? m) =>
+        X264KayipsizMi(a, m, X264EkHizKontrolu(a.Video.X264));
+
+    private static (string Ad, string Deger)? X264EkHizKontrolu(X264Ayarlari x)
+    {
+        (string, string)? son = null;
+        foreach (var ek in x.EkParametreler.Split(':', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = ek.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (kv.Length == 2 && kv[0] is "qp" or "crf" or "bitrate")
+                son = (kv[0], kv[1]);
+        }
+        return son;
+    }
+
+    private static bool X264KayipsizMi(ProfilAyarlari a, MediaInfo? m, (string Ad, string Deger)? ekHiz)
     {
         if (a.Video.Kodlayici != VideoKodlayici.X264)
         {
@@ -1085,6 +1107,16 @@ public static class ArgsBuilder
         }
 
         var x = a.Video.X264;
+        if (ekHiz is { } hiz)
+            return hiz.Ad switch
+            {
+                "qp" => int.TryParse(hiz.Deger, NumberStyles.Integer, Inv, out var q) && q == 0
+                    || hiz.Deger.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                    && uint.TryParse(hiz.Deger.AsSpan(2), NumberStyles.AllowHexSpecifier, Inv, out var h) && h == 0,
+                "crf" => double.TryParse(hiz.Deger, NumberStyles.Float, Inv, out var c)
+                    && c < 1 && PikselBicimi(a, m) != "yuv420p10le",
+                _ => false,
+            };
         var (crf, qp) = X264Kayipsiz(x, ProfilCoz(x.Profil, m));
         return x.Mod switch
         {
@@ -1100,7 +1132,7 @@ public static class ArgsBuilder
     public static string? X264KayipsizNotu(ProfilAyarlari a, MediaInfo? media)
     {
         var x = a.Video.X264;
-        if (a.Video.Kodlayici != VideoKodlayici.X264)
+        if (a.Video.Kodlayici != VideoKodlayici.X264 || X264EkHizKontrolu(x).HasValue)
         {
             return null;
         }
@@ -1709,17 +1741,62 @@ public static class ArgsBuilder
             args.AddRange(n.EkParametreler.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
 
-        // Son geçerli seçenek FFmpeg'de önceliklidir. B-kare sayısını koru ancak
-        // intra yenilemeyle referans B-kareyi birleştirme (RTX'te bozuk dilimler üretir).
-        int intra = args.FindLastIndex(s => s is "-intra-refresh" or "-intra-refresh:v" or "-intra-refresh:v:0" or "-intra-refresh:0");
-        if (intra >= 0 && intra + 1 < args.Count && args[intra + 1].ToLowerInvariant() is "1" or "true" or "yes" or "on")
+        // Tek dilim yenileme de NVENC içinde intra yenilemeyi açar.
+        bool intra = NvencYenilemeSecenegi(args, "intra-refresh");
+        bool tekDilim = NvencYenilemeSecenegi(args, "single-slice-intra-refresh");
+        if (intra || tekDilim)
         {
-            // Tek video akışını hedefleyen ek parametreler de aynı kurala tabidir.
             for (int i = args.Count - 2; i >= 0; i--)
-                if (args[i] is "-b_ref_mode" or "-b_ref_mode:v" or "-b_ref_mode:v:0" or "-b_ref_mode:0")
+                if (NvencSecenekKapsami(args[i], "b_ref_mode") is not null)
                     args.RemoveRange(i, 2);
             args.AddRange(["-b_ref_mode", "disabled"]);
         }
+    }
+
+    // Boş kapsam tüm akışları, :v / :V ve :0 tek çıktı videosunu seçer.
+    // FFmpeg ayrıca video seçeneklerinin kısa -vSEÇENEK biçimini kabul eder.
+    private static string? NvencSecenekKapsami(string arg, string ad)
+    {
+        if (!arg.StartsWith('-')) return null;
+        int ikiNokta = arg.IndexOf(':');
+        string anahtar = ikiNokta < 0 ? arg : arg[..ikiNokta];
+        if (anahtar != "-" + ad && anahtar != "-v" + ad) return null;
+        return ikiNokta < 0 ? "" : arg[ikiNokta..];
+    }
+
+    private static bool NvencYenilemeSecenegi(List<string> args, string ad)
+    {
+        bool acik = false, kosulluAcik = false;
+        for (int i = 0; i + 1 < args.Count; i++)
+        {
+            var kapsam = NvencSecenekKapsami(args[i], ad);
+            if (kapsam is null) continue;
+            var deger = args[i + 1];
+            bool etkin = int.TryParse(deger, NumberStyles.Integer, Inv, out var sayi)
+                ? sayi == 1
+                : deger.ToLowerInvariant() is "true" or "y" or "yes" or "enable" or "enabled" or "on";
+            if (kapsam is "" or ":" or ":v" or ":V" or ":0" or ":v:0" or ":V:0")
+            {
+                // Eşdeğer yazımları aynı sözlük anahtarına indir. Son seçimi hem FFmpeg hem denetim kullanır.
+                args[i] = "-" + ad;
+                acik = etkin;
+            }
+            else if (etkin && NvencVideoSecilebilir(kapsam))
+            {
+                // Etiket, kimlik veya iç içe akış seçici ancak muxer'da kesinleşir.
+                // Videoya uygulanabilen bir yenilemede referans B-kare kullanma.
+                kosulluAcik = true;
+            }
+        }
+        return acik || kosulluAcik;
+    }
+
+    private static bool NvencVideoSecilebilir(string kapsam)
+    {
+        var parca = kapsam[1..].Split(':', 3);
+        if (parca[0] is "a" or "s" or "d" or "t") return false;
+        var indeks = parca[0] is "v" or "V" && parca.Length > 1 ? parca[1] : parca[0];
+        return !int.TryParse(indeks, NumberStyles.None, Inv, out var n) || n == 0;
     }
 
     // --------------------------------------------------------------------------- Ses

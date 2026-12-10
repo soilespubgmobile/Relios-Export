@@ -99,6 +99,10 @@ jobs:
           Copy-Item "$bin/ffmpeg.exe","$bin/ffprobe.exe" smoke/ffmpeg/
           & ./smoke/ReliosExport.Smoke.exe --ayar-alanlari | Out-File -Encoding utf8 alanlar.txt
 
+      - name: Sekiz kısa GOP ayarının NVENC komutlarını kontrol et
+        if: matrix.parca == 1
+        run: python -X utf8 tools/nvenc_kisa_gop.py --smoke smoke/ReliosExport.Smoke.exe --fixtures komb --report kisa-gop.json
+
       - name: Ek kodlayıcı denemeleri için HEVC motoru
         if: matrix.parca == 1
         uses: ./.github/actions/hevc-motoru
@@ -131,6 +135,7 @@ jobs:
             alanlar.txt
             kodlayici.json
             medya-capraz.json
+            kisa-gop.json
           retention-days: 7
 
   ozet:

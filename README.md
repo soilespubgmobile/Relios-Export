@@ -2,6 +2,10 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.4
+
+H.264 NVENC, ek parametrelerle etkinleştirilen intra yenilemede de referans B-kareleri kapatır. x264, kayıpsız modu belirlerken ek parametrelerdeki etkin QP veya CRF değerini kullanır. NVIDIA sürücüsü kısa GOP nedeniyle kodlamayı reddettiğinde uygulama anahtar kare aralığını artırmayı veya B-kare sayısını azaltmayı önerir.
+
 ## 0.23.3
 
 H.264 NVIDIA kodlamasında intra yenileme açıkken referans B-kare kullanımı devre dışı kalır. B-kare sayısı korunur. x264 kayıpsız kodlamada renk örneklerini korumak için hızlı P atlamayı kapatır ve VBV sınırlarını uygulamaz. x265, `placebo` ile 16 piksellik CTU seçildiğinde desteklenen dönüşüm derinliğini kullanır.

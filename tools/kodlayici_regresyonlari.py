@@ -95,7 +95,10 @@ def main():
         record(f"x264-{profile}-{preset}", x264, profile, preset, [])
     for name, extra in [("crf0", ["Mod=Crf", "Crf=0"]), ("vbv-kapali", ["VbvMaks=null", "VbvTampon=null"]),
                         ("p-atlama-kapali", ["HizliPAtlama=false"]),
-                        ("ek-parametre", ["EkParametreler=fast-pskip=1:vbv-maxrate=50000:vbv-bufsize=50000"])]:
+                        ("ek-parametre", ["EkParametreler=fast-pskip=1:vbv-maxrate=50000:vbv-bufsize=50000"]),
+                        ("crf20-ek-qp0", ["Mod=Crf", "Crf=20", "EkParametreler=qp=0"]),
+                        ("crf20-ek-crf0", ["Mod=Crf", "Crf=20", "EkParametreler=crf=0"]),
+                        ("son-ek-qp0", ["Mod=Crf", "Crf=20", "EkParametreler=qp=19:crf=15:qp=0"])]:
         record("x264-"+name, x264, "tiktok", "fast", extra)
 
     def x265(name, preset, ctu, ten_bit):
@@ -132,9 +135,16 @@ def main():
         for tune, refresh, bref in itertools.product(("hq", "lossless"), (False, True), ("disabled", "middle", "each")):
             record(f"nvenc-{label}-{tune}-{int(refresh)}-{bref}", nvenc, source, tune, refresh, bref,
                    count, [], "disabled" if refresh else bref)
-    for name, refresh, raw, expected in [("ek-acik", False, "-intra-refresh:v 1 -b_ref_mode:v each", "disabled"),
-                                         ("ek-kapali", True, "-intra-refresh:v 0", "middle")]:
-        record("nvenc-"+name, nvenc, source, "hq", refresh, "middle", count,
+    for name, refresh, bref, raw, expected in [
+        ("ek-acik", False, "middle", "-intra-refresh:v 1 -b_ref_mode:v each", "disabled"),
+        ("ek-kapali", True, "middle", "-intra-refresh:v 0", "middle"),
+        ("ek-normal", False, "each", "-intra-refresh:v 1", "disabled"),
+        ("ek-arti", False, "each", "-intra-refresh:v +1", "disabled"),
+        ("ek-buyuk-v", False, "each", "-intra-refresh:V 1", "disabled"),
+        ("ek-enabled", False, "each", "-intra-refresh:V:0 enabled -b_ref_mode:V each", "disabled"),
+        ("ek-son-kapali", True, "each", "-intra-refresh:V 1 -intra-refresh:v +0", "each"),
+    ]:
+        record("nvenc-"+name, nvenc, source, "hq", refresh, bref, count,
                ["Video.Nvenc.EkParametreler="+raw], expected)
 
     (root/"regresyon.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), "utf-8")
