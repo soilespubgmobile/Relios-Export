@@ -640,7 +640,8 @@ class Araclar:
 
     def coz(self, dosya):
         """Dosyayı baştan sona çözer; FFmpeg'in yazdığı her hata satırı."""
-        r = subprocess.run([self.ffmpeg, '-hide_banner', '-nostdin', '-v', 'error', '-i', dosya, '-map', '0', '-f', 'null', '-'],
+        r = subprocess.run([self.ffmpeg, '-hide_banner', '-nostdin', '-v', 'error', '-i', dosya, '-map', '0',
+                            '-fps_mode:v', 'passthrough', '-enc_time_base:v', 'demux', '-f', 'null', '-'],
                            capture_output=True, text=True, encoding='utf-8', errors='replace')
         satirlar = [x for x in r.stderr.splitlines() if x.strip()]
         if r.returncode != 0:

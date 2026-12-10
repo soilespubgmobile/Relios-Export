@@ -471,7 +471,7 @@
                                                   SelectedValue="{Binding Video.KareHiziSecimi}"/>
                                     </DockPanel>
                                     <TextBlock Style="{StaticResource Ipucu}" Margin="0,0,0,8"
-                                               Text="Seçilen değere sabit kare hızıyla çevrilir; değişken kare hızlı kaynaklar (telefon kayıtları) da sabitlenir."/>
+                                               Text="Kaynakla aynı seçildiğinde karelerin gösterim zamanları korunur. Sayısal bir hız seçildiğinde çıktı o sabit kare hızına çevrilir."/>
                                 </StackPanel>
                             </Expander>
 

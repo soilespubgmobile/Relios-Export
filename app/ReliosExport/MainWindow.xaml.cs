@@ -469,12 +469,10 @@ public partial class MainWindow : Window
             VideoKodlayiciSecimi.Focus();
             VideoKodlayiciSecimi.IsDropDownOpen = true;
         }
+        else if (VideoCiktisi.HedefEkKalite(_ayarlar.Video) != null)
+            X264AyrintilariniAc(ekParametreler: true);
         else VideoCiktisi.BitHizinaGec(_ayarlar.Video);
     }
-
-    private bool HedefCakisiyor(MediaInfo? medya) =>
-        (_ayarlar.Video.Kodlayici == VideoKodlayici.Kopyala && _ayarlar.Video.HedefMb > 0) ||
-        VideoCiktisi.HedefKayipsizCakisiyor(_ayarlar, medya);
 
     private void UpdateStartState()
     {
@@ -484,12 +482,14 @@ public partial class MainWindow : Window
         }
 
         bool tekrar = TekrarIslenecekMi;
-        bool uyumsuz = _ayarlar != null && (_files.Count == 0 ? HedefCakisiyor(null)
-            : _files.Any(f => (tekrar || f.State != ItemState.Done) && HedefCakisiyor(f.Medya)));
-        bool kopya = _ayarlar?.Video.Kodlayici == VideoKodlayici.Kopyala;
-        HedefUyarisi.Text = kopya ? "Görüntü kopyalanırken hedef boyut uygulanamaz."
-            : "Kayıpsız kodlama ile hedef boyut birlikte kullanılamaz.";
-        HedefKodlayiciDugmesi.Content = kopya ? "Kodlayıcı seç…" : "Bit hızıyla kodla";
+        string? uyari = _ayarlar == null ? null : _files.Count == 0
+            ? VideoCiktisi.HedefCakismaUyarisi(_ayarlar, null)
+            : _files.Where(f => tekrar || f.State != ItemState.Done)
+                .Select(f => VideoCiktisi.HedefCakismaUyarisi(_ayarlar, f.Medya)).FirstOrDefault(u => u != null);
+        bool uyumsuz = uyari != null;
+        HedefUyarisi.Text = uyari ?? "";
+        HedefKodlayiciDugmesi.Content = _ayarlar?.Video.Kodlayici == VideoKodlayici.Kopyala ? "Kodlayıcı seç…"
+            : _ayarlar != null && VideoCiktisi.HedefEkKalite(_ayarlar.Video) != null ? "Ek parametreleri düzenle…" : "Bit hızıyla kodla";
         HedefUyumsuz.Visibility = uyumsuz ? Visibility.Visible : Visibility.Collapsed;
         BtnStart.IsEnabled = IsBusy
             ? _cts is { IsCancellationRequested: false }
@@ -825,10 +825,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnX264Ayrintili(object sender, RoutedEventArgs e)
+    private void OnX264Ayrintili(object sender, RoutedEventArgs e) => X264AyrintilariniAc(ekParametreler: false);
+
+    private void X264AyrintilariniAc(bool ekParametreler)
     {
         GirisKutulari.Uygula(this);
         var dlg = new X264Penceresi(_ayarlar) { Owner = this };
+        if (ekParametreler) dlg.GelismisSekmesi.IsSelected = true;
         if (dlg.ShowDialog() == true)
         {
             _ayarlar.Video.X264 = dlg.Sonuc;
@@ -1403,9 +1406,9 @@ public partial class MainWindow : Window
         {
             return;
         }
-        if (queue.Any(f => HedefCakisiyor(f.Medya)))
+        if (queue.Select(f => VideoCiktisi.HedefCakismaUyarisi(_ayarlar, f.Medya)).FirstOrDefault(u => u != null) is { } uyari)
         {
-            StatusText.Text = HedefUyarisi.Text + " Video → Kodlayıcı bölümünü kontrol et.";
+            StatusText.Text = uyari + " Video → Kodlayıcı bölümünü kontrol et.";
             return;
         }
 

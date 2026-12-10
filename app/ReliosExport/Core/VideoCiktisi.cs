@@ -21,6 +21,20 @@ internal static class VideoCiktisi
             _ => false
         });
 
+    internal static string? HedefEkKalite(VideoAyarlari v) =>
+        v.HedefMb > 0 && v.Kodlayici == VideoKodlayici.X264 &&
+        ArgsBuilder.X264EkHizKontrolu(v.X264) is { Ad: "qp" or "crf" } ek ? ek.Ad : null;
+
+    internal static string? HedefCakismaUyarisi(ProfilAyarlari a, MediaInfo? m)
+    {
+        if (a.Video.HedefMb == 0) return null;
+        if (a.Video.Kodlayici == VideoKodlayici.Kopyala)
+            return "Görüntü kopyalanırken hedef boyut uygulanamaz.";
+        if (HedefEkKalite(a.Video) is { } ek)
+            return $"Hedef boyut ile x264 ek parametresi ‘{ek}’ birlikte kullanılamaz. Ek parametreyi veya boyut sınırını kaldır.";
+        return HedefKayipsizCakisiyor(a, m) ? "Kayıpsız kodlama ile hedef boyut birlikte kullanılamaz." : null;
+    }
+
     internal static void BitHizinaGec(VideoAyarlari v)
     {
         switch (v.Kodlayici)
@@ -38,10 +52,8 @@ internal static class VideoCiktisi
     public static int? Butce(ProfilAyarlari a, MediaInfo m, SesSecimi ses, double pay = 1)
     {
         if (a.Video.HedefMb == 0) return null;
-        if (HedefKayipsizCakisiyor(a, m))
-            throw new InvalidOperationException("Kayıpsız kodlama ile hedef boyut birlikte kullanılamaz. Boyut sınırını kaldır veya bit hızıyla kodla.");
-        if (a.Video.Kodlayici == VideoKodlayici.Kopyala)
-            throw new InvalidOperationException("Hedef boyut için bir video kodlayıcısı seç veya hedefi 0 yap.");
+        if (HedefCakismaUyarisi(a, m) is { } uyari)
+            throw new InvalidOperationException(uyari);
         if (m.DurationSeconds <= 0)
             throw new InvalidOperationException("Süre okunamadığı için boyut hedefi hesaplanamadı.");
 

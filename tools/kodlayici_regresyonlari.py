@@ -44,7 +44,8 @@ def frames(probe, path):
 
 
 def decode(ff, path):
-    run(ff, "-v", "error", "-xerror", "-err_detect", "explode", "-i", path, "-map", "0:v:0", "-map", "0:a?", "-f", "null", "-")
+    run(ff, "-v", "error", "-xerror", "-err_detect", "explode", "-i", path, "-map", "0:v:0", "-map", "0:a?",
+        "-fps_mode:v", "passthrough", "-enc_time_base:v", "demux", "-f", "null", "-")
 
 
 def video_hash(ff, path):

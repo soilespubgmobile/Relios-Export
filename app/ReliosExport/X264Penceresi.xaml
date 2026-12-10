@@ -303,7 +303,7 @@
             </TabItem>
 
             <!-- ================= Gelişmiş ================= -->
-            <TabItem Header="Gelişmiş">
+            <TabItem x:Name="GelismisSekmesi" Header="Gelişmiş">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <StackPanel Margin="2,0,8,0">
                         <TextBlock Text="VBV (TAMPON)" Style="{StaticResource AltBaslik}" Margin="0,0,0,8"/>

@@ -155,6 +155,28 @@ internal static class KuyrukTaramasi
             Dene(ilkSatir.OutputPath == oncekiCikti && ilkSatir.State == ItemState.Done, "tek video da çakışmayı denetler");
             ayarlar.Kodlayici = VideoKodlayici.X264;
             Dene(ayarlar.HedefMb == 50, "kodlayıcı seçimi hedefi korur");
+            var oncekiEk = ayarlar.X264.EkParametreler;
+            var bekleyen = dort.KontrolSatirlar[1];
+            var oncekiDosyalar = Directory.GetFiles(hedef).Order().ToArray();
+            foreach (var ek in new[] { "qp", "crf" })
+            {
+                ayarlar.HedefMb = 2;
+                ayarlar.X264.EkParametreler = ek + "=20";
+                Dene(!dort.BtnStart.IsEnabled && dort.HedefUyumsuz.Visibility == Visibility.Visible &&
+                    dort.HedefUyarisi.Text.Contains("‘" + ek + "’") &&
+                    Equals(dort.HedefKodlayiciDugmesi.Content, "Ek parametreleri düzenle…"), ek + " başlatmadan uyarılmalı");
+                var durum = bekleyen.State;
+                await dort.VideolariIsle(bekleyen);
+                Dene(!dort.KontrolMesgul && bekleyen.State == durum && bekleyen.OutputPath == null &&
+                    Directory.GetFiles(hedef).Order().SequenceEqual(oncekiDosyalar), ek + " tek satırdan da başlatılmamalı");
+                ayarlar.HedefMb = 0;
+                Dene(dort.BtnStart.IsEnabled && dort.HedefUyumsuz.Visibility == Visibility.Collapsed &&
+                    ayarlar.X264.EkParametreler == ek + "=20", ek + " hedef kaldırılınca kullanılabilir");
+            }
+            ayarlar.HedefMb = 2;
+            ayarlar.X264.EkParametreler = oncekiEk;
+            Dene(dort.BtnStart.IsEnabled && dort.HedefUyumsuz.Visibility == Visibility.Collapsed,
+                "ek parametre kaldırılınca hedefle başlatılabilir");
             ayarlar.HedefMb = 0;
             var tekrar = dort.VideolariIsle(ilkSatir);
             Bas(dort.BtnStart);

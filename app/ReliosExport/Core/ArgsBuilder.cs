@@ -341,11 +341,15 @@ public static class ArgsBuilder
             "-map_chapters", "-1",
         ]);
 
-        if (cokGecisli)
+        if (v.Kodlayici is VideoKodlayici.X264 or VideoKodlayici.Nvenc && v.KareHiziModu == KareHiziModu.Kaynak)
         {
-            // Geçişlerin hepsi aynı kareleri kodlamalı: ilk geçişin çıktısı (null) varsayılan olarak kare
-            // eklemez, MP4 ise sabit kare hızı için sonda kare ekleyebilir; x264 ikinci geçişte
-            // "Incomplete MB-tree stats file" hatası verir. Hepsinde sabit kare hızı kipi açıkça seçilir.
+            // İlk, ara ve son geçiş aynı filtre zaman tabanını kullanmalı. Varsayılan
+            // 1/fps tabanı, VFR kaynaktaki birbirine yakın gösterim zamanlarını yuvarlar.
+            args.AddRange(["-fps_mode:v", "passthrough", "-enc_time_base:v", "filter"]);
+        }
+        else if (cokGecisli)
+        {
+            // Sabit hız istendiğinde null ve MP4/MOV geçişleri aynı kareleri yazmalı.
             args.AddRange(["-fps_mode", "cfr"]);
         }
 
@@ -1087,7 +1091,7 @@ public static class ArgsBuilder
     public static bool X264KayipsizMi(ProfilAyarlari a, MediaInfo? m) =>
         X264KayipsizMi(a, m, X264EkHizKontrolu(a.Video.X264));
 
-    private static (string Ad, string Deger)? X264EkHizKontrolu(X264Ayarlari x)
+    internal static (string Ad, string Deger)? X264EkHizKontrolu(X264Ayarlari x)
     {
         (string, string)? son = null;
         foreach (var ek in x.EkParametreler.Split(':', StringSplitOptions.RemoveEmptyEntries))

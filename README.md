@@ -2,6 +2,10 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.5
+
+H.264 işlemci ve NVIDIA kodlamasında “Kaynakla aynı” seçeneği, değişken kare hızlı kaydın gösterim zamanlarını tek ve çok geçişli kodlamada korur. Hedef boyutu ile etkin x264 ek parametresi `qp` veya `crf` çakıştığında Başlat düğmesi kapanır. Uyarıdan ek parametreleri düzenleyebilir veya boyut sınırını kaldırabilirsin.
+
 ## 0.23.4
 
 H.264 NVENC, ek parametrelerle etkinleştirilen intra yenilemede de referans B-kareleri kapatır. x264, kayıpsız modu belirlerken ek parametrelerdeki etkin QP veya CRF değerini kullanır. NVIDIA sürücüsü kısa GOP nedeniyle kodlamayı reddettiğinde uygulama anahtar kare aralığını artırmayı veya B-kare sayısını azaltmayı önerir.
