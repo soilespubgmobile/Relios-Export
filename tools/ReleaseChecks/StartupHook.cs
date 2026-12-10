@@ -62,6 +62,7 @@ public static class StartupHook
                     if(Mode=="cancel") await CancelTest();
                     else if(Mode=="disk") await DiskTest();
                     else if(Mode=="soak") await Soak();
+                    else if(Mode=="footage") await TestCaptureQueue();
                     else throw new InvalidOperationException(Mode);
                 }
                 Log("PASS "+Mode);
@@ -80,7 +81,7 @@ public static class StartupHook
         Set(v,"Kodlayici","X264");Set(v,"BoyutSecimi","kaynak");Set(v,"KareHiziSecimi","kaynak");
         Set(v,"Kap","Mp4");Set(v,"HedefMb",0);
         var x=Get(v,"X264");Set(x,"Mod","Crf");Set(x,"Crf",22);
-        Set(x,"OnAyar",Mode=="soak"?"slow":"veryfast");Set(x,"IsParcacigi",2);
+        Set(x,"OnAyar",(Mode=="soak" || Mode=="footage")?"slow":"veryfast");Set(x,"IsParcacigi",2);
         Set(s,"Kaynak","VideonunSesi");Set(s,"Kodlayici","FdkAac");Set(s,"Esitleme",false);Set(s,"Sinirlayici",false);
     }
     static async Task CloseTest()
@@ -189,6 +190,107 @@ public static class StartupHook
         Check(State(row)=="Done","Retry after restoring space succeeded");
         await Verify(src,(string)Get(row,"OutputPath"));
     }
+    private sealed record CaptureSource(string Path, double Seconds);
+
+    static async Task TestCaptureQueue()
+    {
+        string scratch = Environment.GetEnvironmentVariable("RELIOS_CAPTURE_DIR")
+            ?? throw new InvalidOperationException("Missing isolated input directory");
+        var inputs = JsonSerializer.Deserialize<CaptureSource[]>(
+            File.ReadAllText(Path.Combine(Root, "capture-manifest.json")))!;
+        if (inputs.Length < 40 || !File.Exists(Path.Combine(scratch, "relios-test-0232.marker")))
+            throw new InvalidOperationException("Missing test files or scratch marker");
+
+        double sampleSeconds = 0;
+        var timer = new Stopwatch();
+        foreach (var input in inputs.Take(4))
+        {
+            string sample = Path.Combine(Root, $"pilot-{sampleSeconds:0}.mkv");
+            double seconds = Math.Min(20, Math.Floor(input.Seconds) - 1);
+            await Run(Tool("Ffmpeg"), "-v", "error", "-nostdin", "-i", input.Path, "-t",
+                seconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "-map", "0:v:0",
+                "-map", "0:a:0", "-c", "copy", sample);
+            Add(sample);
+            var row = Rows().Single();
+            await Until(() => Get(row, "Medya") != null);
+            timer.Start();
+            await Render(row);
+            timer.Stop();
+            Check(State(row) == "Done", "Pilot completed");
+            sampleSeconds += seconds;
+            Call("KontrolCikar", row);
+        }
+        int count = 0;
+        int batches = 0;
+        double sourceSeconds = 0;
+        TimeSpan active = TimeSpan.Zero;
+        double speed = sampleSeconds / timer.Elapsed.TotalSeconds;
+        Log(FormattableString.Invariant($"Measured pilot rate {speed:F2}x across {sampleSeconds:F1} seconds"));
+        while (active.TotalHours < 2 || count < 40)
+        {
+            double target = Math.Max(60, (8350 - active.TotalSeconds) * speed);
+            double added = 0;
+            var aliases = new List<string>();
+            foreach (var input in inputs.Skip(count))
+            {
+                int index = count + aliases.Count + 1;
+                string alias = Path.Combine(scratch, $"capture-{index:000}{Path.GetExtension(input.Path)}");
+                if (new DriveInfo(Path.GetPathRoot(scratch)!).AvailableFreeSpace < new FileInfo(input.Path).Length + 20L * 1024 * 1024 * 1024)
+                    throw new IOException("Insufficient scratch space for another source copy");
+                File.Copy(input.Path, alias, false);
+                aliases.Add(alias);
+                added += input.Seconds;
+                if (added >= target && count + aliases.Count >= 40) break;
+            }
+            if (aliases.Count == 0) throw new InvalidOperationException("Capture collection exhausted");
+            Add(aliases.ToArray());
+            await Until(() => Rows().All(r => Get(r, "Medya") != null), 600);
+            batches++;
+            Log(FormattableString.Invariant($"Capture batch {batches}: {aliases.Count} different recordings, {added:F1}s footage"));
+            var clock = Stopwatch.StartNew();
+            var job = Render();
+            int last = -1;
+            var errors = new HashSet<object>();
+            while (!job.IsCompleted)
+            {
+                var rows = Rows();
+                foreach (var failed in rows.Where(r => State(r) == "Failed" && errors.Add(r)))
+                    Log($"ROW FAILED {Path.GetFileName((string)Get(failed, "Path"))}: {Get(failed, "Status")} {Get(failed, "Detail")}");
+                int done = rows.Count(r => State(r) == "Done");
+                if (done != last)
+                {
+                    Log(FormattableString.Invariant($"Queue completed={done}/{count + aliases.Count}, activeSeconds={(active + clock.Elapsed).TotalSeconds:F0}"));
+                    last = done;
+                }
+                await Task.WhenAny(job, Task.Delay(1500));
+            }
+            await job;
+            clock.Stop();
+            active += clock.Elapsed;
+            Check(Rows().All(r => State(r) == "Done"), "All capture queue rows completed");
+            count += aliases.Count;
+            sourceSeconds += added;
+            speed = sourceSeconds / active.TotalSeconds;
+        }
+        Log(FormattableString.Invariant($"Render completed: {count} recordings, {batches} batch(es), {active.TotalSeconds:F1}s active, {sourceSeconds:F1}s source"));
+        var failures = new List<string>();
+        foreach (var row in Rows())
+        {
+            string src = (string)Get(row, "Path");
+            try { await Verify(src, (string)Get(row, "OutputPath")); }
+            catch (Exception e)
+            {
+                failures.Add(Path.GetFileName(src));
+                Log($"VERIFY REVIEW {Path.GetFileName(src)} {e.Message}");
+            }
+        }
+        if (failures.Count > 0) throw new InvalidDataException("Review required for " + string.Join(", ", failures));
+        var files = Rows().Select(r => (string)Get(r, "OutputPath")).ToArray();
+        Check(files.Distinct(StringComparer.OrdinalIgnoreCase).Count() == count &&
+              !Directory.EnumerateFiles(Out, "*.part*").Any(), "Distinct outputs, no partial files");
+        Log(FormattableString.Invariant($"Endurance: {count} different recordings, {active.TotalSeconds:F1} seconds of actual queue time, {files.Sum(f=>new FileInfo(f).Length)} bytes"));
+    }
+
     static async Task Soak()
     {
         var pilot=Path.Combine(Root,"base0.mkv");Add(pilot);var row=Rows().Single();await Until(()=>Get(row,"Medya")!=null);
