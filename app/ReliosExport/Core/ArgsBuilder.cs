@@ -1856,7 +1856,9 @@ public static class ArgsBuilder
         }
         else if (s.Gecikme < 0)
         {
-            af.Add(string.Create(Inv, $"atrim=start={(-s.Gecikme / 1000.0):0.###},asetpts=PTS-{(-s.Gecikme / 1000.0):0.###}/TB"));
+            // atrim sınırı en yakın ses örneğine yuvarlar. Aynı tam zaman adımını çıkarmak,
+            // ör. 11025 Hz ve 250 ms'de yarım kalan örneğin sonraki paketleri kaydırmasını önler.
+            af.Add(string.Create(Inv, $"atrim=start={(-s.Gecikme / 1000.0):0.###},asetpts=PTS-round({(-s.Gecikme / 1000.0):0.###}/TB)"));
         }
 
         if (s.Seviye != 0 && !seviyesiz)
