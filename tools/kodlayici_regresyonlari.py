@@ -30,6 +30,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--cpu-only", action="store_true", help="x264 ve x265 örneklerini çalıştır")
     args = parser.parse_args()
     root = args.out.resolve()
     root.mkdir(parents=True, exist_ok=False)
@@ -58,7 +59,8 @@ def main():
         results.append(dict(id=name, returncode=proc.returncode, error=error_text,
                             ok=proc.returncode == 0 or (ctu == 16 and preset == "placebo" and correct_rejection)))
     # GOP 30'dan uzun bir klip, sonraki intra yenileme döngüsüne geçer.
-    for refresh, bref in itertools.product((False, True), ("disabled", "middle", "each")):
+    gpu_cases = () if args.cpu_only else itertools.product((False, True), ("disabled", "middle", "each"))
+    for refresh, bref in gpu_cases:
         name = f"nvenc-intra{int(refresh)}-{bref}"
         options = ["Video.BoyutSecimi=1920x1080", "Video.Nvenc.OnAyar=p6", "Video.Nvenc.Ayar=hq",
                    "Video.Nvenc.Profil=high", "Video.Nvenc.Mod=SabitQp", "Video.Nvenc.Qp=20",

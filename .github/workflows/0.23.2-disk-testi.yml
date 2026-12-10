@@ -2,6 +2,7 @@ name: 0.23.2 gercek disk dolmasi ve pencere kontrolleri
 on:
   push:
     branches: ['test/0.23.2-dort-senaryo']
+    paths-ignore: ['tools/kodlayici_regresyonlari.py', '.github/workflows/0.23.2-cpu-regresyon.yml']
 permissions:
   contents: read
   actions: read

@@ -1,0 +1,62 @@
+name: 0.23.2 gercek CPU kodlayici regresyonlari
+on:
+  push:
+    branches: ['test/0.23.2-dort-senaryo']
+    paths: ['tools/kodlayici_regresyonlari.py', '.github/workflows/0.23.2-cpu-regresyon.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: ga
+      - name: Teslim kaydini ve ana motoru al
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release='61370b8430b0ea2949e760ef8f5a42a7376f2bc1'
+          git fetch --depth=1 origin $release
+          if($LASTEXITCODE){exit 1}
+          git checkout $release -- app tools/build-hevc.sh ffmpeg-build
+          if($LASTEXITCODE){exit 1}
+          $run=(Get-Content ffmpeg-build/ONAYLI_DERLEME -Raw).Trim()
+          gh run download $run -R $env:GITHUB_REPOSITORY -D ffart
+          if($LASTEXITCODE){exit 1}
+          $zip=Get-ChildItem ffart -Recurse -Filter *.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName ffx
+          $dir=(Get-ChildItem ffx -Recurse -Filter ffmpeg.exe |Select-Object -First 1).DirectoryName
+          $null=New-Item -Type Directory app/ReliosExport/ffmpeg -Force
+          $matchesCount=0
+          foreach($line in Get-Content ffmpeg-build/ONAYLI_SHA256){
+            if($line -match '^([a-f0-9]{64})\s+(\S+)$'){
+              $path=Join-Path $dir $Matches[2]
+              if((Get-FileHash -LiteralPath $path).Hash -ne $Matches[1]){throw 'Hash mismatch'}
+              Copy-Item -LiteralPath $path app/ReliosExport/ffmpeg/
+              $matchesCount++
+            }
+          }
+          if($matchesCount -ne 2){throw 'Expected two approved binaries'}
+      - uses: ./.github/actions/hevc-motoru
+      - name: x264 piksel eşitliği ve x265 hata mesajı
+        shell: pwsh
+        run: |
+          dotnet build tools/ReliosExport.Smoke -c Release -o smoke --nologo -v q
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory smoke/ffmpeg -Force | Out-Null
+          Copy-Item app/ReliosExport/ffmpeg/*.exe smoke/ffmpeg/
+          python -X utf8 -B -I tools/kodlayici_regresyonlari.py --smoke smoke/ReliosExport.Smoke.exe --out check-cpu --cpu-only
+          exit $LASTEXITCODE
+      - name: Ölçülen piksel özetleri ve program mesajları
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpu-dogrulama-sonuclari
+          path: check-cpu/regression.json
+          retention-days: 14
