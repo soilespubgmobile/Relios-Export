@@ -125,6 +125,10 @@ public static class AyarFarklari
             ["Video.HevcNvenc.QpMax"] = new("HEVC NVENC · En büyük QP"),
             ["Video.HevcNvenc.CbQpOfseti"] = new("HEVC NVENC · Mavi renk farkı QP ofseti (Cb)"),
             ["Video.HevcNvenc.CrQpOfseti"] = new("HEVC NVENC · Kırmızı renk farkı QP ofseti (Cr)"),
+            ["Video.X265.Deblock"] = new("x265 · Blok kenarı filtresi"),
+            ["Video.X265.DeblockTc"] = new("x265 · Filtre gücü ofseti (tC)"),
+            ["Video.X265.DeblockBeta"] = new("x265 · Filtre eşiği ofseti (beta)"),
+            ["Video.HevcNvenc.Referans"] = new("HEVC NVENC · Referans kare sayısı"),
             // Ses
             ["Ses.Kaynak"] = new("Ses · Kaynak", Secenekler.SesKaynaklari),
             ["Ses.Gecikme"] = new("Ses · Gecikme (ms)"),

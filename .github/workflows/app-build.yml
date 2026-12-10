@@ -3,7 +3,7 @@ name: Relios Export (uygulama)
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'codex/export-0.18.0', 'codex/export-0.19.0', 'codex/export-0.19.1']
+    branches: [main, 'codex/export-0.18.0', 'codex/export-0.19.0', 'codex/export-0.19.1', 'codex/export-0.19.2']
     paths:
       - 'app/**'
       - 'tools/**'

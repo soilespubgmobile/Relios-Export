@@ -25,7 +25,8 @@ public sealed class OnKontrol
 
         if (ses.Dosya is { } yol && await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, yol, ct) is null)
             throw new InvalidDataException("Harici dosyada okunabilir ses izi bulunamadı: " + yol);
-        var hedefKbps = a.Video.HedefMb > 0 ? VideoCiktisi.Butce(a.Kopya(), m, ses) : null;
+        var deneme = a.Video.HedefMb > 0 ? a.Kopya() : a;
+        var hedefKbps = VideoCiktisi.Butce(deneme, m, ses);
         if (BoyutTahmini.Hesapla(a, m, ses) is { } tahmin)
         {
             try
@@ -40,18 +41,29 @@ public sealed class OnKontrol
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
         }
 
-        var v = a.Video;
-        if (v.Kodlayici == VideoKodlayici.Nvenc && !v.Nvenc.Kayipsiz &&
-            (v.Nvenc.Mod == NvencModu.DegiskenBitHizi || hedefKbps.HasValue) && v.Nvenc.QpMin > v.Nvenc.QpMax)
-            throw new InvalidOperationException("En küçük QP, en büyük QP'den büyük olamaz.");
-        var secenekler = v.Hevc ? HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, m), hedefKbps) : null;
-        var anahtar = secenekler == null ? v.Kodlayici.ToString() : ArgsBuilder.KomutMetni(secenekler);
-        if (v.Kodlayici == VideoKodlayici.Kopyala || _denenen.Contains(anahtar)) return;
-        bilgi?.Invoke("Ön kontrol · " + v.KodlayiciOzeti);
+        var v = deneme.Video;
+        if (v.Kodlayici == VideoKodlayici.Kopyala) return;
+        double fps = ArgsBuilder.CiktiKareHizi(deneme, m);
+        var (w, h) = ArgsBuilder.CiktiBoyutu(deneme, m);
+        string kaynak = FormattableString.Invariant($"color=s={w}x{h}:r={fps:0.########}");
+        var secenekler = v.Hevc ? HevcSecenekleri.Olustur(deneme, fps, hedefKbps) : ArgsBuilder.H264OnKontrolSecenekleri(deneme, m);
+        var anahtar = kaynak + " " + ArgsBuilder.KomutMetni(secenekler);
+        if (_denenen.Contains(anahtar)) return;
+        bilgi?.Invoke($"Ön kontrol · {v.KodlayiciOzeti} · {w}×{h}");
         if (!v.Hevc)
         {
-            await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-f", "lavfi", "-i", "color=s=256x256:r=25",
-                "-frames:v", "1", "-c:v", v.Kodlayici == VideoKodlayici.Nvenc ? "h264_nvenc" : "libx264", "-f", "null", "-"], 0, null, ct);
+            try
+            {
+                await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-f", "lavfi", "-i", kaynak,
+                    "-frames:v", "1", .. secenekler, "-f", "null", "-"], 0, null, ct);
+            }
+            catch (FfmpegHatasi ex) when (v.Kodlayici == VideoKodlayici.X264 &&
+                ArgsBuilder.X264Duzelt(ex.Gunluk, deneme.Kopya(), coktu: ex.Coktu) != null)
+            {
+                // Tam kodlama ayarı düzelttikten sonra ilgili geçişleri yeniden başlatır.
+                not?.Invoke("x264 ön kontrolünde düzeltilebilir bir ayar bulundu. Kodlama sırasında yeniden denenecek.");
+                return;
+            }
         }
         else
         {
@@ -60,10 +72,10 @@ public sealed class OnKontrol
             string ornek = Path.Combine(Path.GetTempPath(), "relios-kontrol-" + Guid.NewGuid().ToString("N") + ".nut");
             try
             {
-                await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-f", "lavfi", "-i", "color=s=256x256:r=25",
+                await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-f", "lavfi", "-i", kaynak,
                     "-frames:v", "1", "-c:v", "rawvideo", "-pix_fmt", v.Hevc10Bit ? "yuv420p10le" : "yuv420p", "-f", "nut", ornek], 0, null, ct);
                 await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-y", "-f", "nut", "-i", ornek, "-frames:v", "1",
-                    .. secenekler!,
+                    .. secenekler,
                     "-movflags", "empty_moov+frag_keyframe", "-f", "mp4", "NUL"], 0, null, ct, motor: motor);
             }
             finally { if (File.Exists(ornek)) File.Delete(ornek); }

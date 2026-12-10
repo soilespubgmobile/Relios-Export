@@ -603,6 +603,17 @@ public static class ArgsBuilder
         args.AddRange(["-x264-params", string.Join(':', p)]);
     }
 
+    internal static List<string> H264OnKontrolSecenekleri(ProfilAyarlari a, MediaInfo media)
+    {
+        var args = new List<string>();
+        if (a.Video.Kodlayici == VideoKodlayici.X264)
+            X264(args, a, media, 0, string.Empty);
+        else
+            Nvenc(args, a, CiktiKareHizi(a, media), media);
+        args.AddRange(["-pix_fmt", PikselBicimi(a, media)]);
+        return args;
+    }
+
     /// <summary>-x264-params değeri (ayar penceresindeki önizleme için de kullanılır).</summary>
     public static string X264ParametreMetni(ProfilAyarlari a, double fps) => string.Join(':', X264Parametreleri(a, fps));
 

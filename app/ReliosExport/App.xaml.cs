@@ -339,18 +339,43 @@ public partial class App : Application
                             || taslak.Video.KareHiziModu != KareHiziModu.Sabit || (taslak.Ses.Kaynak == SesKaynagi.Sessiz) != !item.Medya.HasAudio)
                             throw new InvalidOperationException("Örnek dosya ön ayarına aktarılamadı.");
                         text += "Örnek ön ayar: " + string.Join(", ", alanlar) + "\n";
-                        var ab = new SahnePenceresi(item, Profiles.YouTube, Varsayilanlar.YouTube()) { Owner = w };
-                        ab.Show();
-                        try
+                        var temel = Varsayilanlar.YouTube();
+                        var ab = new SahnePenceresi(item, Profiles.YouTube, temel) { Owner = w };
+                        Exception? hata = null;
+                        ab.ContentRendered += async (_, _) =>
                         {
-                            ab.Sol.SelectedValue = VideoKodlayici.X264;
-                            ab.Sag.SelectedValue = VideoKodlayici.X265;
-                            ab.Basla.Text = "1";
-                            await ab.KarsilastirAsync();
-                            if (!ab.SecA.IsEnabled || !ab.SecB.IsEnabled) throw new InvalidOperationException(ab.Bilgi.Text);
-                            text += "A/B: " + ab.Bilgi.Text + "\n";
-                        }
-                        finally { ab.Close(); }
+                            try
+                            {
+                                ab.Sol.SelectedValue = VideoKodlayici.X264;
+                                ab.Sag.SelectedValue = VideoKodlayici.X265;
+                                ab.Basla.Text = "1";
+                                await ab.KarsilastirAsync();
+                                if (!ab.SecA.IsEnabled || !ab.SecB.IsEnabled) throw new InvalidOperationException(ab.Bilgi.Text);
+                                text += "A/B: " + ab.Bilgi.Text + "\n";
+                                ab.Sag.SelectedValue = VideoKodlayici.X264;
+                                if (ab.SecB.IsEnabled) throw new InvalidOperationException("Eski A/B sonucu seçilebildi.");
+                                var degisiklik = Dispatcher.BeginInvoke(new Action(() =>
+                                {
+                                    var dlg = ab.OwnedWindows.OfType<X264Penceresi>().Single();
+                                    dlg.Sonuc.Mod = X264Modu.Crf;
+                                    dlg.Sonuc.Crf = 32;
+                                    dlg.DialogResult = true;
+                                }));
+                                ab.SagAyar.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                                await degisiklik.Task;
+                                await ab.KarsilastirAsync();
+                                if (!ab.SecB.IsEnabled) throw new InvalidOperationException(ab.Bilgi.Text);
+                                text += "A/B aynı kodlayıcı: " + ab.Bilgi.Text + "\n";
+                                ab.SecB.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                            }
+                            catch (Exception ex) { hata = ex; ab.Close(); }
+                        };
+                        if (ab.ShowDialog() != true || ab.Secilen == null) throw new InvalidOperationException("A/B testi tamamlanamadı.", hata);
+                        if (temel.Video.X264.Crf == 32) throw new InvalidOperationException("A/B denemesi başlangıç profilini değiştirdi.");
+                        temel.Video.HedefMb = 50;
+                        SahnePenceresi.Uygula(temel.Video, ab.Secilen);
+                        if (temel.Video.X264.Crf != 32 || temel.Video.HedefMb != 50)
+                            throw new InvalidOperationException("Kazananın ayarı ve gerçek dışa aktarma hedefi korunamadı.");
                     }
                     File.WriteAllText(path, text);
                     Shutdown(0);

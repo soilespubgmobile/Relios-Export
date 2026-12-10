@@ -84,7 +84,7 @@ public partial class MainWindow
             item.Medya ??= await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, default);
             var pencere = new SahnePenceresi(item, SelectedProfile, _ayarlar.Kopya()) { Owner = this };
             if (pencere.ShowDialog() == true && pencere.Secilen is { } secilen)
-                _ayarlar.Video.Kodlayici = secilen;
+                SahnePenceresi.Uygula(_ayarlar.Video, secilen);
         });
         Ekle("Bu dosyadan ön ayar oluştur…", () => OrnektenKaydet(item));
         menu.IsOpen = true;

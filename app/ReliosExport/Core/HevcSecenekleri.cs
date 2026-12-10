@@ -79,6 +79,7 @@ internal static class HevcSecenekleri
                 Ekle("-qp_cb_offset", n.CbQpOfseti);
                 Ekle("-qp_cr_offset", n.CrQpOfseti);
             }
+            Ekle("-refs", n.Referans);
             Ekle("-bf", n.BKare);
             Ekle("-rc-lookahead", n.IleriBakis);
             if (n.IleriBakis > 0) Ekle("-lookahead_level", n.IleriBakisSeviyesi);
@@ -144,6 +145,17 @@ internal static class HevcSecenekleri
             Param("psy-rd", x.PsyRd);
             Param("psy-rdoq", x.PsyRdoq);
             Param("rdoq-level", x.Rdoq);
+            if (mod != HevcModu.Kayipsiz)
+            {
+                // x265 sayısal 0 değerini açık filtre ve sıfır ofset olarak okur.
+                if (x.Deblock == false) Param("deblock", "false");
+                else if (x.DeblockTc.HasValue || x.DeblockBeta.HasValue)
+                {
+                    int varsayilan = x.Ayar == "animation" ? 1 : 0;
+                    Param("deblock", $"{x.DeblockTc ?? varsayilan},{x.DeblockBeta ?? varsayilan}");
+                }
+                else if (x.Deblock == true) Param("deblock", "true");
+            }
             Param("sao", x.Sao);
             Param("cutree", x.CuTree);
             Param("wpp", x.Wpp);

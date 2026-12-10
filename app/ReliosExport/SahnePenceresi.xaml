@@ -9,8 +9,10 @@
    <TextBlock x:Name="Sure" VerticalAlignment="Center" Margin="12,0"/>
   </DockPanel>
   <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,12">
-    <StackPanel Margin="0,0,6,0"><TextBlock Text="A · Sol" Margin="0,0,0,4"/><ComboBox x:Name="Sol" DisplayMemberPath="Ad" SelectedValuePath="Deger"/></StackPanel>
-    <StackPanel Margin="6,0,0,0"><TextBlock Text="B · Sağ" Margin="0,0,0,4"/><ComboBox x:Name="Sag" DisplayMemberPath="Ad" SelectedValuePath="Deger"/></StackPanel>
+    <StackPanel Margin="0,0,6,0"><TextBlock Text="A · Sol" Margin="0,0,0,4"/><ComboBox x:Name="Sol" DisplayMemberPath="Ad" SelectedValuePath="Deger"/>
+      <Button x:Name="SolAyar" Content="A ayarları…" Click="OnTarafAyari" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,6,0,0"/></StackPanel>
+    <StackPanel Margin="6,0,0,0"><TextBlock Text="B · Sağ" Margin="0,0,0,4"/><ComboBox x:Name="Sag" DisplayMemberPath="Ad" SelectedValuePath="Deger"/>
+      <Button x:Name="SagAyar" Content="B ayarları…" Click="OnTarafAyari" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,6,0,0"/></StackPanel>
   </UniformGrid>
   <Border Grid.Row="2" Background="Black" CornerRadius="5"><MediaElement x:Name="Oynatici" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" MediaEnded="Bitti" MediaFailed="MedyaHatasi"/></Border>
   <TextBlock Grid.Row="3" x:Name="Bilgi" TextWrapping="Wrap" Margin="0,10" Text="Görüntü karşılaştırması aynı sahnenin en çok 10 saniyesini kullanır. Ses kapalıdır."/>

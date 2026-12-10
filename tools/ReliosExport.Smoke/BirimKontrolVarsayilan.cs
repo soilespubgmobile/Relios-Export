@@ -97,6 +97,18 @@ internal static partial class BirimKontrol
         string Hevc(int? kbps = null) => ArgsBuilder.KomutMetni(HevcSecenekleri.Olustur(a, 30, kbps));
         foreach (string secenek in new[] { "b-adapt=2", "b-pyramid=1", "weightp=0", "weightb=1", "qpmin=12", "qpmax=42", "cbqpoffs=-2", "crqpoffs=3" })
             Kontrol("x265 komutu " + secenek, "True", Hevc().Contains(secenek).ToString());
+        h.Ayar = "animation";
+        h.DeblockTc = -3;
+        Kontrol("x265 tek tC ofseti animation beta değerini korur", "True", Hevc().Contains("deblock=-3,1").ToString());
+        h.DeblockBeta = 2;
+        Kontrol("x265 iki deblock ofseti ve sırası", "True", Hevc().Contains("deblock=-3,2").ToString());
+        h.Deblock = false;
+        Kontrol("x265 filtre kapalıyken ofsetler atlanır", "True", Hevc().Contains("deblock=false").ToString());
+        h.DeblockTc = h.DeblockBeta = null;
+        h.Deblock = true;
+        Kontrol("x265 açık filtre hız ayarındaki ofsetleri korur", "True", Hevc().Contains("deblock=true").ToString());
+        h.Deblock = null;
+        Kontrol("x265 otomatik filtre komuta eklenmez", "False", Hevc().Contains("deblock=").ToString());
         h.BKare = 0;
         Kontrol("x265 B-kare kapalıyken B ayarları uygulanmaz", "False",
             new[] { "b-adapt=", "b-pyramid=", "weightb=" }.Any(s => Hevc().Contains(s)).ToString());
@@ -119,6 +131,13 @@ internal static partial class BirimKontrol
             string Komut() => kod == VideoKodlayici.Nvenc ? ArgsBuilder.NvencKomutMetni(a, 30) : Hevc();
             foreach (string secenek in new[] { "-qmin 0 -qmax 36", "-qp_cb_offset -2", "-qp_cr_offset 3" })
                 Kontrol(kod + " " + secenek, "True", Komut().Contains(secenek).ToString());
+            if (kod == VideoKodlayici.HevcNvenc)
+            {
+                hn.Referans = 2;
+                Kontrol("NVIDIA HEVC iki referans kare", "True", Komut().Contains("-refs 2").ToString());
+                hn.Referans = null;
+                Kontrol("NVIDIA HEVC otomatik referans seçimi", "False", Komut().Contains("-refs ").ToString());
+            }
             n.QpMin = hn.QpMin = 40;
             bool reddedildi = false;
             try { _ = Komut(); } catch (InvalidOperationException) { reddedildi = true; }

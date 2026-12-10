@@ -105,6 +105,15 @@ public sealed class X265Ayarlari : HevcAyarlari
     private int? _rdoq;
     public int? Rdoq { get => _rdoq; set => Set(ref _rdoq, value is { } v ? Math.Clamp(v, 0, 2) : null); }
 
+    private bool? _deblock;
+    public bool? Deblock { get => _deblock; set => Set(ref _deblock, value); }
+
+    private int? _deblockTc;
+    public int? DeblockTc { get => _deblockTc; set => Set(ref _deblockTc, value is { } v ? Math.Clamp(v, -6, 6) : null); }
+
+    private int? _deblockBeta;
+    public int? DeblockBeta { get => _deblockBeta; set => Set(ref _deblockBeta, value is { } v ? Math.Clamp(v, -6, 6) : null); }
+
     private bool? _sao;
     public bool? Sao { get => _sao; set => Set(ref _sao, value); }
 
@@ -156,6 +165,9 @@ public sealed class HevcNvencAyarlari : HevcAyarlari
 
     private int _aqGucu = 8;
     public int AqGucu { get => _aqGucu; set => Set(ref _aqGucu, Math.Clamp(value, 1, 15)); }
+
+    private int? _referans;
+    public int? Referans { get => _referans; set => Set(ref _referans, value is { } v ? Math.Clamp(v, 1, 7) : null); }
 
     private string _bRef = "";
     public string BRef { get => _bRef; set => Set(ref _bRef, value); }

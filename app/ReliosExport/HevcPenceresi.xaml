@@ -106,6 +106,23 @@
             <TabItem Header="Kare ve kalite">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="2,0,8,0">
                     <StackPanel x:Name="X265Detay">
+                        <StackPanel Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|SabitQp|BitHizi|IkiGecis|Cbr}">
+                            <CheckBox Margin="220,3,0,6" Content="Blok kenarı filtresi (deblock)" IsChecked="{Binding Deblock}" IsThreeState="True"
+                                      ToolTip="Çizgi hız ayarını korur. Bir ofset girmek filtreyi açar. Kapalı seçildiğinde ofsetler uygulanmaz."/>
+                            <StackPanel>
+                                <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+                                    <DataTrigger Binding="{Binding Deblock}" Value="False"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                                </Style.Triggers></Style></StackPanel.Style>
+                                <DockPanel Style="{StaticResource FormSatiri}">
+                                    <TextBlock Text="Filtre gücü ofseti (tC)" Style="{StaticResource PencereEtiketi}"/>
+                                    <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding DeblockTc, Converter={StaticResource Sayi}}" ToolTip="−6…+6. Boş bırakılırsa seçili içerik ayarının değeri kullanılır."/>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource FormSatiri}">
+                                    <TextBlock Text="Filtre eşiği ofseti (beta)" Style="{StaticResource PencereEtiketi}"/>
+                                    <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding DeblockBeta, Converter={StaticResource Sayi}}" ToolTip="−6…+6. Boş bırakılırsa seçili içerik ayarının değeri kullanılır."/>
+                                </DockPanel>
+                            </StackPanel>
+                        </StackPanel>
                         <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|BitHizi|IkiGecis|Cbr}">
                             <TextBlock Text="En küçük QP" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMin, Converter={StaticResource Sayi}}" ToolTip="0–69. Düşük QP daha az sıkıştırır. Boş bırakılırsa kodlayıcı karar verir."/>
@@ -190,6 +207,10 @@
                         </DockPanel>
                     </StackPanel>
                     <StackPanel x:Name="HevcNvencDetay">
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Referans kare sayısı" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Referans, Converter={StaticResource Sayi}}" ToolTip="Boşsa NVIDIA sürücüsü seçer. 1–7. Elle seçim kartın desteğine bağlıdır ve ön kontrolde denenir."/>
+                        </DockPanel>
                         <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=BitHizi}">
                             <TextBlock Text="En küçük QP" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMin, Converter={StaticResource Sayi}}" ToolTip="0–51. Düşük QP daha az sıkıştırır. Boş bırakılırsa kodlayıcı karar verir."/>
