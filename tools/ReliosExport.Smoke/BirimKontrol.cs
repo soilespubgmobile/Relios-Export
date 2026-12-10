@@ -1397,11 +1397,11 @@ internal static partial class BirimKontrol
         var k = Komut(tt, Video(6, 6), harici);
         Iceriyor("TikTok + harici ses", k, " -i KAYNAK.mp4 -i SES.wav -map 0:V:0 -map 1:a:0 ");
         Iceriyor("TikTok + harici ses: videonun süresine tam (kısaysa sessizlik, uzunsa kesilir)", k,
-            " -af aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
+            " -af asetpts=PTS-STARTPTS,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
         Icermiyor("TikTok + harici ses: süre belli, -shortest yok (son AAC karesini keserdi)", k, "-shortest");
         var olcum = new SesOlcum(-21.37, -10, 6.4);
         Iceriyor("TikTok + harici ses + eşitleme: kazanç, 44,1 kHz, sonra tam süre", Komut(tt, Video(6, 6), harici, olcum),
-            " -af volume=7.37dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
+            " -af asetpts=PTS-STARTPTS,volume=7.37dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
         Iceriyor("Harici ses: video izinin süresiyle (25,042 sn)", Komut(tt, Video(25.5, 25.042), harici), ",apad,atrim=end=25.042 ");
         var bilinmez = Komut(tt, Video(0, 0), harici);
         Iceriyor("Harici ses, süre bilinmiyor: eski yol (sessizlikle doldur)", bilinmez, ":dither_method=triangular,apad -c:a ");
@@ -1415,7 +1415,7 @@ internal static partial class BirimKontrol
         Iceriyor("Ölçüm, harici ses: WAV okunur", olc, " -i SES.wav -map 0:a:0 -vn -sn -dn ");
         Icermiyor("Ölçüm, harici ses: giriş -t ile kısılmaz", olc, " -t ");
         Iceriyor("Ölçüm, harici ses: çıktının hızında (44,1 kHz) ve kodlamadaki uzunlukla", olc,
-            " -af aresample=44100:resampler=soxr:precision=33,apad,atrim=end=6,ebur128=peak=true:");
+            " -af asetpts=PTS-STARTPTS,aresample=44100:resampler=soxr:precision=33,apad,atrim=end=6,ebur128=peak=true:");
         var olcIc = " " + string.Join(' ', ArgsBuilder.OlcumKomutu(tts, "KAYNAK.mp4", ic, 6)) + " ";
         Iceriyor("Ölçüm, videonun kendi sesi: dosyanın süresiyle, çıktının hızında", olcIc, " -t 6 -af aresample=44100:resampler=soxr:precision=33,ebur128=");
         Icermiyor("Ölçüm, videonun kendi sesi: kesme / doldurma yok", olcIc, "apad");
@@ -1425,7 +1425,7 @@ internal static partial class BirimKontrol
         var deneme = " " + string.Join(' ', ArgsBuilder.DenemeKodlamaKomutu(tts, "KAYNAK.mp4", harici, 6, olcum, 0.12, "DENEME.m4a")) + " ";
         Icermiyor("AAC telafi denemesi, harici ses: giriş -t ile kısılmaz", deneme, " -t ");
         Iceriyor("AAC telafi denemesi, harici ses: kodlamadaki zincir ve uzunluk", deneme,
-            " -af volume=7.49dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 44100 -ac 2 ");
+            " -af asetpts=PTS-STARTPTS,volume=7.49dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 44100 -ac 2 ");
         Icermiyor("AAC telafi denemesi, harici ses: -shortest yok", deneme, "-shortest");
         var denemeBilinmez = " " + string.Join(' ', ArgsBuilder.DenemeKodlamaKomutu(tts, "KAYNAK.mp4", harici, 0, olcum, 0, "DENEME.m4a")) + " ";
         Icermiyor("AAC telafi denemesi, harici ses, süre bilinmiyor: sonsuz doldurma yok", denemeBilinmez, "apad");
@@ -2758,7 +2758,7 @@ internal static partial class BirimKontrol
         Iceriyor("Geçmeli + kenar ekle: dolgu 1348", Komut(kenar, hd), ",pad=1080:1348:-1:-1:color=black,");
         var kaynakBoyut = Gecmeli("high");
         kaynakBoyut.Video.Cozunurluk = CozunurlukModu.Kaynak;
-        Iceriyor("Geçmeli + boyut kaynakla aynı: 4'ün katına", Komut(kaynakBoyut, V(1280, 722)), "scale=trunc(iw*sar/2)*2:trunc(ih/4)*4:");
+        Iceriyor("Geçmeli + boyut kaynakla aynı: 4'ün katına", Komut(kaynakBoyut, V(1280, 722)), "scale=1280:720:");
         Kontrol("Geçmeli + boyut kaynakla aynı (1280×722): 1280×720", "1280×720",
             $"{ArgsBuilder.CiktiBoyutu(kaynakBoyut, V(1280, 722)).Genislik}×{ArgsBuilder.CiktiBoyutu(kaynakBoyut, V(1280, 722)).Yukseklik}");
         Kontrol("Geçmeli + boyut kaynakla aynı (722): not", "geçmeli 4:2:0'da yükseklik 4'ün katı: 722 → 720", ArgsBuilder.YukseklikNotu(kaynakBoyut, V(1280, 722)) ?? "yok");

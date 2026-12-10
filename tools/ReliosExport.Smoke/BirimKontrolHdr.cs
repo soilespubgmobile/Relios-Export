@@ -211,7 +211,7 @@ internal static partial class BirimKontrol
             + "tonemap=tonemap=mobius:param=0.3:desat=0:peak=4.926108,"
             + @"lut1d=file=C\\:/T/h/hdr1-sdr.cube:interp=cubic,"
             + "setparams=color_primaries=bt709:color_trc=bt709,"
-            + "scale=trunc(iw*sar/2)*2:trunc(ih/2)*2:flags=lanczos:in_color_matrix=auto:out_range=tv:out_color_matrix=bt709,"
+            + "scale=1920:1080:flags=lanczos:in_color_matrix=auto:out_range=tv:out_color_matrix=bt709,"
             + "setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
             pqVf);
 
@@ -242,7 +242,7 @@ internal static partial class BirimKontrol
         kirpma.Video.Yukseklik = 1920;
         kirpma.Video.Oran = OranUyumu.OrtadanKirp;
         var kirpVf = Vf(HdrKaynak("smpte2084") with { HdrPlani = plan }, kirpma);
-        Iceriyor("Ortadan kırpma: önce kırpma, sonra HDR", kirpVf, "crop=608:1080:656:0," + silme);
+        Iceriyor("Ortadan kırpma: önce kırpma, sonra HDR", kirpVf, ArgsBuilder.KirpmaSuzgeci(kirpma, HdrKaynak("smpte2084")) + "," + silme);
         Iceriyor("Ortadan kırpma: HDR'den sonra ölçek", kirpVf,
             "setparams=color_primaries=bt709:color_trc=bt709,scale=1080:1920:flags=lanczos:");
 
@@ -268,7 +268,7 @@ internal static partial class BirimKontrol
 
         var sdrVf = Vf(new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 60, "bt709", "bt709", "tv") { ColorPrimaries = "bt709", PikselBicimi = "yuv420p" });
         Kontrol("SDR kaynak: zincir değişmedi (0.16.1 ile aynı)",
-            "scale=trunc(iw*sar/2)*2:trunc(ih/2)*2:flags=lanczos:in_color_matrix=auto:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
+            "scale=1920:1080:flags=lanczos:in_color_matrix=auto:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
             sdrVf);
 
         // Matris BT.709'a çevriliyorsa (SD BT.601, SDR BT.2020) ve çıktı 4:4:4 ise renk örnekleri tam çözünürlükte
@@ -320,7 +320,7 @@ internal static partial class BirimKontrol
             "colorspace=all=bt709:range=tv:ispace=bt2020nc:irange=tv:iprimaries=bt2020");
         // 4:2:0 çıktıda 0.16.1'in zinciri (bütün süzgeç dizisi; 0.17.0'da "+full_chroma_int" vardı).
         Kontrol("Matris dönüşümü: etiketsiz SD · 4:2:0 süzgeç dizisi 0.16.1'inkiyle aynı",
-            "scale=trunc(iw*sar/2)*2:trunc(ih/2)*2:flags=lanczos:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
+            "scale=640:480:flags=lanczos:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
             Vf(sd));
 
         var hassas = Varsayilanlar.TikTok();
@@ -364,7 +364,7 @@ internal static partial class BirimKontrol
             + "metadata=mode=print:key=lavfi.signalstats.YMAX -progress pipe:1 -stats_period 0.5 -f null -");
         Icermiyor("Ölçüm komutu: tablolar dışında silme yok", olcumKomutu, "sidedata");
         Iceriyor("Ölçüm komutu: kırpılacaksa yalnızca kalan yer",
-            string.Join(' ', Hdr.OlcumKomutu(kirpma, HdrKaynak("smpte2084"), "KAYNAK.mov", @"C:\T\h")), "-vf crop=608:1080:656:0,scale=");
+            string.Join(' ', Hdr.OlcumKomutu(kirpma, HdrKaynak("smpte2084"), "KAYNAK.mov", @"C:\T\h")), "-vf " + ArgsBuilder.KirpmaSuzgeci(kirpma, HdrKaynak("smpte2084")) + ",scale=");
         var olcumNvdec = string.Join(' ', Hdr.OlcumKomutu(nvdec, HdrKaynak("arib-std-b67"), "KAYNAK.mov", @"C:\T\h"));
         Iceriyor("Ölçüm komutu: NVDEC", olcumNvdec, "-hwaccel cuda -i KAYNAK.mov ");
         Iceriyor("Ölçüm komutu: NVDEC", olcumNvdec, "-vf format=yuv420p10le,scale=");

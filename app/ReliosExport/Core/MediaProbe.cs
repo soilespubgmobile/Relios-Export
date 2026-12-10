@@ -108,10 +108,15 @@ public sealed record MediaInfo(
     public HdrPlani? HdrPlani { get; init; }
 
     /// <summary>Döndürme uygulandıktan sonraki görüntü genişliği (piksel).</summary>
-    public int DisplayWidth => Rotation is 90 or 270 ? Height : Width;
+    public int DisplayWidth => Rotation is 90 or 270 ? GorunurYukseklik : GorunurGenislik;
+    private int GorunurGenislik => Width - KirpilanGenislik;
+    internal int KirpilanGenislik { get; init; }
+    private int GorunurYukseklik => Height - KirpilanYukseklik;
+    internal int KirpilanYukseklik { get; init; }
+    internal bool KaredenPikselOrani { get; init; }
 
     /// <summary>Döndürme uygulandıktan sonraki görüntü yüksekliği (piksel).</summary>
-    public int DisplayHeight => Rotation is 90 or 270 ? Width : Height;
+    public int DisplayHeight => Rotation is 90 or 270 ? GorunurGenislik : GorunurYukseklik;
 
     public double Sar => SarDen == 0 || SarNum == 0 ? 1.0 : (double)SarNum / SarDen;
 }
@@ -127,7 +132,7 @@ public static class MediaProbe
         YerelYol.Denetle(inputPath);
         var info = Parse(await RunProbeAsync(ffprobePath, ProbeArgumanlari(inputPath), ct));
         if (info.IzKimligi != 0) info = Mp4Sunumu.Oku(inputPath, info);
-        if (KareRengiGerekir(info))
+        if (info.KaredenPikselOrani || KareRengiGerekir(info))
         {
             // Akış HDR demiyor ama 10 bit / BT.2020: aktarım kareden okunur (H.265'in ATC SEI'si yalnızca karelerde).
             try
@@ -151,7 +156,7 @@ public static class MediaProbe
     public static IReadOnlyList<string> KareArgumanlari(string inputPath) =>
     [
         "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#10",
-        "-show_entries", "frame=color_transfer,color_primaries,color_space,color_range", "-print_format", "json", inputPath,
+        "-show_entries", "frame=sample_aspect_ratio,color_transfer,color_primaries,color_space,color_range", "-print_format", "json", inputPath,
     ];
 
     /// <summary>
@@ -189,6 +194,9 @@ public static class MediaProbe
                 var deger = ReadString(k, alan);
                 return Bilinmiyor(akis) && !Bilinmiyor(deger) ? deger : akis;
             }
+            if (m.KaredenPikselOrani && ReadString(k, "sample_aspect_ratio") is { } oran
+                && TryRatio(oran, out var pay, out var payda))
+                m = m with { SarNum = pay, SarDen = payda, KaredenPikselOrani = false };
             var aktarim = ReadString(k, "color_transfer");
             var hdr = Hdr.AktarimCoz(aktarim) != HdrAktarim.Yok;
             m = m with
@@ -280,7 +288,8 @@ public static class MediaProbe
 
         var w = v.GetProperty("width").GetInt32();
         var h = v.GetProperty("height").GetInt32();
-        var (sn, sd) = ParseRatio(v.TryGetProperty("sample_aspect_ratio", out var sar) ? sar.GetString() : null);
+        var oranBiliniyor = TryRatio(ReadString(v, "sample_aspect_ratio"), out var sn, out var sd);
+        var (gorunurW, gorunurH) = GorunurAlan(v, w, h);
         var rotation = ReadRotation(v);
         var duration = ReadDuration(root, v);
         var fps = ReadFrameRate(v);
@@ -300,6 +309,9 @@ public static class MediaProbe
             ReadString(v, "color_transfer"),
             ReadString(v, "color_range"))
         {
+            KirpilanGenislik = w - gorunurW,
+            KirpilanYukseklik = h - gorunurH,
+            KaredenPikselOrani = !oranBiliniyor,
             SesAkislari = sesler,
             KareOrani = new[] { ReadString(v, "avg_frame_rate"), ReadString(v, "r_frame_rate") }
                 .FirstOrDefault(x => x?.Split('/') is [var n, var d] && int.TryParse(n, out var u) && u > 0 && int.TryParse(d, out var b) && b > 0),
@@ -388,23 +400,31 @@ public static class MediaProbe
     private static bool IsSet(JsonElement disposition, string key) =>
         disposition.TryGetProperty(key, out var flag) && flag.GetInt32() == 1;
 
-    private static (int, int) ParseRatio(string? r)
+    private static bool TryRatio(string? value, out int numerator, out int denominator)
     {
-        if (string.IsNullOrEmpty(r) || r == "N/A")
-        {
-            return (1, 1);
-        }
+        if (value?.Split(':') is [var n, var d] && int.TryParse(n, out numerator)
+            && int.TryParse(d, out denominator) && numerator > 0 && denominator > 0)
+            return true;
+        numerator = denominator = 1;
+        return false;
+    }
 
-        var parts = r.Split(':');
-        if (parts.Length == 2
-            && int.TryParse(parts[0], out var n)
-            && int.TryParse(parts[1], out var d)
-            && n > 0 && d > 0)
+    // FFmpeg, MOV clean aperture kenarlarını filtrelerden ve otomatik döndürmeden önce uygular.
+    private static (int Width, int Height) GorunurAlan(JsonElement video, int width, int height)
+    {
+        if (video.TryGetProperty("side_data_list", out var list) && list.ValueKind == JsonValueKind.Array)
         {
-            return (n, d);
+            foreach (var item in list.EnumerateArray())
+            {
+                if (ReadString(item, "side_data_type") != "Frame Cropping") continue;
+                int Edge(string name) => item.TryGetProperty(name, out var n) && n.TryGetInt32(out var v) ? v : 0;
+                int left = Edge("crop_left"), right = Edge("crop_right"), top = Edge("crop_top"), bottom = Edge("crop_bottom");
+                if (left >= 0 && right >= 0 && top >= 0 && bottom >= 0 &&
+                    (long)left + right < width && (long)top + bottom < height)
+                    return (width - left - right, height - top - bottom);
+            }
         }
-
-        return (1, 1);
+        return (width, height);
     }
 
     /// <summary>Dolby Vision yapılandırma kaydının profili ("DOVI configuration record", dv_profile); yoksa null.</summary>

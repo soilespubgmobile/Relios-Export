@@ -1,0 +1,26 @@
+{
+  "dpx.dpx": {
+    "url": "https://fate-suite.ffmpeg.org/dpx/lena_4x_concat.dpx",
+    "sha256": "019163caa130d5c162ea45387f376cdd1223695f1299778b1af73400321a225c"
+  },
+  "dvcpro.mov": {
+    "url": "https://fate-suite.ffmpeg.org/dv/dvcprohd_720p50.mov",
+    "sha256": "bee292c9039c65ef8b8ffedf4ae21ad64b300b843e6d27a3400d03d4cba98f1d"
+  },
+  "dxv.mov": {
+    "url": "https://fate-suite.ffmpeg.org/dxv/dxv3-hqna.mov",
+    "sha256": "0a9855ce13a58d3861a5626532ba52099b05d4329f8b468c6774c00fd709bc4c"
+  },
+  "vvc.vvc": {
+    "url": "https://fate-suite.ffmpeg.org/vvc/rpr-weighted-pred.vvc",
+    "sha256": "58a2cc27d10793a954a1b00715825ac9ce8749d7a8079cd8198b3758a741de32"
+  },
+  "metasound.asf": {
+    "url": "https://samples.ffmpeg.org/asf-wmv/Saolin.audio_0x75-VoxwareMetaSound.V4CC_MP42.asf",
+    "sha256": "8ef972538df441cecb2d97d7ea20d27ed6c196e8da081c2d2c4558a8e1c04ec8"
+  },
+  "h263i.avi": {
+    "url": "https://samples.ffmpeg.org/A-codecs/Indeo_audio/gearbox.avi",
+    "sha256": "53ff29c090274b64f092844d4332ad81802d8250e941095acef78dc0de71acd3"
+  }
+}

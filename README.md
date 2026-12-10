@@ -2,6 +2,10 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.8
+
+DXV3 HQ görüntüsü YCgCo matrisinden BT.709’a çevrilir. Kaynak boyutunda DVCPRO HD aktarılırken MOV dosyasının görünür alanı, H.263I aktarılırken çözülmüş karenin piksel oranı kullanılır. DPX ve VVC akışında kare boyutu değiştiğinde ortadan kırpma yeni kareye göre hesaplanır. Harici sesin ilk örneği videonun başlangıcına yerleştirilir. Kullanıcının ses gecikmesi ayarı bundan sonra uygulanır.
+
 ## 0.23.7
 
 MKV kaynakta geç başlayan görüntünün süresi ve kaynak kare hızındaki son karenin gösterim bitişi korunur. MP4 kapak resmi, asıl görüntü izinden ayrılır. Hedef boyut hesabı videonun süresini ve seçilen sesin çıktıdaki süresini kullanır.

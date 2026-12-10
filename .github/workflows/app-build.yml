@@ -3,7 +3,7 @@ name: Relios Export (uygulama)
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'codex/export-0.18.0', 'codex/export-0.19.0', 'codex/export-0.19.1', 'codex/export-0.19.2', 'codex/export-0.19.3', 'codex/export-0.20.0', 'codex/export-0.21.0', 'codex/export-0.22.0', 'codex/export-0.23.0', 'codex/export-0.23.1', 'codex/export-0.23.2', 'codex/export-0.23.3', 'codex/export-0.23.4', 'codex/export-0.23.5', 'codex/export-0.23.6', 'codex/export-0.23.7']
+    branches: [main, 'codex/export-0.18.0', 'codex/export-0.19.0', 'codex/export-0.19.1', 'codex/export-0.19.2', 'codex/export-0.19.3', 'codex/export-0.20.0', 'codex/export-0.21.0', 'codex/export-0.22.0', 'codex/export-0.23.0', 'codex/export-0.23.1', 'codex/export-0.23.2', 'codex/export-0.23.3', 'codex/export-0.23.4', 'codex/export-0.23.5', 'codex/export-0.23.6', 'codex/export-0.23.7', 'codex/export-0.23.8']
     paths:
       - 'app/**'
       - 'tools/**'
@@ -89,6 +89,27 @@ jobs:
           & ./smoke/ReliosExport.Smoke.exe --birim-kontrol
           if ($LASTEXITCODE -ne 0) {exit 1}
           ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall
+
+      - name: 0.23.8 için doğrulama örneklerini hazırla
+        run: |
+          New-Item -ItemType Directory codec238-sources -Force | Out-Null
+          $sources = Get-Content tools/kararlilik238-kaynaklar.json -Raw | ConvertFrom-Json -AsHashtable
+          foreach ($item in $sources.GetEnumerator()) {
+            $file = Join-Path codec238-sources $item.Key
+            curl.exe --fail --silent --show-error --location --retry 3 --max-time 120 --output $file $item.Value.url
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash $file -Algorithm SHA256).Hash -ne $item.Value.sha256) {
+              throw "Örnek doğrulanamadı ($($item.Key))"
+            }
+          }
+
+      - name: DXV3, DVCPRO HD, H.263I, MetaSound, DPX ve VVC gerçek çıktı kontrolü
+        run: python -X utf8 tools/kararlilik238.py --smoke smoke/ReliosExport.Smoke.exe --sources codec238-sources --out kararlilik238
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kararlilik238
+          path: kararlilik238/sonuc.json
 
       - name: Sunum süresi, ses, geometri ve SDR renk regresyonları
         run: python -X utf8 tools/kararlilik236.py --smoke smoke/ReliosExport.Smoke.exe --out kararlilik236

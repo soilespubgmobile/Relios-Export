@@ -464,20 +464,29 @@ public static class ArgsBuilder
         var flags = "flags=" + v.Olcekleme + (tamRenk ? "+accurate_rnd+full_chroma_int" : string.Empty);
         var matris = InputMatrix(media);
         if (SdrRenkUyarisi(a, media) is { } uyari) throw new InvalidOperationException(uyari);
+        var ycgco = !media.IsHdr && media.ColorSpace == "ycgco";
+        if (ycgco)
+        {
+            // DXV3 HQ stores full-range texture components. Convert only the matrix here;
+            // the original transfer and primaries are handled by the existing SDR stages below.
+            var full = media.ColorRange == "pc" || (media.VideoCodec == "dxv" && media.ColorRange is null or "unknown" or "unspecified");
+            filters.Add($"colorspace=all=bt709:ispace=ycgco:irange={(full ? "pc" : "tv")}:iprimaries=bt709:itrc=bt709:range=tv:fast=1");
+            matris = "bt709";
+        }
         if (!media.IsHdr && media.ColorTransfer is "smpte428" or "bt1361e")
         {
             var trc = media.ColorTransfer == "smpte428" ? 17 : 12;
-            var giris = media.ColorSpaceUnknown ? matris : media.ColorSpace == "bt2020nc" ? "bt2020" : media.ColorSpace;
+            var giris = ycgco ? "bt709" : media.ColorSpaceUnknown ? matris : media.ColorSpace == "bt2020nc" ? "bt2020" : media.ColorSpace;
             var primer = media.ColorPrimaries is null or "unknown" or "unspecified" ? "bt709" : media.ColorPrimaries;
-            var aralik = media.ColorRange == "pc" ? "pc" : "tv";
+            var aralik = !ycgco && media.ColorRange == "pc" ? "pc" : "tv";
             filters.Add($"scale=iw:ih:in_color_matrix={giris}:in_range={aralik}:in_primaries={primer}:in_transfer={trc}:out_color_matrix=bt709:out_range=tv:out_primaries=bt709:out_transfer=bt709,format=yuv444p12le");
             matris = "bt709";
         }
         else if (!media.IsHdr && media.ColorPrimaries is "bt2020" or "smpte432")
         {
             // Primerleri ilk ölçeklemeden önce, özgün matris ve aktarım bilgisiyle dönüştür.
-            var giris = media.ColorSpaceUnknown ? (matris == "bt709" ? "bt709" : "smpte170m") : media.ColorSpace;
-            var aralik = media.ColorRange == "pc" ? "pc" : "tv";
+            var giris = ycgco ? "bt709" : media.ColorSpaceUnknown ? (matris == "bt709" ? "bt709" : "smpte170m") : media.ColorSpace;
+            var aralik = !ycgco && media.ColorRange == "pc" ? "pc" : "tv";
             if (giris is not ("bt709" or "fcc" or "bt470bg" or "smpte170m" or "smpte240m" or "bt2020nc"))
             {
                 filters.Add($"scale=iw:ih:in_color_matrix={matris}:out_color_matrix=bt709:out_range=tv,format=yuv444p12le");
@@ -502,7 +511,8 @@ public static class ArgsBuilder
             // Boyut aynı kalır (kare piksele açılır, çift sayıya yuvarlanır; geçmeli 4:2:0'da yükseklik 4'ün katına);
             // yalnızca renk dönüşür.
             filters.AddRange(hdr);
-            filters.Add($"scale=trunc(iw*sar/2)*2:trunc(ih/{kat})*{kat}:{flags}:{renk}");
+            var (width, height) = CiktiBoyutu(a, media);
+            filters.Add(string.Create(Inv, $"scale={width}:{height}:{flags}:{renk}"));
         }
         else
         {
@@ -560,8 +570,12 @@ public static class ArgsBuilder
         }
 
         var kat = YukseklikKati(a, media);
-        var crop = PlanCrop(media, HedefOran(v.Genislik - (v.Genislik % 2), v.Yukseklik - (v.Yukseklik % kat)));
-        return crop.IsNeeded ? string.Create(Inv, $"crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y}") : null;
+        var oran = HedefOran(v.Genislik - v.Genislik % 2, v.Yukseklik - v.Yukseklik % kat).ToString("R", Inv);
+        // A filter graph is reconfigured on size changes. Evaluate the same even rounding as PlanCrop
+        // against the current frame, including its SAR, and keep FFmpeg's centered crop coordinates.
+        var width = $"if(gte(dar-{oran},0.002),min(iw,max(2,2*ceil(floor(ih*{oran}/sar+0.5)/2))),iw)";
+        var height = $"if(gte({oran}-dar,0.002),min(ih,max(2,2*ceil(floor(iw*sar/{oran}+0.5)/2))),ih)";
+        return $"crop=w='{width}':h='{height}'";
     }
 
     /// <summary>
@@ -1860,9 +1874,10 @@ public static class ArgsBuilder
     /// yükseklik çıktıdaki kanallarla ölçülür, sınırlayıcı çıktıdaki kanalları sınırlar. FDK AAC'de kanal "kaynakla aynı"
     /// ise ses burada FDK'nin kodlayabildiği düzene çevrilir (<see cref="FdkDuzenDonusumu"/>).
     /// </summary>
-    private static List<string> OnSesFiltreleri(SesAyarlari s, int? kaynakKanal, string? kaynakDuzen = null, bool seviyesiz = false)
+    private static List<string> OnSesFiltreleri(SesAyarlari s, int? kaynakKanal, string? kaynakDuzen = null, bool seviyesiz = false, bool harici = false)
     {
         var af = new List<string>();
+        if (harici) af.Add("asetpts=PTS-STARTPTS");
         if (s.Gecikme > 0)
         {
             af.Add(string.Create(Inv, $"adelay={s.Gecikme}:all=1"));
@@ -2028,7 +2043,7 @@ public static class ArgsBuilder
             args.AddRange(["-t", sureSaniye.ToString("0.###", Inv)]);
         }
 
-        var af = OnSesFiltreleri(s, ses.Kanal, ses.Duzen, seviyesiz: true);
+        var af = OnSesFiltreleri(s, ses.Kanal, ses.Duzen, seviyesiz: true, harici: harici);
         if (CiktiHizi(s, ses) is { } hz && hz != ses.OrnekHizi)
         {
             // Ses çıktının hızında ölçülür: hız dönüşümü sesin en tizini keser (48 → 44,1 kHz'te beyaz gürültüde
@@ -2147,10 +2162,10 @@ public static class ArgsBuilder
     /// </summary>
     private static List<string> SesFiltreleri(
         SesAyarlari s, bool harici, int? kaynakKanal, SesOlcum? olcum, double telafi, int? kaynakHz, double uzunluk,
-        out int? hedefHz, double tasmaPayi = 0, bool sinirla = false, bool olcumIcin = false, string? kaynakDuzen = null)
+        out int? hedefHz, double tasmaPayi = 0, bool sinirla = false, bool olcumIcin = false, string? kaynakDuzen = null, bool sonluDeneme = false)
     {
         var esitleme = s.Esitleme && olcum is not null;
-        var af = OnSesFiltreleri(s, kaynakKanal, kaynakDuzen);
+        var af = OnSesFiltreleri(s, kaynakKanal, kaynakDuzen, harici: harici);
         if (esitleme)
         {
             // Telafi de kazançtır: AAC'nin payı da tepeyi tavanın üstüne çıkarabilir (tepe tavana çok yakınsa).
@@ -2215,7 +2230,7 @@ public static class ArgsBuilder
             af.Add("aresample=" + string.Join(':', r));
         }
 
-        if (uzunluk > 0 || harici)
+        if (uzunluk > 0 || (harici && !sonluDeneme))
         {
             // Harici ses videonun süresine tam getirilir: kısaysa sonu sessizlikle doldurulur, uzunsa kesilir; gecikmeli
             // video sesi dosyanın süresine (SesUzunlugu). En sonda (çıktının örnekleme hızında): çıktıdaki ses, ölçülen ve
@@ -2248,8 +2263,8 @@ public static class ArgsBuilder
 
         // Ses yalnızca süresi biliniyorsa kodlamadaki gibi kesilip doldurulur (süresiz doldurma bitmezdi).
         var uzunluk = SesUzunlugu(s, ses, sureSaniye);
-        var af = SesFiltreleri(s, false, ses.Kanal, olcum, telafi, ses.OrnekHizi, uzunluk, out _,
-            tasmaPayi, sinirla, olcumIcin: true, kaynakDuzen: ses.Duzen);
+        var af = SesFiltreleri(s, harici, ses.Kanal, olcum, telafi, ses.OrnekHizi, uzunluk, out _,
+            tasmaPayi, sinirla, olcumIcin: true, kaynakDuzen: ses.Duzen, sonluDeneme: true);
         af.Add(Esitleme.OlcumFiltresi);
         args.AddRange(["-af", string.Join(',', af), "-f", "null", "-"]);
         return args;
@@ -2276,7 +2291,7 @@ public static class ArgsBuilder
         }
 
         // Ses yalnızca süresi biliniyorsa kodlamadaki gibi kesilip doldurulur (süresiz doldurma bitmezdi).
-        Ses(args, s, false, ses.Kanal, olcum, ses.OrnekHizi, telafi, SesUzunlugu(s, ses, sureSaniye), tasmaPayi, sinirla, ses.Duzen);
+        Ses(args, s, harici, ses.Kanal, olcum, ses.OrnekHizi, telafi, SesUzunlugu(s, ses, sureSaniye), tasmaPayi, sinirla, ses.Duzen, sonluDeneme: true);
         args.AddRange(["-f", "mp4", cikti]);
         return args;
     }
@@ -2284,10 +2299,10 @@ public static class ArgsBuilder
     private static void Ses(
         List<string> args, SesAyarlari s, bool harici, int? kaynakKanal = null, SesOlcum? olcum = null,
         int? kaynakHz = null, double telafi = 0, double uzunluk = 0, double tasmaPayi = 0, bool sinirla = false,
-        string? kaynakDuzen = null)
+        string? kaynakDuzen = null, bool sonluDeneme = false)
     {
         var af = SesFiltreleri(s, harici, kaynakKanal, olcum, telafi, kaynakHz, uzunluk, out var hedefHz, tasmaPayi, sinirla,
-            kaynakDuzen: kaynakDuzen);
+            kaynakDuzen: kaynakDuzen, sonluDeneme: sonluDeneme);
         if (af.Count > 0)
         {
             args.AddRange(["-af", string.Join(',', af)]);
@@ -2363,7 +2378,7 @@ public static class ArgsBuilder
         }
 
         args.AddRange(["-metadata:s:a:0", "language=eng"]);
-        if (harici && uzunluk <= 0)
+        if (harici && uzunluk <= 0 && !sonluDeneme)
         {
             // Videonun süresi bilinmiyorsa: ses sessizlikle doldurulur (apad), video bitince kesilir.
             args.Add("-shortest");
