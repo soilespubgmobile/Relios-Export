@@ -83,6 +83,17 @@ public partial class OnAyarPenceresi : Window
 
     internal void OrnekAdi(string ad) => AdKutusu.Text = ad;
 
+    internal void CiktidanKayit(string cikti)
+    {
+        Title = "Çıktının ayarlarını kaydet";
+        Aciklama.Text = System.IO.Path.GetFileName(cikti) + " için işlem başlatılırken seçilen profil ayarları kaydedilecek.";
+        KayitBasligi.Text = "ÖN AYARIN ADI";
+        OrnekAdi(System.IO.Path.GetFileNameWithoutExtension(cikti));
+        Sekmeler.Visibility = Listeler.Visibility = Visibility.Collapsed;
+        MinHeight = 0;
+        SizeToContent = SizeToContent.Height;
+    }
+
     private void OnKaydet(object sender, RoutedEventArgs e)
     {
         var ad = AdKutusu.Text.Trim();
@@ -93,25 +104,24 @@ public partial class OnAyarPenceresi : Window
             return;
         }
 
-        var mevcut = _settings.OnAyarlar.FirstOrDefault(o => string.Equals(o.Ad, ad, StringComparison.CurrentCultureIgnoreCase));
-        if (mevcut is not null)
+        var liste = _settings.OnAyarlar;
+        int sira = liste.FindIndex(o => string.Equals(o.Ad, ad, StringComparison.CurrentCultureIgnoreCase));
+        var onceki = sira >= 0 ? liste[sira] : null;
+        if (onceki != null && !ConfirmDialog.Ask(this, $"\"{onceki.Ad}\" zaten var",
+            "Seçilen ayarlar bu ön ayarın üzerine yazılsın mı?", "Üzerine yaz", "Vazgeç")) return;
+        var yeni = new KayitliOnAyar
         {
-            if (!ConfirmDialog.Ask(this, $"\"{mevcut.Ad}\" zaten var", "Şu anki ayarlar bu ön ayarın üzerine yazılsın mı?", "Üzerine yaz", "Vazgeç"))
-            {
-                return;
-            }
-
-            mevcut.Profil = _profil.Id;
-            mevcut.OzelProfilId = _profil.OzelId;
-            mevcut.OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName;
-            mevcut.Ayarlar = _simdiki.Kopya();
-        }
-        else
+            Ad = onceki?.Ad ?? ad, Profil = _profil.Id, OzelProfilId = _profil.OzelId,
+            OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName, Ayarlar = _simdiki.Kopya()
+        };
+        if (onceki == null) liste.Add(yeni); else liste[sira] = yeni;
+        if (!_settings.KaydetmeyiDene())
         {
-            _settings.OnAyarlar.Add(new KayitliOnAyar { Ad = ad, Profil = _profil.Id, OzelProfilId = _profil.OzelId, OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName, Ayarlar = _simdiki.Kopya() });
+            if (onceki == null) liste.Remove(yeni); else liste[sira] = onceki;
+            Bilgi.Text = "Ön ayar diske yazılamadı.";
+            return;
         }
-
-        _settings.Save();
+        if (Listeler.Visibility == Visibility.Collapsed) { DialogResult = true; return; }
         AdKutusu.Clear();
         Bilgi.Text = $"\"{ad}\" kaydedildi.";
         Yenile();

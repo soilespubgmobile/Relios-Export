@@ -12,33 +12,19 @@ public static class HariciSes
     public static readonly string[] Uzantilar =
         [".wav", ".w64", ".flac", ".aif", ".aiff", ".m4a", ".aac", ".mp3", ".opus", ".ogg", ".ac3", ".eac3", ".mka"];
 
-    public static string? Bul(string videoYolu)
+    public static string? Bul(string videoYolu) => AdaylariBul(videoYolu).FirstOrDefault();
+
+    internal static IEnumerable<string> AdaylariBul(string videoYolu)
     {
-        try
+        var klasor = Path.GetDirectoryName(videoYolu);
+        var ad = Path.GetFileNameWithoutExtension(videoYolu);
+        if (string.IsNullOrEmpty(klasor) || string.IsNullOrEmpty(ad)) yield break;
+        foreach (var uzanti in Uzantilar)
         {
-            var klasor = Path.GetDirectoryName(videoYolu);
-            var ad = Path.GetFileNameWithoutExtension(videoYolu);
-            if (string.IsNullOrEmpty(klasor) || string.IsNullOrEmpty(ad))
-            {
-                return null;
-            }
-
-            foreach (var uzanti in Uzantilar)
-            {
-                var yol = Path.Combine(klasor, ad + uzanti);
-                if (File.Exists(yol)
-                    && !string.Equals(Path.GetFullPath(yol), Path.GetFullPath(videoYolu), StringComparison.OrdinalIgnoreCase))
-                {
-                    return yol;
-                }
-            }
+            var yol = Path.Combine(klasor, ad + uzanti);
+            if (!string.Equals(yol, videoYolu, StringComparison.OrdinalIgnoreCase) && File.Exists(yol))
+                yield return yol;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            // Okunamayan yol: harici ses yok sayılır.
-        }
-
-        return null;
     }
 
     /// <summary>Dosya bir ses dosyası mı (listeye video olarak eklenmesin).</summary>

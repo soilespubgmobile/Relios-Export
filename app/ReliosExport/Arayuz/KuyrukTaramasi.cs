@@ -210,6 +210,108 @@ internal static class KuyrukTaramasi
             Dene(!File.Exists(yol) && videolar.All(File.Exists), "bozuk kaydı güvenli temizle");
         }
         finally { bozuk.Close(); }
+        var sonPencere = Ac();
+        try { await DosyaAkisiniDene(sonPencere, alan, kaynak, ses); }
+        finally { sonPencere.Close(); }
+    }
+
+    private static async Task DosyaAkisiniDene(MainWindow w, string alan, string kaynak, string ses)
+    {
+        static void Dene(bool tamam, string ad)
+        {
+            if (!tamam) throw new InvalidOperationException("Dosya akışı: " + ad);
+        }
+        using var sure = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        async Task Bekle(Func<bool> hazir)
+        {
+            while (!hazir()) await Task.Delay(20, sure.Token);
+        }
+        w.RbYouTube.IsChecked = true;
+        var a = w.KontrolAyarlari;
+        a.Video.Kodlayici = VideoKodlayici.X264;
+        a.Video.X264.OnAyar = "ultrafast";
+        a.Video.X264.Crf = 20;
+        a.Video.HedefMb = 0;
+        a.Ses.Kaynak = SesKaynagi.AyniAdliDosyaOncelikli;
+        var dosyalar = Enumerable.Range(1, 3).Select(n => Path.Combine(
+            Directory.CreateDirectory(Path.Combine(alan, "çekim " + n)).FullName, "final.mkv")).ToArray();
+        foreach (var dosya in dosyalar) File.Copy(kaynak, dosya);
+        string wav = Path.ChangeExtension(dosyalar[0], ".wav"), flac = Path.ChangeExtension(wav, ".flac");
+        File.Copy(ses, wav);
+        await FfmpegRunner.RunAsync(["-v","error","-i",wav,"-c:a","flac",flac], 0, null, sure.Token);
+        w.KontrolEkle([.. dosyalar, flac, wav, dosyalar[1]]);
+        var satirlar = w.KontrolSatirlar;
+        Dene(satirlar.Select(f => f.ListeAdi).SequenceEqual(["final.mkv","final.mkv (2)","final.mkv (3)"]) &&
+            satirlar[0].HariciSes == wav && satirlar[0].Detail?.Contains("final.flac") == true &&
+            !w.KontrolDurum.Contains("listede yok"), "aynı adlı videolar, WAV önceliği ve FLAC eşleşmesi");
+        var tekSes = Path.Combine(alan, "tek.wav");
+        File.Copy(ses, tekSes);
+        w.KontrolEkle(flac, tekSes);
+        Dene(w.KontrolDurum.Contains("1 ses dosyasının"), "yalnızca eşleşmeyen ses bildirilir");
+        w.KontrolCikar(satirlar[1]);
+        Dene(satirlar[1].ListeAdi == "final.mkv (2)" && satirlar[1].Path == dosyalar[2], "çıkarma sonrası numara");
+        w.KontrolEkle(dosyalar[1]);
+        var degisen = satirlar[0];
+        await Bekle(() => satirlar.All(f => f.Medya != null));
+        string guncel = Path.Combine(alan, "yeni.mkv");
+        await FfmpegRunner.RunAsync(["-v","error","-f","lavfi","-i","color=s=640x360:r=25","-t","1","-c:v","libx264",guncel], 0, null, sure.Token);
+        File.Copy(guncel, degisen.Path, true);
+        var (ornek, _) = await MainWindow.OrnegiOku(degisen, a);
+        Dene(ornek.Video.Genislik == 640 && ornek.Video.Yukseklik == 360, "örnek aynı yoldaki yeni videoyu okur");
+        var ab = new SahnePenceresi(degisen, Profiles.YouTube, a.Kopya()) { Owner = w };
+        File.Copy(kaynak, degisen.Path, true);
+        ab.Basla.Text = "99:00";
+        await ab.KarsilastirAsync();
+        Dene(degisen.Medya!.DisplayWidth == 320 && ab.Sure.Text.Contains("3 sn"), "açık A/B güncel süreyi okur");
+        ab.Close();
+
+        string ilkKlasor = Path.Combine(alan, "ilk çıktı"), yeniKlasor = Path.Combine(alan, "yeni çıktı");
+        string kapali = Path.Combine(alan, "klasör yerine dosya");
+        File.WriteAllText(kapali, "test");
+        w.KontrolCiktiKlasoru(ilkKlasor);
+        degisen.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FileItem.State) && degisen.State == ItemState.Done)
+                w.KontrolCiktiKlasoru(kapali);
+        };
+        var islem = w.VideolariIsle();
+        await Bekle(() => w.KlasorUyarisi.IsVisible || islem.IsCompleted);
+        Dene(w.KlasorUyarisi.IsVisible && degisen.State == ItemState.Done && satirlar[2].State == ItemState.Waiting &&
+            w.BekleyenVideo.Text.EndsWith("(2)"), "ikinci videoda sıra bekler");
+        MainWindow.KontrolTikla(w.KlasoruTekrarDene);
+        await Task.Delay(200);
+        await Bekle(() => w.KlasorUyarisi.IsVisible || islem.IsCompleted);
+        Dene(!islem.IsCompleted && satirlar[2].State == ItemState.Waiting, "geçersiz klasöre tekrar deneme");
+        a.Video.X264.Crf = 31;
+        w.KayitKlasorunuUygula(yeniKlasor);
+        await islem.WaitAsync(sure.Token);
+        Dene(satirlar.All(f => f.State == ItemState.Done) && Directory.GetFiles(ilkKlasor).Length == 1 &&
+            Directory.GetFiles(yeniKlasor).Length == 2, "tamamlanan video atlanır, kalan iki çıktı yeni klasöre yazılır");
+        w.KontrolCiktiKlasoru(kapali);
+        islem = w.VideolariIsle(satirlar[1]);
+        await Bekle(() => w.KlasorUyarisi.IsVisible || islem.IsCompleted);
+        MainWindow.KontrolTikla(w.BtnStart);
+        await islem.WaitAsync(sure.Token);
+        Dene(satirlar[1].State == ItemState.Canceled && satirlar[2].State == ItemState.Done &&
+            !w.KlasorUyarisi.IsVisible && File.Exists(w.OncekiCikti(satirlar[1])), "bekleyen tek işi iptal et");
+        var pencere = w.CiktiOnAyarPenceresi(satirlar[1]);
+        string ad = "Çıktı " + Guid.NewGuid().ToString("N");
+        pencere.ContentRendered += (_, _) =>
+        {
+            pencere.AdKutusu.Text = ad;
+            MainWindow.KontrolTikla(pencere.KaydetDugmesi);
+        };
+        Dene(pencere.ShowDialog() == true && AppSettings.Load().OnAyarlar.Single(p => p.Ad == ad).Ayarlar.Video.X264.Crf == 20
+            && a.Video.X264.Crf == 31, "iptal sonrası son başarılı çıktının başlangıç ayarı diske kaydedilir");
+        islem = w.VideolariIsle(satirlar[1]);
+        await Bekle(() => w.KlasorUyarisi.IsVisible || islem.IsCompleted);
+        File.Delete(kapali);
+        Directory.CreateDirectory(kapali);
+        MainWindow.KontrolTikla(w.KlasoruTekrarDene);
+        await islem.WaitAsync(sure.Token);
+        Dene(satirlar[1].State == ItemState.Done && Directory.GetFiles(kapali).Length == 1
+            && Directory.GetFiles(ilkKlasor).Length == 1 && Directory.GetFiles(yeniKlasor).Length == 2,
+            "aynı klasör düzeldiğinde yalnızca seçili video devam eder");
     }
 
     // Popup ayrı bir Windows yüzeyi olduğundan iki gerçek WPF yüzeyini ekran konumlarıyla birlikte yakala.

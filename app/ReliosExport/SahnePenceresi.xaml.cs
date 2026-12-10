@@ -123,9 +123,6 @@ public partial class SahnePenceresi : Window
     internal async Task KarsilastirAsync()
     {
         if (_iptal != null) { _iptal.Cancel(); return; }
-        var sure = _dosya.Medya!.VideoSuresi > 0 ? _dosya.Medya.VideoSuresi : _dosya.Medya.DurationSeconds;
-        if (!ZamaniOku(Basla.Text, sure, out var bas))
-        { Bilgi.Text = "Videonun süresi içinde bir başlangıç yaz. Örnek: 42, 02:15 veya 01:12:35."; return; }
         _iptal = new();
         var ct = _iptal.Token;
         Oynatici.Close();
@@ -135,6 +132,11 @@ public partial class SahnePenceresi : Window
         Hazirla.Content = "İptal";
         try
         {
+            var medya = await _dosya.GuncelMedyayiOku(ct);
+            var sure = medya.VideoSuresi > 0 ? medya.VideoSuresi : medya.DurationSeconds;
+            Sure.Text = $"Video {sure:0.##} sn";
+            if (!ZamaniOku(Basla.Text, sure, out var bas))
+            { Bilgi.Text = "Videonun süresi içinde bir başlangıç yaz. Örnek: 42, 02:15 veya 01:12:35."; return; }
             Temizle();
             Directory.CreateDirectory(_klasor);
             Bilgi.Text = "Seçtiğin sahne hazırlanıyor…";

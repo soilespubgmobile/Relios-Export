@@ -343,6 +343,7 @@ public partial class App : Application
                         {
                             await KuyrukTaramasi.Calistir(w, ornek, Path.GetDirectoryName(Path.GetFullPath(path))!);
                             text += "Kuyruk: kaydet, yeniden aç, geri yükle, tamamla, devre dışı bırak ve sil geçti.\n";
+                            text += "Dosya akışı: değişen kaynağı oku, klasörde bekle ve devam et, ses eşleşmeleri, çıktıdan ön ayar ve listede numaralandırma geçti.\n";
                             text += "Tek video, iptal ve hata sonrası önceki çıktı, kopya ve hedef boyut kontrolü, yerel profil yedeği ve sahne zamanı geçti.\n";
                         }
                         var temel = Varsayilanlar.YouTube();

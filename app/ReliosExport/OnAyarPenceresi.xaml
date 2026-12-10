@@ -18,12 +18,12 @@
 
         <!-- Üst: başlık ve açıklama -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <TextBlock Text="Ön ayarlar" FontSize="14" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="14" FontWeight="SemiBold"/>
             <TextBlock x:Name="Aciklama" Style="{StaticResource Ipucu}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"/>
         </StackPanel>
 
         <!-- Seçenekler: önerilen ayarlar (programla gelir) ya da kullanıcının kaydettikleri; tıklanan liste görünür -->
-        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="0,0,0,12"
+        <Border x:Name="Sekmeler" DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="0,0,0,12"
                 Background="{StaticResource BgInput}" BorderBrush="{StaticResource BorderDefault}" BorderThickness="1" CornerRadius="8" Padding="2">
             <StackPanel Orientation="Horizontal">
                 <RadioButton x:Name="SekmeOnerilen" GroupName="OnAyarSekmesi" Style="{StaticResource PillTab}" Content="Önerilen"
@@ -35,7 +35,7 @@
 
         <!-- Alt: şu anki ayarları kaydet + kapat -->
         <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-            <TextBlock Text="ŞU ANKİ AYARLARI KAYDET" Style="{StaticResource AltBaslik}" Margin="0,0,0,8"/>
+            <TextBlock x:Name="KayitBasligi" Text="ŞU ANKİ AYARLARI KAYDET" Style="{StaticResource AltBaslik}" Margin="0,0,0,8"/>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -43,7 +43,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="AdKutusu" Style="{StaticResource InputBox}" Tag="Ön ayarın adı (ör. TikTok dans)" MaxLength="60"
                          KeyDown="OnAdKutusuKeyDown"/>
-                <Button Grid.Column="1" Content="Kaydet" Style="{StaticResource PrimaryButton}" MinWidth="96" Margin="8,0,0,0" Click="OnKaydet"/>
+                <Button x:Name="KaydetDugmesi" Grid.Column="1" Content="Kaydet" Style="{StaticResource PrimaryButton}" MinWidth="96" Margin="8,0,0,0" Click="OnKaydet"/>
             </Grid>
             <Grid Margin="0,14,0,0">
                 <TextBlock x:Name="Bilgi" Style="{StaticResource Ipucu}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -51,7 +51,7 @@
             </Grid>
         </StackPanel>
 
-        <Grid>
+        <Grid x:Name="Listeler">
             <!-- Önerilen ayarlar: programla gelir, ayar dosyasına yazılmaz; yalnızca yüklenir (gruplu kartlar) -->
             <Border x:Name="OnerilenPanel" Background="{StaticResource BgInput}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
                     CornerRadius="8" Visibility="Collapsed">

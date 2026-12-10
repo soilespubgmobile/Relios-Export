@@ -108,15 +108,47 @@ public sealed class FileItem : INotifyPropertyChanged
 
     public string FileName => System.IO.Path.GetFileName(Path);
 
+    private int _adSirasi = 1;
+    public string ListeAdi => _adSirasi == 1 ? FileName : $"{FileName} ({_adSirasi})";
+
+    internal void ListeAdiniGuncelle(int sira)
+    {
+        if (_adSirasi == sira) return;
+        _adSirasi = sira;
+        OnChanged(nameof(ListeAdi));
+    }
+
     /// <summary>Videonun yanındaki aynı adlı ses dosyası (yoksa null).</summary>
     public string? ElleSes { get; set; }
     public string? HariciSes { get; set; }
+    internal string[] SesAdaylari { get; private set; } = [];
+
+    internal void SesAdaylariniOku()
+    {
+        SesAdaylari = Core.HariciSes.AdaylariBul(Path).ToArray();
+        HariciSes = ElleSes ?? SesAdaylari.FirstOrDefault();
+    }
 
     /// <summary>Bittiğinde oluşan dosya.</summary>
     public string? OutputPath { get; set; }
 
     /// <summary>Kaynağın ffprobe bilgisi (eklenince arka planda okunur; tahmini dosya boyutu için).</summary>
     public MediaInfo? Medya { get; set; }
+
+    private DosyaDamgasi? _medyaDamgasi;
+    internal bool MedyaEskidi => _medyaDamgasi != null && _medyaDamgasi != DosyaDamgasi.Oku(Path);
+
+    internal async Task<MediaInfo> GuncelMedyayiOku(CancellationToken ct = default)
+    {
+        var damga = DosyaDamgasi.Oku(Path);
+        if (damga != null && damga == _medyaDamgasi && Medya != null) return Medya;
+        Medya = null;
+        var medya = await MediaProbe.ProbeAsync(Tools.Ffprobe, Path, ct);
+        if (damga == null || damga != DosyaDamgasi.Oku(Path))
+            throw new IOException("Video okunurken değişti. Yeniden dene.");
+        _medyaDamgasi = damga;
+        return Medya = medya;
+    }
 
     /// <summary>Aynı adlı ses dosyasının bilgisi (örnekleme hızı, kanal) ve hangi dosyaya ait olduğu.</summary>
     public SesAkisi? HariciAkis { get; set; }
@@ -234,6 +266,7 @@ public partial class MainWindow : Window
         [MarshalAs(UnmanagedType.LPStruct)] Guid rfid, uint dwFlags, IntPtr hToken, out IntPtr ppszPath);
 
     private readonly ObservableCollection<FileItem> _files = [];
+    private readonly Dictionary<string, int> _adSayilari = new(StringComparer.OrdinalIgnoreCase);
     private List<FileItem>? _temizlenen;
     private string? _temizlenenProfil;
     private readonly AppSettings _settings;
@@ -241,6 +274,7 @@ public partial class MainWindow : Window
     private readonly bool _ready;
     private ProfilAyarlari _ayarlar = null!;
     private CancellationTokenSource? _cts;
+    private TaskCompletionSource? _klasorBeklemesi;
     private string _lastProfile;
     private string _outputFolder;
     private bool _ffmpegOk;
@@ -279,7 +313,24 @@ public partial class MainWindow : Window
         }
         _lastProfile = SelectedProfile.Kimlik;
         FileList.ItemsSource = _files;
-        _files.CollectionChanged += (_, _) => OnListChanged();
+        _files.CollectionChanged += (_, e) =>
+        {
+            void Numarala(FileItem item)
+            {
+                int sira = _adSayilari.GetValueOrDefault(item.FileName) + 1;
+                _adSayilari[item.FileName] = sira;
+                item.ListeAdiniGuncelle(sira);
+            }
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add && e.NewItems?.Count == 1
+                && e.NewStartingIndex == _files.Count - 1)
+                Numarala(_files[^1]);
+            else
+            {
+                _adSayilari.Clear();
+                foreach (var item in _files) Numarala(item);
+            }
+            OnListChanged();
+        };
         VersionText.Text = "Relios Export v" + AppVersion;
         Activated += (_, _) =>
         {
@@ -878,6 +929,9 @@ public partial class MainWindow : Window
             case var kaynak when (kaynak == SesKaynagi.AyniAdliDosyaOncelikli || item.ElleSes != null) && item.HariciSes is { } ses:
                 item.Status = "Bekliyor · Ses: " + Path.GetFileName(ses) + tahmin;
                 item.Detail = "Seçilen ses:\n" + ses + "\n" + SesSureNotu(item);
+                if (item.ElleSes == null && item.SesAdaylari.Length > 1)
+                    item.Detail += "\nÖncelik sırasıyla " + Path.GetFileName(ses) + " seçildi. Diğer eşleşmeler: "
+                        + string.Join(", ", item.SesAdaylari.Skip(1).Select(Path.GetFileName));
                 break;
             default:
                 item.Status = "Bekliyor" + tahmin;
@@ -928,9 +982,8 @@ public partial class MainWindow : Window
         await _inceleme.WaitAsync();
         try
         {
-            var medya = item.Medya ?? await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, CancellationToken.None);
+            await item.GuncelMedyayiOku();
             if (sira != item.IncelemeSirasi) return;
-            item.Medya = medya;
             if (HariciKullanilir(item) && item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
             {
                 var ses = await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, dosya, CancellationToken.None);
@@ -972,9 +1025,9 @@ public partial class MainWindow : Window
         {
             if (item.State == ItemState.Waiting)
             {
-                item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
+                item.SesAdaylariniOku();
                 BekliyorYaz(item);
-                if (HariciKullanilir(item) && item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
+                if (item.MedyaEskidi || (HariciKullanilir(item) && item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya)))
                 {
                     _ = InceleAsync(item);
                 }
@@ -1071,14 +1124,26 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            var item = new FileItem(path) { HariciSes = HariciSes.Bul(path) };
+            var item = new FileItem(path);
+            item.SesAdaylariniOku();
             BekliyorYaz(item);
             _files.Add(item);
             _ = InceleAsync(item);
         }
 
         KuyruguKaydet();
-        var eslesmeyen = sesler.Count(s => !_files.Any(f => AyniYol(f.HariciSes, s)));
+        var eslesmeyen = 0;
+        foreach (var ses in sesler.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var eslesenler = _files.Where(f => AyniYol(Path.ChangeExtension(f.Path, Path.GetExtension(ses)), ses)).ToList();
+            if (eslesenler.Count == 0 && !_files.Any(f => AyniYol(f.ElleSes, ses))) eslesmeyen++;
+            foreach (var item in eslesenler.Where(f => f.State == ItemState.Waiting && !f.SesAdaylari.Contains(ses, StringComparer.OrdinalIgnoreCase)))
+            {
+                item.SesAdaylariniOku();
+                BekliyorYaz(item);
+                _ = InceleAsync(item);
+            }
+        }
         var notlar = new List<string>();
         if (skipped > 0)
         {
@@ -1218,12 +1283,46 @@ public partial class MainWindow : Window
         {
             if (!YerelYol.Uygun(dlg.FolderName))
             { MessageBox.Show(this, "Çevrimdışı kullanım için yerel bir kayıt klasörü seç.", "Kayıt yeri"); return; }
-            _outputFolder = dlg.FolderName;
-            OutputFolderBox.Text = _outputFolder;
-            _settings.OutputFolder = _outputFolder;
-            SonuclariGuncelle();
-            BekleyenleriYaz();
-            KaydetHemen();
+            KayitKlasorunuUygula(dlg.FolderName);
+        }
+    }
+
+    internal void KayitKlasorunuUygula(string yol)
+    {
+        YerelYol.Denetle(yol);
+        _settings.OutputFolder = _outputFolder = OutputFolderBox.Text = yol;
+        SonuclariGuncelle();
+        BekleyenleriYaz();
+        KaydetHemen();
+        KuyruguKaydet();
+        _klasorBeklemesi?.TrySetResult();
+    }
+
+    private void OnKlasoruTekrarDene(object sender, RoutedEventArgs e) => _klasorBeklemesi?.TrySetResult();
+
+    private bool KlasorHatasiMi(Exception ex)
+    {
+        if (ex is KayitKlasoruHatasi) return true;
+        try { OnKontrol.KlasoruDene(_outputFolder); return false; }
+        catch (KayitKlasoruHatasi) { return true; }
+    }
+
+    private async Task KlasoruBekle(FileItem item, CancellationToken token)
+    {
+        item.Status = "Kayıt klasörü bekleniyor";
+        item.Detail = _outputFolder;
+        item.Progress = 0;
+        BekleyenVideo.Text = "Sıranın devam edeceği video: " + item.ListeAdi;
+        StatusText.Text = "Kayıt klasörü bekleniyor";
+        _klasorBeklemesi = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        KlasorUyarisi.Visibility = Visibility.Visible;
+        Taskbar.ProgressState = TaskbarItemProgressState.Paused;
+        try { await _klasorBeklemesi.Task.WaitAsync(token); }
+        finally
+        {
+            _klasorBeklemesi = null;
+            KlasorUyarisi.Visibility = Visibility.Collapsed;
+            Taskbar.ProgressState = TaskbarItemProgressState.Normal;
         }
     }
 
@@ -1289,7 +1388,7 @@ public partial class MainWindow : Window
             item.Reset();
             item.IncelemeSirasi++;
             item.SesSorunu = item.KaynakSorunu = item.AyarFarkli = false;
-            item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
+            item.SesAdaylariniOku();
         }
 
         KaydetHemen();
@@ -1300,6 +1399,7 @@ public partial class MainWindow : Window
         var ok = 0;
         var failed = 0;
         var canceled = false;
+        FileItem? etkin = null;
         try
         {
             for (var i = 0; i < queue.Count; i++)
@@ -1310,7 +1410,7 @@ public partial class MainWindow : Window
                     break;
                 }
 
-                var item = queue[i];
+                var item = etkin = queue[i];
                 var index = i;
                 item.State = ItemState.Running;
                 item.Status = "Hazırlanıyor…";
@@ -1353,16 +1453,13 @@ public partial class MainWindow : Window
                     item.Sonuclar[profile.Kimlik] = new(girdi, output, item.Status, item.Detail);
                     ok++;
                 }
-                catch (OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException && KlasorHatasiMi(ex))
                 {
-                    item.State = ItemState.Canceled;
-                    item.Status = item.Sonuclar.ContainsKey(profile.Kimlik) ? "Son işlem iptal edildi" : "İptal edildi";
-                    item.Progress = 0;
-                    SonDenemeyiSakla(item, profile.Kimlik);
-                    canceled = true;
-                    break;
+                    await KlasoruBekle(item, token);
+                    token.ThrowIfCancellationRequested();
+                    i--;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     item.State = ItemState.Failed;
                     var metin = HataAciklamasi.Metin(ex);
@@ -1375,6 +1472,15 @@ public partial class MainWindow : Window
                     failed++;
                 }
             }
+        }
+        catch (OperationCanceledException) when (etkin != null)
+        {
+            etkin.State = ItemState.Canceled;
+            etkin.Status = etkin.Sonuclar.ContainsKey(profile.Kimlik) ? "Son işlem iptal edildi" : "İptal edildi";
+            etkin.Detail = null;
+            etkin.Progress = 0;
+            SonDenemeyiSakla(etkin, profile.Kimlik);
+            canceled = true;
         }
         finally
         {

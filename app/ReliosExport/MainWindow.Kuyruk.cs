@@ -131,7 +131,8 @@ public partial class MainWindow
             foreach (var d in k.Dosyalar)
             {
                 if (!yollar.Add(d.Yol)) continue;
-                var item = new FileItem(d.Yol) { ElleSes = d.ElleSes, HariciSes = d.ElleSes ?? HariciSes.Bul(d.Yol) };
+                var item = new FileItem(d.Yol) { ElleSes = d.ElleSes };
+                item.SesAdaylariniOku();
                 _files.Add(item);
                 if (File.Exists(d.Yol) && (!HariciKullanilir(item) || d.ElleSes == null || File.Exists(d.ElleSes)))
                 {

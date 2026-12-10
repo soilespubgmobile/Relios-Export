@@ -91,7 +91,7 @@ public partial class MainWindow
             YerelYol.Denetle(sec.FileName);
             var akis = await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, sec.FileName, default)
                 ?? throw new InvalidDataException("Bu dosyada ses izi bulunamadı.");
-            item.Medya ??= await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, default);
+            await item.GuncelMedyayiOku();
             item.ElleSes = item.HariciSes = item.HariciAkisYolu = sec.FileName;
             item.HariciAkis = akis;
             await KaynagiDene(item);
@@ -103,7 +103,6 @@ public partial class MainWindow
         {
             item.ElleSes = null;
             KuyruguKaydet();
-            item.HariciSes = HariciSes.Bul(item.Path);
             item.HariciAkis = null;
             item.HariciAkisYolu = null;
             await KaynagiDene(item);
@@ -111,13 +110,31 @@ public partial class MainWindow
         Ekle("A/B · 10 saniye karşılaştır…", async () =>
         {
             GirisKutulari.Uygula(this);
-            item.Medya ??= await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, default);
+            await item.GuncelMedyayiOku();
+            if (IsBusy || !_files.Contains(item)) return;
             var pencere = new SahnePenceresi(item, SelectedProfile, _ayarlar.Kopya()) { Owner = this };
             if (pencere.ShowDialog() == true && pencere.Secilen is { } secilen)
                 SahnePenceresi.Uygula(_ayarlar.Video, secilen);
         });
         Ekle("Bu dosyadan ön ayar oluştur…", () => OrnektenKaydet(item));
+        if (item.Sonuclar.TryGetValue(SelectedProfile.Kimlik, out var sonuc) && File.Exists(sonuc.Cikti))
+            Ekle("Bu çıktının ayarlarını ön ayar olarak kaydet…", () =>
+            {
+                var dlg = CiktiOnAyarPenceresi(item);
+                dlg.ShowDialog();
+                return Task.CompletedTask;
+            });
         menu.IsOpen = true;
+    }
+
+    internal OnAyarPenceresi CiktiOnAyarPenceresi(FileItem item)
+    {
+        var sonuc = item.Sonuclar[SelectedProfile.Kimlik];
+        if (!File.Exists(sonuc.Cikti)) throw new FileNotFoundException("Çıktı bulunamadı.", sonuc.Cikti);
+        var a = AyarDosyasi.Oku(sonuc.Girdi.Ayarlar) ?? throw new InvalidDataException("Çıktının profil ayarları okunamadı.");
+        var dlg = new OnAyarPenceresi(_settings, SelectedProfile, a) { Owner = this };
+        dlg.CiktidanKayit(sonuc.Cikti);
+        return dlg;
     }
 
     internal async Task KaynagiDene(FileItem item)
@@ -128,7 +145,7 @@ public partial class MainWindow
         item.Medya = null;
         item.HariciAkis = null;
         item.HariciAkisYolu = null;
-        item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
+        item.SesAdaylariniOku();
         item.Status = "Kaynak inceleniyor…";
         await InceleAsync(item);
         if (!IsBusy && _files.Contains(item))
@@ -147,7 +164,7 @@ public partial class MainWindow
         if (_files.Any(f => f != item && AyniYol(f.Path, yol)))
             throw new InvalidOperationException("Seçtiğin video zaten listede.");
         if (AyniYol(item.Path, yol)) { await KaynagiDene(item); return; }
-        var yeni = new FileItem(yol) { ElleSes = item.ElleSes, HariciSes = item.ElleSes ?? HariciSes.Bul(yol) };
+        var yeni = new FileItem(yol) { ElleSes = item.ElleSes };
         item.IncelemeSirasi++;
         _files[indeks] = yeni;
         KuyruguKaydet();
@@ -156,7 +173,8 @@ public partial class MainWindow
 
     internal static async Task<(ProfilAyarlari Ayar, List<string> Alanlar)> OrnegiOku(FileItem item, ProfilAyarlari temel)
     {
-        var m = item.Medya ??= await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, default);
+        var baslangic = FileItem.DosyaDamgasi.Oku(item.Path);
+        var m = await item.GuncelMedyayiOku();
         var a = temel.Kopya();
         var v = a.Video;
         v.HedefMb = 0;
@@ -223,6 +241,7 @@ public partial class MainWindow
                 alanlar.Add($"Ölçülen anahtar kare aralığı {aralik[0]} kare");
             }
         }
+        if (baslangic != FileItem.DosyaDamgasi.Oku(item.Path)) throw new IOException("Örnek okunurken değişti. Yeniden dene.");
         return (a, alanlar);
     }
 

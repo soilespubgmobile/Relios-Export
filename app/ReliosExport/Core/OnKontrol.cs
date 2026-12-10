@@ -3,25 +3,34 @@ using ReliosExport.Core.Ayarlar;
 
 namespace ReliosExport.Core;
 
+internal sealed class KayitKlasoruHatasi(string klasor, Exception neden)
+    : IOException("Kayıt klasörüne yazılamıyor: " + klasor, neden);
+
 public sealed class OnKontrol
 {
     // Her başlatmada taze bir oturum açılır. Aynı kuyrukta aynı donanım bir kez denenir.
     private readonly HashSet<string> _denenen = [];
 
-    internal async Task Calistir(string klasor, ProfilAyarlari a, MediaInfo m, SesSecimi ses,
-        Action<string>? bilgi, Action<string>? not, CancellationToken ct)
+    internal static void KlasoruDene(string klasor)
     {
-        ct.ThrowIfCancellationRequested();
-        Directory.CreateDirectory(klasor);
-        string yazma = Path.Combine(klasor, ".relios-" + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
+            YerelYol.Denetle(klasor);
+            Directory.CreateDirectory(klasor);
+            string yazma = Path.Combine(klasor, ".relios-" + Guid.NewGuid().ToString("N") + ".tmp");
             using var izin = new FileStream(yazma, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
             izin.WriteByte(0);
             izin.Flush();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { throw new IOException("Çıktı klasörüne yazılamıyor: " + klasor, ex); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
+        { throw new KayitKlasoruHatasi(klasor, ex); }
+    }
+
+    internal async Task Calistir(string klasor, ProfilAyarlari a, MediaInfo m, SesSecimi ses,
+        Action<string>? bilgi, Action<string>? not, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        KlasoruDene(klasor);
 
         if (ses.Dosya is { } yol && await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, yol, ct) is null)
             throw new InvalidDataException("Harici dosyada okunabilir ses izi bulunamadı: " + yol);

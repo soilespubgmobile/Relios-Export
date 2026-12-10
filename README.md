@@ -2,6 +2,14 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.0
+
+Farklı klasörlerden gelen aynı adlı videolar listede `final.mp4`, `final.mp4 (2)`, `final.mp4 (3)` olarak görünür. İmleci adın üzerinde tutarak kaynağın tam yolunu görebilirsin. Aynı klasörde videoyla aynı adı taşıyan birden fazla ses varsa, satırın durum ipucu otomatik seçilen sesi ve diğer eşleşmeleri gösterir.
+
+Örnekten ön ayar ve A/B karşılaştırması kaynak videonun boyutunu ve son yazma zamanını denetler. Dosya aynı yolda değişmişse bilgilerini yeniden okur. Başarılı bir çıktının satır menüsündeki **Bu çıktının ayarlarını ön ayar olarak kaydet…** komutu, o video için işlem başlatılırken seçilen ayarları saklar.
+
+Kayıt klasörüne yazılamazsa sıra o videoda bekler. **Yeniden dene** aynı klasörü kullanır. **Klasör seç…** ile yeni bir yerel klasör seçtiğinde işlem aynı videodan, başlangıçtaki ayarlarla devam eder. **İptal** beklemeyi de sonlandırır.
+
 ## 0.22.0
 
 Videonun **⋯ → Yalnız bu videoyu işle** komutu tek satırı mevcut profil ile işler. Yeniden deneme iptal edilirse veya hata verirse satır son denemeyi gösterir. Önceki başarılı dosyaya aynı menüden ulaşabilirsin.

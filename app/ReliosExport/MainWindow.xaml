@@ -252,7 +252,7 @@
                                                 <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
 
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                                    <TextBlock Text="{Binding ListeAdi}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
                                                     <TextBlock x:Name="StatusLine" Text="{Binding Status}" FontSize="12" Foreground="{StaticResource TextSecondary}"
                                                                TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Detail}"
                                                                ToolTipService.ShowDuration="60000"/>
@@ -315,6 +315,10 @@
 
                 <!-- Kayıt yeri -->
                 <Grid Grid.Row="2" Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -325,6 +329,18 @@
                     <TextBox x:Name="OutputFolderBox" Grid.Column="1" Style="{StaticResource PathBox}"/>
                     <Button x:Name="BtnFolder" Grid.Column="2" Content="Değiştir" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OnChooseFolder"/>
                     <Button Grid.Column="3" Content="Aç" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Click="OnOpenFolder" ToolTip="Kayıt klasörünü aç"/>
+                    <Border x:Name="KlasorUyarisi" Grid.Row="1" Grid.ColumnSpan="4" Visibility="Collapsed"
+                            Background="{StaticResource WarningBg}" BorderBrush="{StaticResource WarningLine}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Kayıt klasörüne yazılamıyor." Foreground="{StaticResource Warning}" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="BekleyenVideo" TextTrimming="CharacterEllipsis" Margin="0,2,0,6"/>
+                            <WrapPanel>
+                                <Button Content="Klasör seç…" Style="{StaticResource SecondaryButton}" Click="OnChooseFolder" Margin="0,0,8,0"/>
+                                <Button x:Name="KlasoruTekrarDene" Content="Yeniden dene" Style="{StaticResource SecondaryButton}" Click="OnKlasoruTekrarDene"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Grid>
 
