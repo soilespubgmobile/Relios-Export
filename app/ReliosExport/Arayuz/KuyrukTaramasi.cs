@@ -85,9 +85,37 @@ internal static class KuyrukTaramasi
             using var son = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             while (dort.KontrolMesgul) await Task.Delay(40, son.Token);
             Dene(dort.KontrolSatirlar.Single().State == ItemState.Done && !File.Exists(yol), "son dışa aktarma sonrası kayıt temizlenmeli");
+            var oncekiCikti = dort.KontrolSatirlar[0].OutputPath;
+            dort.RbInstagram.IsChecked = true;
+            dort.RbYouTube.IsChecked = true;
+            Dene(dort.KontrolSatirlar[0].State == ItemState.Done && dort.KontrolSatirlar[0].OutputPath == oncekiCikti, "profilin hazır çıktısı");
+            var eski = dort.KontrolAyarlari.Video.X264.Crf;
+            dort.KontrolAyarlari.Video.X264.Crf = eski == 21 ? 22 : 21;
+            Dene(dort.KontrolSatirlar[0].AyarFarkli, "değişen ayarlar");
+            dort.KontrolAyarlari.Video.X264.Crf = eski;
+            Dene(dort.KontrolSatirlar[0].State == ItemState.Done, "aynı ayarlar yeniden hazır");
             dort.KontrolEkle(videolar[1]);
+            dort.KontrolSatirlar[1].ElleSes = ses;
             Bas(dort.BtnClear);
             Dene(dort.KontrolSatirlar.Count == 0 && !File.Exists(yol), "Temizle");
+            dort.KontrolEkle(videolar[2]);
+            Bas(dort.BtnGeriAl);
+            Dene(dort.KontrolSatirlar.Select(f => f.Path).SequenceEqual(videolar.Take(3)) &&
+                dort.KontrolSatirlar[0].State == ItemState.Done && dort.KontrolSatirlar[1].ElleSes == ses &&
+                KuyrukKaydi.Oku(yol)?.Dosyalar.Count == 2, "geri al, sonradan eklenen video ve seçilen ses");
+            string bozukYol = Path.Combine(alan, "okunamayan.mp4");
+            File.WriteAllText(bozukYol, "geçersiz");
+            dort.KontrolEkle(bozukYol);
+            var satir = dort.KontrolSatirlar[^1];
+            while (satir.State != ItemState.Failed) await Task.Delay(20, son.Token);
+            Dene(satir.Status == "Kaynak okunamadı", "erken kaynak kontrolü");
+            File.Copy(kaynak, bozukYol, true);
+            await dort.KaynagiDene(satir);
+            Dene(satir.State == ItemState.Waiting && satir.Medya != null, "aynı kaynağı tekrar oku");
+            satir.ElleSes = ses;
+            await dort.KaynagiDegistir(satir, videolar[3]);
+            Dene(dort.KontrolSatirlar[^1].Path == videolar[3] && dort.KontrolSatirlar[^1].ElleSes == ses, "kaynağı değiştir");
+            Bas(dort.BtnClear);
         }
         finally { dort.Close(); }
         kayit.Yaz(yol);

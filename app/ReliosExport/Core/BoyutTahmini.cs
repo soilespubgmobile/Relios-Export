@@ -4,13 +4,13 @@ using ReliosExport.Core.Ayarlar;
 namespace ReliosExport.Core;
 
 /// <summary>Tahminin türü: bit hızı belli (CBR / ortalama) ya da yalnızca üst sınır belli (CRF + VBV gibi).</summary>
-public enum TahminTuru { Yaklasik, EnCok }
+public enum TahminTuru { Yaklasik, EnCok, Hedef }
 
 /// <summary>Çıktı dosyasının tahmini boyutu (bayt) ve türü.</summary>
 public sealed record BoyutTahmin(long Bayt, TahminTuru Tur)
 {
     /// <summary>"tahmini 245 MB" ya da "en çok 1,2 GB".</summary>
-    public string Metin => (Tur == TahminTuru.EnCok ? "en çok " : "tahmini ") + BoyutTahmini.Yaz(Bayt);
+    public string Metin => Tur == TahminTuru.Hedef ? $"Hedef ≤ {Bayt / 1_000_000} MB" : (Tur == TahminTuru.EnCok ? "en çok " : "tahmini ") + BoyutTahmini.Yaz(Bayt);
 }
 
 /// <summary>
@@ -23,7 +23,7 @@ public static class BoyutTahmini
 
     public static BoyutTahmin? Hesapla(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
     {
-        if (a.Video.HedefMb > 0) return new BoyutTahmin(a.Video.HedefMb * 1000000L, TahminTuru.EnCok);
+        if (a.Video.HedefMb > 0) return new BoyutTahmin(a.Video.HedefMb * 1000000L, TahminTuru.Hedef);
         if (a.Video.Kodlayici == VideoKodlayici.Kopyala) return null;
         if (m.DurationSeconds <= 0 || VideoBitHizi(a, m) is not { } video)
         {
@@ -173,12 +173,12 @@ public static class BoyutTahmini
             : FdkUyumu.VbrBitHizi(mod, duzen) / 1000.0;
     }
 
-    /// <summary>Windows Gezgini gibi (1 MB = 1024 × 1024 bayt): "245 MB", "1,2 GB", "850 KB".</summary>
+    /// <summary>Ondalık birimler (1 MB = 1.000.000 bayt): "245 MB", "1,2 GB", "850 KB".</summary>
     public static string Yaz(long bayt)
     {
-        const double Kb = 1024, Mb = Kb * 1024, Gb = Mb * 1024;
+        const double Kb = 1000, Mb = Kb * 1000, Gb = Mb * 1000;
         return bayt >= Gb ? (bayt / Gb).ToString("0.0", Tr) + " GB"
             : bayt >= Mb ? (bayt / Mb).ToString(bayt >= 100 * Mb ? "0" : "0.0", Tr) + " MB"
-            : Math.Max(1, Math.Round(bayt / Kb)).ToString("0", Tr) + " KB";
+            : bayt >= Kb ? (bayt / Kb).ToString("0", Tr) + " KB" : bayt.ToString(Tr) + " bayt";
     }
 }

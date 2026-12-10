@@ -250,8 +250,8 @@ internal static partial class BirimKontrol
         {
             SesAkislari = [new SesAkisi(1, "aac", 44100, 2, null, 128)],
         };
-        // (12000 + 192) × 60 = 731 520 kbit + tampon payı 24000 × 0,9 = 21 600 kbit → 753 120 kbit = 94 140 000 bayt = 89,8 MB
-        Kontrol("Instagram varsayılanı 60 sn (CRF 23, en yüksek 12000, tampon 24000, AAC 192)", "en çok 89,8 MB",
+        // (12000 + 192) × 60 = 731 520 kbit + tampon payı 24000 × 0,9 = 21 600 kbit → 753 120 kbit = 94 140 000 bayt = 94,1 MB
+        Kontrol("Instagram varsayılanı 60 sn (CRF 23, en yüksek 12000, tampon 24000, AAC 192)", "en çok 94,1 MB",
             BoyutTahmini.Hesapla(ig, m, ArgsBuilder.SesSec(ig.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
 
         // Ayar sürümü değişmedi (Instagram yeni bir profil; geçiş yok): kayıtlı TikTok / YouTube ayarı olduğu gibi okunur.

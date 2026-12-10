@@ -140,6 +140,7 @@ public partial class MainWindow
                 }
                 else
                 {
+                    item.KaynakSorunu = true;
                     item.State = ItemState.Failed;
                     item.Status = File.Exists(d.Yol) ? "Seçilen ses dosyası bulunamadı" : "Kaynak video bulunamadı";
                     item.Detail = File.Exists(d.Yol) ? d.ElleSes : d.Yol;

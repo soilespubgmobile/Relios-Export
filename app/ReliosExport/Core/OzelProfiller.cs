@@ -43,12 +43,34 @@ public sealed partial class AppSettings
         return new ExportProfile(p.Temel, p.Ad, "_" + sonEk) { OzelId = key };
     }
 
-    public ExportProfile ProfilEkle(string ad, ExportProfile temel)
+    private string ProfilAdiniDogrula(string ad, string? kendiId = null)
     {
         ad = ad.Trim();
         if (ad.Length is < 1 or > 40 || ad.Any(char.IsControl)) throw new ArgumentException("Profil adını 1–40 karakter olarak yaz.");
-        if (TumProfiller().Any(x => string.Equals(x.DisplayName, ad, StringComparison.CurrentCultureIgnoreCase)))
+        if (TumProfiller().Any(x => x.Kimlik != kendiId && string.Equals(x.DisplayName, ad, StringComparison.CurrentCultureIgnoreCase)))
             throw new ArgumentException("Bu adla bir profil var. Başka bir ad yaz.");
+        return ad;
+    }
+
+    public ExportProfile ProfilAdiniDegistir(ExportProfile profil, string ad)
+    {
+        if (profil.OzelId is not { } key || !OzelProfiller.TryGetValue(key, out var p))
+            throw new ArgumentException("Yalnızca kişisel profilin adı değiştirilebilir.");
+        ad = ProfilAdiniDogrula(ad, key);
+        var eski = p.Ad;
+        if (ad == eski) return profil;
+        var onAyarlar = OnAyarlar.Where(o => o.OzelProfilAdi == eski && o.Profil == p.Temel).ToList();
+        p.Ad = ad;
+        foreach (var o in onAyarlar) o.OzelProfilAdi = ad;
+        if (KaydetmeyiDene()) return Tanim(key, p);
+        p.Ad = eski;
+        foreach (var o in onAyarlar) o.OzelProfilAdi = eski;
+        throw new IOException("Ayarlar dosyasına yazılamadı. Profilin adı korunuyor.");
+    }
+
+    public ExportProfile ProfilEkle(string ad, ExportProfile temel)
+    {
+        ad = ProfilAdiniDogrula(ad);
         var key = Guid.NewGuid().ToString("N");
         var ilk = ProfilAyari(temel).Kopya();
         var p = new OzelProfil { Ad = ad, Temel = temel.Id, Ayarlar = ilk, Fabrika = new() { Ayarlar = ilk.Kopya(), Zaman = DateTimeOffset.Now } };

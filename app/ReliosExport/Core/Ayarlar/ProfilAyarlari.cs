@@ -95,7 +95,7 @@ public sealed class ProfilAyarlari : Gozlenebilir
 
     /// <summary>Çıktı uzantısı: MOV seçiliyse ya da ses WAV ise (MP4'e PCM ses girmez) .mov, değilse .mp4.</summary>
     [JsonIgnore]
-    public string Uzanti => Video.Kap == KapBicimi.Mov || Ses.Kodlayici == SesKodlayici.Wav ? ".mov" : ".mp4";
+    public string Uzanti => Video.Kap == KapBicimi.Mov || (Ses.Kaynak != SesKaynagi.Sessiz && Ses.Kodlayici == SesKodlayici.Wav) ? ".mov" : ".mp4";
 
     [JsonIgnore]
     public string KapOzeti => Uzanti == ".mov"

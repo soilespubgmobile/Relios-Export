@@ -56,6 +56,15 @@ public partial class MainWindow
             };
             menu.Items.Add(satir);
         }
+        if (item.KaynakSorunu || item.State == ItemState.Failed || !File.Exists(item.Path))
+        {
+            Ekle("Yeniden denetle", () => KaynagiDene(item));
+            Ekle("Kaynağı seç…", async () =>
+            {
+                var sec = new OpenFileDialog { Title = "Bu satırın kaynak videosunu seç", Filter = "Videolar|" + string.Join(';', VideoExtensions.Select(x => "*" + x)) + "|Tüm dosyalar|*.*" };
+                if (sec.ShowDialog(this) == true) await KaynagiDegistir(item, sec.FileName);
+            });
+        }
         Ekle("Harici ses dosyası seç…", async () =>
         {
             var sec = new OpenFileDialog { Title = "Bu videoda kullanılacak sesi seç", Filter = "Ses dosyaları|*.wav;*.flac;*.m4a;*.aac;*.mp3;*.ogg;*.opus;*.aif;*.aiff;*.wma;*.mka|Tüm dosyalar|*.*" };
@@ -66,8 +75,8 @@ public partial class MainWindow
             item.Medya ??= await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, default);
             item.ElleSes = item.HariciSes = item.HariciAkisYolu = sec.FileName;
             item.HariciAkis = akis;
+            await KaynagiDene(item);
             KuyruguKaydet();
-            if (item.State == ItemState.Waiting) BekliyorYaz(item);
             MessageBox.Show(this, Path.GetFileName(sec.FileName) + "\n" + SesSureNotu(item)
                 + (_ayarlar.Ses.Kaynak == SesKaynagi.Sessiz ? "\nProfil sessiz. Sesi kullanmak için Ses → Kaynak seçimini değiştir." : ""), "Harici ses");
         });
@@ -78,7 +87,7 @@ public partial class MainWindow
             item.HariciSes = HariciSes.Bul(item.Path);
             item.HariciAkis = null;
             item.HariciAkisYolu = null;
-            await InceleAsync(item);
+            await KaynagiDene(item);
         });
         Ekle("A/B · 10 saniye karşılaştır…", async () =>
         {
@@ -90,6 +99,40 @@ public partial class MainWindow
         });
         Ekle("Bu dosyadan ön ayar oluştur…", () => OrnektenKaydet(item));
         menu.IsOpen = true;
+    }
+
+    internal async Task KaynagiDene(FileItem item)
+    {
+        if (IsBusy || !_files.Contains(item)) return;
+        item.Reset();
+        item.KaynakSorunu = false;
+        item.Medya = null;
+        item.HariciAkis = null;
+        item.HariciAkisYolu = null;
+        item.HariciSes = item.ElleSes ?? HariciSes.Bul(item.Path);
+        item.Status = "Kaynak inceleniyor…";
+        await InceleAsync(item);
+        if (!IsBusy && _files.Contains(item))
+        {
+            SonuclariGuncelle();
+            BekleyenleriYaz();
+            KuyruguKaydet();
+        }
+    }
+
+    internal async Task KaynagiDegistir(FileItem item, string yol)
+    {
+        int indeks = _files.IndexOf(item);
+        if (IsBusy || indeks < 0) return;
+        YerelYol.Denetle(yol);
+        if (_files.Any(f => f != item && AyniYol(f.Path, yol)))
+            throw new InvalidOperationException("Seçtiğin video zaten listede.");
+        if (AyniYol(item.Path, yol)) { await KaynagiDene(item); return; }
+        var yeni = new FileItem(yol) { ElleSes = item.ElleSes, HariciSes = item.ElleSes ?? HariciSes.Bul(yol) };
+        item.IncelemeSirasi++;
+        _files[indeks] = yeni;
+        KuyruguKaydet();
+        await KaynagiDene(yeni);
     }
 
     internal static async Task<(ProfilAyarlari Ayar, List<string> Alanlar)> OrnegiOku(FileItem item, ProfilAyarlari temel)

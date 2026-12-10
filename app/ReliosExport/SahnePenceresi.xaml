@@ -19,6 +19,7 @@
   <WrapPanel Grid.Row="4">
     <Button x:Name="Hazirla" Style="{StaticResource PrimaryButton}" Click="OnHazirla" Content="Karşılaştır" Margin="0,0,8,4"/>
     <Button x:Name="Oynat" Style="{StaticResource SecondaryButton}" Click="OnOynat" IsEnabled="False" Content="Yeniden oynat" Margin="0,0,8,4"/>
+    <Button x:Name="KareIncele" Style="{StaticResource SecondaryButton}" Click="OnKareIncele" IsEnabled="False" Content="Kareyi %100 incele" Margin="0,0,8,4"/>
     <Button x:Name="SecA" Style="{StaticResource SecondaryButton}" Click="OnSecA" IsEnabled="False" Content="A’yı kullan" Margin="0,0,8,4"/>
     <Button x:Name="SecB" Style="{StaticResource SecondaryButton}" Click="OnSecB" IsEnabled="False" Content="B’yi kullan" Margin="0,0,8,4"/>
     <Button Style="{StaticResource GhostButton}" Click="OnKapat" Content="Kapat"/>

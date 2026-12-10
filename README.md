@@ -2,6 +2,12 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.21.0
+
+Kayıpsız kodlama ve hedef boyut çakıştığında Video → Kodlayıcı bölümünde birini seçebilirsin. Hedef ve çıktı boyutlarında 1 MB = 1.000.000 bayttır. Sessiz MP4 çıktısı, önceki ses ayarı WAV olsa da MP4 kalır.
+
+Okunamayan dosyanın ⋯ menüsünden yeniden denetleyebilir veya kaynağını seçebilirsin. Aynı oturumda önceki profile dönünce tamamlanan çıktı tekrar görünür. Kişisel profilin ⋯ menüsünden adını değiştirebilirsin. Temizle sonrasındaki Geri al listeyi o oturumda geri getirir. A/B penceresinde Kareyi %100 incele iki asıl çıktının aynı andaki karelerini gösterir. İki görünüm birlikte kaydırılır.
+
 ## 0.20.0 kişisel profili silme
 
 Kendi eklediğin sekmede **⋯ → Profili sil…** ile profil adını kontrol edip silmeyi onaylayabilirsin. Videolar ve ayrıca kaydettiğin ön ayarlar korunur. Seçili profili silince program onun temel aldığı hazır profile döner. Silinen profile bağlı yarım kalan liste de geri yüklendiğinde bu hazır profilin ayarlarını kullanır.
@@ -59,7 +65,7 @@ GitHub Actions, onaylı 9.0.3 ana motorunun SHA-256 değerlerini doğrular. Gör
     High profil, 16 referans kare, önden bakış 250 (diğer x264 ayarları hız ayarının: 8 B-kare, B-piramit, umh, subme 10,
     trellis 2, 8x8 DCT); anahtar kare en çok 10 saniyede bir (en az ve sahne eşiği x264'ün); çözünürlük, kare hızı
     (60 fps korunur) ve seviye kaynakla aynı (16 referans kare yetmezse yükselir: 1080p'de 5.1); ses FDK AAC-LC 128 kb/s
-    44,1 kHz stereo; MOV. 60 saniyelik video en çok ~59 MB (bekleyen satırda "en çok" yazar). TikTok yüklenen videoyu
+    44,1 kHz stereo; MOV. 60 saniyelik video en çok ~62 MB (bekleyen satırda "en çok" yazar). TikTok yüklenen videoyu
     kendisi yeniden kodlar: TikTok'un kendi sayfalarındaki video bilgisine göre 1080p sürümü H.265, dikey 1080×1920
     60 fps PUBG videolarında 2,2–2,4 Mb/s (bütün 1080p 60 fps örneklerde 1,6–3,4 Mb/s); 60 fps yalnızca 1080p sürümde
     kalıyor, 720p ve 540p 30 fps.

@@ -357,6 +357,34 @@ public partial class App : Application
                                 await ab.KarsilastirAsync();
                                 if (!ab.SecA.IsEnabled || !ab.SecB.IsEnabled) throw new InvalidOperationException(ab.Bilgi.Text);
                                 text += "A/B: " + ab.Bilgi.Text + "\n";
+                                var inceleme = Dispatcher.InvokeAsync(async () =>
+                                {
+                                    var pencere = ab.OwnedWindows.OfType<KarePenceresi>().Single();
+                                    using var son = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+                                    try
+                                    {
+                                        while (!pencere.Onceki.IsEnabled && !pencere.Sonraki.IsEnabled)
+                                        {
+                                            if (pencere.Bilgi.Text.StartsWith("Kare okunamadı")) throw new InvalidOperationException(pencere.Bilgi.Text);
+                                            await Task.Delay(25, son.Token);
+                                        }
+                                        var ilk = pencere.Bilgi.Text;
+                                        var dugme = pencere.Sonraki.IsEnabled ? pencere.Sonraki : pencere.Onceki;
+                                        dugme.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                                        while (pencere.Bilgi.Text == ilk) await Task.Delay(25, son.Token);
+                                        var dpi = VisualTreeHelper.GetDpi(pencere);
+                                        foreach (var resim in new[] { pencere.ResimA, pencere.ResimB })
+                                            if (resim.Source is not System.Windows.Media.Imaging.BitmapSource kare ||
+                                                kare.PixelWidth != item.Medya.DisplayWidth || Math.Abs(resim.Width * dpi.DpiScaleX - kare.PixelWidth) > 0.01)
+                                                throw new InvalidOperationException("Kare özgün boyutunda gösterilmedi.");
+                                        if (!pencere.Bilgi.Text.Contains("%100")) throw new InvalidOperationException(pencere.Bilgi.Text);
+                                        EkranGoruntusu.Pencere(pencere, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "ab-kare.png"));
+                                        text += "A/B özgün kare, kare adımı ve %100 piksel ölçeği geçti.\n";
+                                    }
+                                    finally { pencere.Close(); }
+                                });
+                                ab.KareIncele.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                                await (await inceleme.Task);
                                 ab.Sag.SelectedValue = VideoKodlayici.X264;
                                 if (ab.SecB.IsEnabled) throw new InvalidOperationException("Eski A/B sonucu seçilebildi.");
                                 var degisiklik = Dispatcher.BeginInvoke(new Action(() =>
@@ -473,12 +501,12 @@ public partial class App : Application
         EkranGoruntusu.Bekle(w.Dispatcher);
         // Bekleyen örnek: 60 sn 1080×1920, yanında aynı adlı WAV. TikTok varsayılanı x264 CRF 24 + en yüksek 8000 kb/s
         // (tampon 12000 kb; 0.16.0), ses FDK AAC 128 kb/s: (8000 + 128) × 60 + 12000 × 0,9 = 498 480 kbit
-        // = 62 310 000 bayt = 59,4 MB → "en çok 59,4 MB".
+        // = 62 310 000 bayt = 62,3 MB → "en çok 62,3 MB".
         var ilk = w.KontrolIlkSatir;
         rapor.AppendLine("Bekleyen satır (TikTok): " + ilk);
-        if (ilk != "Bekliyor · Ses: edit1.wav · en çok 59,4 MB")
+        if (ilk != "Bekliyor · Ses: edit1.wav · en çok 62,3 MB")
         {
-            throw new InvalidOperationException("TikTok varsayılanında bekleyen satır beklenen gibi değil (en çok 59,4 MB olmalı): " + ilk);
+            throw new InvalidOperationException("TikTok varsayılanında bekleyen satır beklenen gibi değil (en çok 62,3 MB olmalı): " + ilk);
         }
 
         if (ekran is not null)
@@ -490,12 +518,12 @@ public partial class App : Application
         }
 
         // YouTube: CRF 18 + en yüksek 34375 kb/s (tampon 55000 kb), ses FDK AAC 128 kb/s:
-        // (34375 + 128) × 60 + 55000 × 0,9 = 2 119 680 kbit = 264 960 000 bayt = 252,7 MB → "en çok 253 MB".
+        // (34375 + 128) × 60 + 55000 × 0,9 = 2 119 680 kbit = 264 960 000 bayt = 265,0 MB → "en çok 265 MB".
         w.RbYouTube.IsChecked = true;
         EkranGoruntusu.Bekle(w.Dispatcher);
         var ytIlk = w.KontrolIlkSatir;
         rapor.AppendLine("Bekleyen satır (YouTube): " + ytIlk);
-        if (!ytIlk.Contains("en çok 253 MB", StringComparison.Ordinal))
+        if (!ytIlk.Contains("en çok 265 MB", StringComparison.Ordinal))
         {
             throw new InvalidOperationException("YouTube'da bekleyen satırda tahmini boyut yok: " + ytIlk);
         }
@@ -507,14 +535,14 @@ public partial class App : Application
         }
 
         // Instagram (0.17.0): CRF 23 + en yüksek 12000 kb/s (tampon 24000 kb), ses FDK AAC 192 kb/s:
-        // (12000 + 192) × 60 + 24000 × 0,9 = 753 120 kbit = 94 140 000 bayt = 89,8 MB → "en çok 89,8 MB".
+        // (12000 + 192) × 60 + 24000 × 0,9 = 753 120 kbit = 94 140 000 bayt = 94,1 MB → "en çok 94,1 MB".
         w.RbInstagram.IsChecked = true;
         EkranGoruntusu.Bekle(w.Dispatcher);
         var igIlk = w.KontrolIlkSatir;
         rapor.AppendLine("Bekleyen satır (Instagram): " + igIlk);
-        if (igIlk != "Bekliyor · Ses: edit1.wav · en çok 89,8 MB")
+        if (igIlk != "Bekliyor · Ses: edit1.wav · en çok 94,1 MB")
         {
-            throw new InvalidOperationException("Instagram varsayılanında bekleyen satır beklenen gibi değil (en çok 89,8 MB olmalı): " + igIlk);
+            throw new InvalidOperationException("Instagram varsayılanında bekleyen satır beklenen gibi değil (en çok 94,1 MB olmalı): " + igIlk);
         }
 
         if (ekran is not null)

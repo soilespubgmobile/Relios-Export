@@ -9,14 +9,25 @@ namespace ReliosExport;
 public partial class ProfilEklePenceresi : Window
 {
     private readonly AppSettings _ayarlar;
+    private readonly ExportProfile? _duzenlenen;
     public ExportProfile? Sonuc { get; private set; }
 
-    public ProfilEklePenceresi(AppSettings ayarlar, ExportProfile secili)
+    public ProfilEklePenceresi(AppSettings ayarlar, ExportProfile secili, bool adDegistir = false)
     {
         InitializeComponent();
         _ayarlar = ayarlar;
         Temel.ItemsSource = ayarlar.TumProfiller().ToList();
         Temel.SelectedItem = secili;
+        if (adDegistir)
+        {
+            _duzenlenen = secili;
+            Title = "Profil adını değiştir";
+            Temel.Visibility = TemelEtiketi.Visibility = Visibility.Collapsed;
+            AdNotu.Visibility = Visibility.Visible;
+            Kaydet.Content = "Kaydet";
+            Ad.Text = secili.DisplayName;
+            Ad.SelectAll();
+        }
         Loaded += (_, _) => Ad.Focus();
     }
 
@@ -25,8 +36,8 @@ public partial class ProfilEklePenceresi : Window
     private void OnOlustur(object sender, RoutedEventArgs e)
     {
         if (Temel.SelectedItem is not ExportProfile p) return;
-        try { Sonuc = _ayarlar.ProfilEkle(Ad.Text, p); DialogResult = true; }
-        catch (ArgumentException ex) { Hata.Text = ex.Message; Ad.Focus(); }
+        try { Sonuc = _duzenlenen == null ? _ayarlar.ProfilEkle(Ad.Text, p) : _ayarlar.ProfilAdiniDegistir(_duzenlenen, Ad.Text); DialogResult = true; }
+        catch (Exception ex) when (ex is ArgumentException or System.IO.IOException) { Hata.Text = ex.Message; Ad.Focus(); }
     }
 }
 
@@ -72,7 +83,7 @@ public partial class MainWindow
         ProfilMenusu.IsOpen = true;
     }
 
-    private void OnProfilMenusuAcildi(object sender, EventArgs e) => BtnProfiliSil.Focus();
+    private void OnProfilMenusuAcildi(object sender, EventArgs e) => BtnProfilAdiniDegistir.Focus();
 
     private void OnProfilMenuTus(object sender, KeyEventArgs e)
     {
@@ -80,6 +91,21 @@ public partial class MainWindow
         ProfilMenusu.IsOpen = false;
         ProfilMenusu.PlacementTarget?.Focus();
         e.Handled = true;
+    }
+
+    private void OnProfilAdiniDegistir(object sender, RoutedEventArgs e)
+    {
+        ProfilMenusu.IsOpen = false;
+        if (IsBusy || ProfilMenusu.PlacementTarget is not Button { Tag: ExportProfile { OzelId: not null } p } dugme) return;
+        dugme.Focus();
+        var dlg = new ProfilEklePenceresi(_settings, p, adDegistir: true) { Owner = this };
+        if (dlg.ShowDialog() != true || dlg.Sonuc is not { } yeni) return;
+        var sekme = ProfilSekmeleri.Children.OfType<RadioButton>().Single(t => Equals(t.Tag, p));
+        sekme.Tag = yeni;
+        sekme.Content = yeni.DisplayName;
+        _varsayilanlar.Remove(p);
+        if (sekme.IsChecked == true) AyarlariBagla();
+        KuyruguKaydet();
     }
 
     private void OnProfiliSil(object sender, RoutedEventArgs e)

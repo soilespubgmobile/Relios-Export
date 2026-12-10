@@ -102,7 +102,8 @@ internal static class UctanUca
         await Bekle(() => Durum("sessiz.mov").Contains("en çok", StringComparison.Ordinal), 30);
         Kontrol("Sessiz videonun tahmini boyutu", "… en çok … KB/MB", Durum("sessiz.mov"),
             Durum("sessiz.mov").Contains("en çok", StringComparison.Ordinal));
-        Esit("Bozuk dosyanın tahmini yok", "Bekliyor", Durum("bozuk.mp4"));
+        await Bekle(() => Satir("bozuk.mp4")?.State == ItemState.Failed, 30);
+        Esit("Bozuk dosya eklenince bildirilir", "Kaynak okunamadı", Durum("bozuk.mp4"));
         Esit("Düğme", "Başlat", Dugme());
         Esit("Düğme etkin", true, w.BtnStart.IsEnabled);
 

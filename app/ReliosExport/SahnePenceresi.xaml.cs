@@ -17,6 +17,7 @@ public partial class SahnePenceresi : Window
     private readonly string _klasor = Path.Combine(Path.GetTempPath(), "Relios Export", "ab-" + Guid.NewGuid().ToString("N"));
     private CancellationTokenSource? _iptal;
     private bool _kapanacak;
+    private (string A, string B)? _asilCiktilar;
     public VideoAyarlari? Secilen { get; private set; }
 
     public SahnePenceresi(FileItem dosya, ExportProfile profil, ProfilAyarlari ayar)
@@ -51,7 +52,8 @@ public partial class SahnePenceresi : Window
     private void SonucuKapat()
     {
         if (SecA.IsEnabled) Bilgi.Text = "Ayar değişti. Yeni sonucu görmek için Karşılaştır’a bas.";
-        SecA.IsEnabled = SecB.IsEnabled = Oynat.IsEnabled = false;
+        _asilCiktilar = null;
+        KareIncele.IsEnabled = SecA.IsEnabled = SecB.IsEnabled = Oynat.IsEnabled = false;
         Oynatici.Close();
     }
 
@@ -110,7 +112,8 @@ public partial class SahnePenceresi : Window
         _iptal = new();
         var ct = _iptal.Token;
         Oynatici.Close();
-        Oynat.IsEnabled = SecA.IsEnabled = SecB.IsEnabled = false;
+        _asilCiktilar = null;
+        KareIncele.IsEnabled = Oynat.IsEnabled = SecA.IsEnabled = SecB.IsEnabled = false;
         Basla.IsEnabled = Sol.IsEnabled = Sag.IsEnabled = SolAyar.IsEnabled = SagAyar.IsEnabled = false;
         Hazirla.Content = "İptal";
         try
@@ -134,6 +137,8 @@ public partial class SahnePenceresi : Window
             }
             var sol = await Kodla("A", _solAyar);
             var sag = await Kodla("B", _sagAyar);
+            _asilCiktilar = (sol.Yol, sag.Yol);
+            KareIncele.IsEnabled = true;
             var karsilastirma = Path.Combine(_klasor, "karsilastirma.mp4");
             Bilgi.Text = "Eşzamanlı önizleme hazırlanıyor…";
             await FfmpegRunner.RunAsync(["-hide_banner","-nostdin","-y","-i",sol.Yol,"-i",sag.Yol,"-filter_complex",
@@ -154,6 +159,13 @@ public partial class SahnePenceresi : Window
             if (_kapanacak) Close();
         }
     }
+    private void OnKareIncele(object sender, RoutedEventArgs e)
+    {
+        if (_asilCiktilar is not { } c || _iptal != null) return;
+        Oynatici.Pause();
+        new KarePenceresi(c.A, c.B, _klasor, Oynatici.Position) { Owner = this }.ShowDialog();
+    }
+
     private void Bitti(object sender, RoutedEventArgs e) => Oynatici.Pause();
     private void MedyaHatasi(object sender, ExceptionRoutedEventArgs e) => Bilgi.Text += " · Windows oynatıcısı önizlemeyi açamadı.";
     private void OnOynat(object sender, RoutedEventArgs e) { Oynatici.Position = TimeSpan.Zero; Oynatici.Play(); }

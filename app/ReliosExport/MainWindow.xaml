@@ -53,7 +53,10 @@
             <Border x:Name="ProfilMenuIcerigi" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderActive}"
                     BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="136"
                     KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnProfilMenuTus">
-                <Button x:Name="BtnProfiliSil" Content="Profili sil…" Style="{StaticResource MenuTehlikeDugmesi}" Click="OnProfiliSil"/>
+                <StackPanel>
+                    <Button x:Name="BtnProfilAdiniDegistir" Content="Adını değiştir…" Style="{StaticResource MenuDugmesi}" Click="OnProfilAdiniDegistir"/>
+                    <Button x:Name="BtnProfiliSil" Content="Profili sil…" Style="{StaticResource MenuTehlikeDugmesi}" Click="OnProfiliSil"/>
+                </StackPanel>
             </Border>
         </Popup>
 
@@ -482,6 +485,14 @@
                                         <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Video.HedefMb, Converter={StaticResource Sayi}}" ToolTip="0 kapalı. Dosyanın ses dahil en büyük boyutu, 1 MB = 1.000.000 bayt."/>
                                     </DockPanel>
 
+                                    <StackPanel x:Name="HedefUyumsuz" Margin="0,2,0,8" Visibility="Collapsed">
+                                        <TextBlock Text="Kayıpsız kodlama ile hedef boyut birlikte kullanılamaz." TextWrapping="Wrap" Foreground="{StaticResource Warning}"/>
+                                        <WrapPanel Margin="0,5,0,0">
+                                            <Button Content="Boyut sınırını kaldır" Style="{StaticResource SecondaryButton}" Click="OnHedefiKaldir" Margin="0,0,5,0"/>
+                                            <Button Content="Bit hızıyla kodla" Style="{StaticResource SecondaryButton}" Click="OnBitHizinaGec"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+
                                     <!-- x264 -->
                                     <StackPanel DataContext="{Binding Video.X264}"
                                                 Visibility="{Binding DataContext.Video.Kodlayici, ElementName=AyarPaneli, Converter={StaticResource Gorunur}, ConverterParameter=X264}">
@@ -764,8 +775,14 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="VersionText" Text="Relios Export" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                <TextBlock x:Name="StatusText" Grid.Column="1" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"
+                <DockPanel Grid.Column="1" LastChildFill="True">
+                    <StackPanel x:Name="GeriAlBildirimi" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed" Margin="4,0,8,0">
+                        <TextBlock x:Name="TemizlemeMesaji" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                        <Button x:Name="BtnGeriAl" Content="Geri al" Style="{StaticResource GhostButton}" Height="28" Margin="4,0,0,0" Click="OnTemizlemeyiGeriAl"/>
+                    </StackPanel>
+                <TextBlock x:Name="StatusText" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"
                            Margin="16,0" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
                 <Button x:Name="BtnStart" Grid.Column="2" Content="Başlat" Style="{StaticResource PrimaryButton}" Height="34" MinWidth="132" Click="OnStartOrCancel"/>
             </Grid>
         </Border>

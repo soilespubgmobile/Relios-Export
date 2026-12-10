@@ -3,12 +3,13 @@
  Background="{StaticResource BgBase}" Foreground="{StaticResource TextPrimary}" FontFamily="{StaticResource UiFont}">
  <StackPanel Margin="22">
   <TextBlock Text="Profil adı" Margin="0,0,0,6"/><TextBox x:Name="Ad" Style="{StaticResource InputBox}" MaxLength="40"/>
-  <TextBlock Text="Başlangıç ayarlarını şuradan kopyala" Margin="0,16,0,6"/>
+  <TextBlock x:Name="TemelEtiketi" Text="Başlangıç ayarlarını şuradan kopyala" Margin="0,16,0,6"/>
   <ComboBox x:Name="Temel" DisplayMemberPath="DisplayName"/>
+  <TextBlock x:Name="AdNotu" Visibility="Collapsed" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,10,0,0" Text="Yeni ad sonraki çıktı dosyalarında kullanılır."/>
   <TextBlock x:Name="Hata" TextWrapping="Wrap" Margin="0,8,0,0"/>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
    <Button Content="Vazgeç" IsCancel="True" Style="{StaticResource GhostButton}" Margin="0,0,8,0"/>
-   <Button Content="Profil oluştur" IsDefault="True" Click="OnOlustur" Style="{StaticResource PrimaryButton}"/>
+   <Button x:Name="Kaydet" Content="Profil oluştur" IsDefault="True" Click="OnOlustur" Style="{StaticResource PrimaryButton}"/>
   </StackPanel>
  </StackPanel>
 </Window>

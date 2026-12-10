@@ -286,11 +286,12 @@ public static class ArgsBuilder
             gecisler.Add(Komut(a, media, input, ses, output, gecis: 2, gecisDosyasi, olcum, telafi, tasmaPayi, sinirla));
         }
 
-        return new KomutPlani(gecisler, Uzanti(a));
+        return new KomutPlani(gecisler, Uzanti(a, ses));
     }
 
     /// <summary>Çıktı uzantısı: MOV seçiliyse ya da ses WAV ise .mov (MP4'e PCM ses girmez), değilse .mp4.</summary>
-    public static string Uzanti(ProfilAyarlari a) => a.Uzanti;
+    public static string Uzanti(ProfilAyarlari a, SesSecimi? ses = null) =>
+        ses?.Tur == SesSecimTuru.Yok && a.Video.Kap == KapBicimi.Mp4 ? ".mp4" : a.Uzanti;
 
     private static List<string> Komut(
         ProfilAyarlari a,

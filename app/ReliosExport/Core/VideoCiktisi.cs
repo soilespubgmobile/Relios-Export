@@ -12,9 +12,34 @@ internal sealed class BoyutAsildi(long bayt) : IOException("Çıktı hedef boyut
 
 internal static class VideoCiktisi
 {
+    internal static bool HedefKayipsizCakisiyor(ProfilAyarlari a, MediaInfo? m) =>
+        a.Video.HedefMb > 0 && (a.Video.Kodlayici switch
+        {
+            VideoKodlayici.X264 => ArgsBuilder.X264KayipsizMi(a, m),
+            VideoKodlayici.Nvenc => a.Video.Nvenc.Kayipsiz,
+            VideoKodlayici.X265 or VideoKodlayici.HevcNvenc => a.Video.EtkinHevc.Mod == HevcModu.Kayipsiz,
+            _ => false
+        });
+
+    internal static void BitHizinaGec(VideoAyarlari v)
+    {
+        switch (v.Kodlayici)
+        {
+            case VideoKodlayici.X264: v.X264.Mod = X264Modu.IkiGecis; break;
+            case VideoKodlayici.Nvenc:
+                v.Nvenc.Ayar = "hq";
+                v.Nvenc.Mod = NvencModu.DegiskenBitHizi;
+                break;
+            case VideoKodlayici.X265:
+            case VideoKodlayici.HevcNvenc: v.EtkinHevc.Mod = HevcModu.BitHizi; break;
+        }
+    }
+
     public static int? Butce(ProfilAyarlari a, MediaInfo m, SesSecimi ses, double pay = 1)
     {
         if (a.Video.HedefMb == 0) return null;
+        if (HedefKayipsizCakisiyor(a, m))
+            throw new InvalidOperationException("Kayıpsız kodlama ile hedef boyut birlikte kullanılamaz. Boyut sınırını kaldır veya bit hızıyla kodla.");
         if (a.Video.Kodlayici == VideoKodlayici.Kopyala)
             throw new InvalidOperationException("Hedef boyut için bir video kodlayıcısı seç veya hedefi 0 yap.");
         if (m.DurationSeconds <= 0)
@@ -35,7 +60,6 @@ internal static class VideoCiktisi
         else if (a.Video.Kodlayici == VideoKodlayici.Nvenc)
         {
             var n = a.Video.Nvenc;
-            if (n.Kayipsiz) n.Ayar = "hq";
             n.Mod = NvencModu.DegiskenBitHizi;
             n.BitHizi = kbps;
             n.MaksBitHizi = kbps;

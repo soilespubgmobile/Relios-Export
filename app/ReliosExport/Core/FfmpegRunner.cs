@@ -769,7 +769,7 @@ public static class Exporter
         }
 
         Directory.CreateDirectory(outputFolder);
-        var uzanti = ArgsBuilder.Uzanti(a);
+        var uzanti = ArgsBuilder.Uzanti(a, ses);
         var output = OutputPathFor(input, outputFolder, profile, uzanti);
         var temp = YarimDosyaAdi(output, uzanti);
         var gecisKlasoru = Path.Combine(Path.GetTempPath(), "Relios Export", Guid.NewGuid().ToString("N"));

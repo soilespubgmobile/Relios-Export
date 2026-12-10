@@ -1258,29 +1258,29 @@ internal static partial class BirimKontrol
         var tt = Varsayilanlar.TikTokNvenc();
         var ses = ArgsBuilder.SesSec(tt.Ses, m, "YOK.mp4");
         // (34375 + 48000 × 16 × 2 / 1000) kb/s × 60 s = 269 332 500 bayt = 256,9 MB
-        Kontrol("TikTok NVENC ayarı 60 sn (CBR 34375 + WAV 16 bit 48 kHz stereo)", "tahmini 257 MB", BoyutTahmini.Hesapla(tt, m, ses)?.Metin ?? "yok");
+        Kontrol("TikTok NVENC ayarı 60 sn (CBR 34375 + WAV 16 bit 48 kHz stereo)", "tahmini 269 MB", BoyutTahmini.Hesapla(tt, m, ses)?.Metin ?? "yok");
         var ttVar = Varsayilanlar.TikTok();
         // (8000 + 128 FDK AAC) × 60 = 487 680 kbit + tampon payı 12000 × 0,9 = 10 800 kbit → 498 480 kbit
-        // = 62 310 000 bayt = 59,4 MB
-        Kontrol("TikTok varsayılanı 60 sn (CRF 24, en yüksek 8000, tampon 12000, AAC 128)", "en çok 59,4 MB",
+        // = 62 310 000 bayt = 62,3 MB
+        Kontrol("TikTok varsayılanı 60 sn (CRF 24, en yüksek 8000, tampon 12000, AAC 128)", "en çok 62,3 MB",
             BoyutTahmini.Hesapla(ttVar, m, ArgsBuilder.SesSec(ttVar.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
-        // 5 sn: (8000 + 128) × 5 + 10800 = 51 440 kbit = 6 430 000 bayt = 6,1 MB
-        Kontrol("TikTok varsayılanı 5 sn: tampon payı kısa videoda büyük", "en çok 6,1 MB",
+        // 5 sn: (8000 + 128) × 5 + 10800 = 51 440 kbit = 6 430 000 bayt = 6,4 MB
+        Kontrol("TikTok varsayılanı 5 sn: tampon payı kısa videoda büyük", "en çok 6,4 MB",
             BoyutTahmini.Hesapla(ttVar, m with { DurationSeconds = 5 }, ArgsBuilder.SesSec(ttVar.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
         var tt014 = Varsayilanlar.TikTok0140();
-        // 0.14.0–0.15.0: (6000 + 128) × 60 + 10 800 = 378 480 kbit = 47 310 000 bayt = 45,1 MB
-        Kontrol("0.14.0'ın TikTok varsayılanı 60 sn (en yüksek 6000, tampon 12000)", "en çok 45,1 MB",
+        // 0.14.0–0.15.0: (6000 + 128) × 60 + 10 800 = 378 480 kbit = 47 310 000 bayt = 47,3 MB
+        Kontrol("0.14.0'ın TikTok varsayılanı 60 sn (en yüksek 6000, tampon 12000)", "en çok 47,3 MB",
             BoyutTahmini.Hesapla(tt014, m, ArgsBuilder.SesSec(tt014.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
         var ttEski = Varsayilanlar.TikTok0110();
         Kontrol("0.11.0'ın TikTok varsayılanı (CRF 24, üst sınır yok): tahmin yapılmaz", "yok",
             BoyutTahmini.Hesapla(ttEski, m, ArgsBuilder.SesSec(ttEski.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
         var yt = Varsayilanlar.YouTube();
         // (34375 + 128 FDK AAC) × 60 = 2 070 180 kbit + tampon payı: 55000 kbit × 0,9 (x264 vbv-init varsayılanı)
-        // = 49 500 kbit → 2 119 680 kbit = 264 960 000 bayt = 252,7 MB
-        Kontrol("YouTube 60 sn (CRF 18, en yüksek 34375, tampon 55000, AAC 128)", "en çok 253 MB", BoyutTahmini.Hesapla(yt, m, ses)?.Metin ?? "yok");
+        // = 49 500 kbit → 2 119 680 kbit = 264 960 000 bayt = 265,0 MB
+        Kontrol("YouTube 60 sn (CRF 18, en yüksek 34375, tampon 55000, AAC 128)", "en çok 265 MB", BoyutTahmini.Hesapla(yt, m, ses)?.Metin ?? "yok");
         var kisa = m with { DurationSeconds = 5 };
-        // 5 sn: (34375 + 128) × 5 + 49500 = 222 015 kbit = 27 751 875 bayt = 26,5 MB
-        Kontrol("YouTube 5 sn: tampon payı kısa videoda büyük", "en çok 26,5 MB", BoyutTahmini.Hesapla(yt, kisa, ses)?.Metin ?? "yok");
+        // 5 sn: (34375 + 128) × 5 + 49500 = 222 015 kbit = 27 751 875 bayt = 27,8 MB
+        Kontrol("YouTube 5 sn: tampon payı kısa videoda büyük", "en çok 27,8 MB", BoyutTahmini.Hesapla(yt, kisa, ses)?.Metin ?? "yok");
         yt.Video.X264.VbvMaks = null;
         Kontrol("CRF, üst sınır yok: tahmin yapılmaz", "yok", BoyutTahmini.Hesapla(yt, m, ses)?.Metin ?? "yok");
         var cq = Varsayilanlar.TikTokNvenc();
@@ -1289,17 +1289,41 @@ internal static partial class BirimKontrol
         cq.Video.Nvenc.Tampon = 40000;
         // NVENC sabit kalite: tampon yok sayılır, kart seviyenin tamponunu kullanır. Kaynak H.264 değil → Main,
         // seviye otomatik → yeten en düşük: 30000 kb/s 4.0'ı (20000) aşar → 4.1, tamponu 62500 kbit.
-        // (30000 + 1536) × 60 + 62500 = 1 954 660 kbit = 244 332 500 bayt = 233,0 MB
-        Kontrol("NVENC sabit kalite, en yüksek 30000 (tampon 40000 yok sayılır)", "en çok 233 MB", BoyutTahmini.Hesapla(cq, m, ses)?.Metin ?? "yok");
+        // (30000 + 1536) × 60 + 62500 = 1 954 660 kbit = 244 332 500 bayt = 244,3 MB
+        Kontrol("NVENC sabit kalite, en yüksek 30000 (tampon 40000 yok sayılır)", "en çok 244 MB", BoyutTahmini.Hesapla(cq, m, ses)?.Metin ?? "yok");
         cq.Video.Nvenc.MaksBitHizi = null;
         Kontrol("NVENC sabit kalite, üst sınır yok: tahmin yapılmaz", "yok", BoyutTahmini.Hesapla(cq, m, ses)?.Metin ?? "yok");
         var sessiz = Varsayilanlar.TikTokNvenc();
         sessiz.Ses.Kaynak = SesKaynagi.Sessiz;
-        Kontrol("Sessiz (yalnızca video)", "tahmini 246 MB",
+        Kontrol("Sessiz (yalnızca video)", "tahmini 258 MB",
             BoyutTahmini.Hesapla(sessiz, m, ArgsBuilder.SesSec(sessiz.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
-        Kontrol("Biçim: 1,5 GB", "1,5 GB", BoyutTahmini.Yaz(1610612736));
-        Kontrol("Biçim: 12,3 MB", "12,3 MB", BoyutTahmini.Yaz(12897484));
-        Kontrol("Biçim: 850 KB", "850 KB", BoyutTahmini.Yaz(870400));
+        var hedef = Varsayilanlar.YouTube();
+        hedef.Video.HedefMb = 50;
+        Kontrol("Kesin dosya sınırı ondalık MB", "Hedef ≤ 50 MB", BoyutTahmini.Hesapla(hedef,m,ses)?.Metin ?? "");
+        foreach (var kod in new[] { VideoKodlayici.X264, VideoKodlayici.Nvenc, VideoKodlayici.X265, VideoKodlayici.HevcNvenc })
+        {
+            hedef.Video.Kodlayici = kod;
+            hedef.Video.X264.Profil = "high444";
+            hedef.Video.X264.Mod = X264Modu.SabitQp;
+            hedef.Video.X264.Qp = 0;
+            hedef.Video.Nvenc.Ayar = "lossless";
+            hedef.Video.EtkinHevc.Mod = HevcModu.Kayipsiz;
+            bool reddedildi = false;
+            try { VideoCiktisi.Butce(hedef, m, ses); }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("Kayıpsız")) { reddedildi = true; }
+            Kontrol(kod + " kayıpsız hedef boyut çakışması", "True", reddedildi.ToString());
+            VideoCiktisi.BitHizinaGec(hedef.Video);
+            Kontrol(kod + " açık onay sonrası bit hızı", "True", (VideoCiktisi.Butce(hedef, m, ses) > 0).ToString());
+        }
+        hedef.Video.Kap = KapBicimi.Mp4;
+        hedef.Ses.Kodlayici = SesKodlayici.Wav;
+        hedef.Ses.Kaynak = SesKaynagi.Sessiz;
+        Kontrol("Sessiz MP4, hatırlanan WAV", ".mp4", hedef.Uzanti);
+        hedef.Ses.Kaynak = SesKaynagi.VideonunSesi;
+        Kontrol("Ses izi olmayan kaynağın gerçek uzantısı", ".mp4", ArgsBuilder.Uzanti(hedef, SesSecimi.Yok));
+        Kontrol("Biçim: 1,5 GB", "1,5 GB", BoyutTahmini.Yaz(1500000000));
+        Kontrol("Biçim: 12,3 MB", "12,3 MB", BoyutTahmini.Yaz(12300000));
+        Kontrol("Biçim: 850 KB", "850 KB", BoyutTahmini.Yaz(850000));
     }
 
     private static void SesIzleri()
@@ -2249,7 +2273,7 @@ internal static partial class BirimKontrol
             Komut(cc, Kaynak(1080, 1920, 30, "Main", 40)).Son, " -level:v 4.1 ");
         Iceriyor("CapCut: kaynak 1080x1920 60 fps High@4.2: profil yine Main, seviye 4.2",
             Komut(cc, Kaynak(1080, 1920, 60, "High", 42)).Son, " -profile:v main -level:v 4.2 ");
-        Kontrol("CapCut: tahmini boyut (60 sn, sabit 34375 + AAC 192)", "tahmini 247 MB",
+        Kontrol("CapCut: tahmini boyut (60 sn, sabit 34375 + AAC 192)", "tahmini 259 MB",
             BoyutTahmini.Hesapla(cc, Kaynak(1080, 1920, 60, "High", 42) with { DurationSeconds = 60 },
                 ArgsBuilder.SesSec(cc.Ses, Kaynak(1080, 1920, 60, "High", 42), "KAYNAK.mp4"))?.Metin ?? "yok");
         var ccx = Bul("capcut");
@@ -2976,7 +3000,7 @@ internal static partial class BirimKontrol
         Kontrol("CRF + VBV, qpmax 20: en çok", "True", (BoyutTahmini.Hesapla(dusukQp, m, SesSecimi.Yok)?.Tur == TahminTuru.EnCok).ToString());
         var kucukTampon = Varsayilanlar.YouTube();
         kucukTampon.Video.X264.VbvTampon = 100;
-        Kontrol("Tampon bir kareden küçük (100 kb, 34375 / 30 fps): x264 bir kareye büyütür", "en çok 41,1 MB",
+        Kontrol("Tampon bir kareden küçük (100 kb, 34375 / 30 fps): x264 bir kareye büyütür", "en çok 43,1 MB",
             BoyutTahmini.Hesapla(kucukTampon, m, SesSecimi.Yok)?.Metin ?? "yok");
 
         // FDK VBR: tahmini boyutta FDK'nin kipin hedeflediği bit hızı (stereo VBR 5: 192, eskiden 224 sayılıyordu).
