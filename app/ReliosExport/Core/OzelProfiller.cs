@@ -18,6 +18,11 @@ public sealed partial class AppSettings
     [JsonIgnore]
     public Dictionary<string, OzelProfil> OzelProfiller { get; } = [];
 
+    // Ayarlar ve yarım kalan liste ayrı dosyalardır. Silme ile aynı kayıtta bu kimliği
+    // saklamak, eski kuyruk okunursa kullanıcının sildiği sekmenin yeniden oluşmasını önler.
+    [JsonPropertyName("silinen_kuyruk_profili"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SilinenKuyrukProfili { get; set; }
+
     [JsonPropertyName("ozel_profiller"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, OzelProfil>? OzelProfillerDosyada
     {
@@ -49,6 +54,20 @@ public sealed partial class AppSettings
         var p = new OzelProfil { Ad = ad, Temel = temel.Id, Ayarlar = ilk, Fabrika = new() { Ayarlar = ilk.Kopya(), Zaman = DateTimeOffset.Now } };
         OzelProfiller.Add(key, p);
         return Tanim(key, p);
+    }
+
+    public bool ProfiliSilmeyiDene(ExportProfile p, bool kuyrukta)
+    {
+        if (p.OzelId is not { } key || !OzelProfiller.Remove(key, out var silinen)) return false;
+        var eskiPlatform = Platform;
+        var eskiKuyrukProfili = SilinenKuyrukProfili;
+        if (Platform == key) Platform = p.Id.ToString();
+        if (kuyrukta) SilinenKuyrukProfili = key;
+        if (KaydetmeyiDene()) return true;
+        OzelProfiller.Add(key, silinen);
+        Platform = eskiPlatform;
+        SilinenKuyrukProfili = eskiKuyrukProfili;
+        return false;
     }
 
     public ProfilAyarlari ProfilAyari(ExportProfile p) =>

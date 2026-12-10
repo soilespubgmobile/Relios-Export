@@ -669,7 +669,8 @@ internal static class ArayuzTaramasi
             var pencere = await DiyalogAc<ProfilEklePenceresi>(w, ekle);
             Durumlu("＋ Profil ekle penceresi", pencere != null, "açıldı", "açılmadı");
             if (pencere is null) return;
-            var ad = "Arşiv " + Guid.NewGuid().ToString("N")[..6];
+            var ad = "Gece arşivi";
+            if (w.KontrolAyarDosyasi.TumProfiller().Any(p => p.DisplayName == ad)) ad += " " + Guid.NewGuid().ToString("N")[..6];
             pencere.Ad.Text = ad;
             pencere.Temel.SelectedItem = Profiles.YouTube;
             Bas(Mantiksal(pencere).OfType<Button>().Single(x => Equals(x.Content, "Profil oluştur")));
@@ -700,9 +701,69 @@ internal static class ArayuzTaramasi
             var okunan = AppSettings.Load();
             Esit2("Kişisel profil diskte seçili", profil.Kimlik, okunan.Platform);
             Esit2("Kişisel profilin fabrikası yeniden okunur", kayit, AyarDosyasi.Yaz(okunan.Fabrika(profil)));
+            bool hazirKorunuyor = Profiles.All.All(p => !okunan.ProfiliSilmeyiDene(p, false));
+            Esit2("Hazır profiller silinemez", true, hazirKorunuyor);
+            using (File.Open(Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Esit2("Ayar dosyasına yazılamazsa silme geri alınır", true, !okunan.ProfiliSilmeyiDene(profil, true)
+                    && okunan.OzelProfiller.ContainsKey(profil.Kimlik) && okunan.Platform == profil.Kimlik && okunan.SilinenKuyrukProfili != profil.Kimlik);
+            }
+            await SilmeOnayi(w, false);
+            Esit2("Vazgeçince kişisel profil diskte kalır", true, AppSettings.Load().OzelProfiller.ContainsKey(profil.Kimlik));
+
+            // İkinci açılışta önceki oturumdan kalan dosyalar henüz ekrana yüklenmemiştir.
+            var yol = Path.Combine(cikti, "silme-kuyrugu.json");
+            new KuyrukKaydi(1, profil.Kimlik, ad, profil.Id, w.KontrolAyarlari.Kopya(), cikti, [new(kaynak, null)]).Yaz(yol);
+            var ikinci = new MainWindow(yol) { Owner = w, Width = w.MinWidth, Height = w.MinHeight };
+            ikinci.Show();
+            try
+            {
+                await Bosta(ikinci);
+                await SilmeOnayi(ikinci, true);
+                Esit2("Seçili profil silinince temel profil seçilir", true, ikinci.RbYouTube.IsChecked);
+                Esit2("Bekleyen kuyruk silme sonrasında geri yüklenebilir", true, ikinci.KuyrukBildirimi.IsVisible);
+            }
+            finally { ikinci.Close(); }
+            var yeniden = new MainWindow(yol) { Owner = w };
+            yeniden.Show();
+            try
+            {
+                Bas(yeniden.KuyrukGeriYukle);
+                await Bosta(yeniden);
+                Esit2("Yeniden açılış ve geri yükleme silinmiş profili oluşturmaz", false, yeniden.KontrolAyarDosyasi.OzelProfiller.ContainsKey(profil.Kimlik)
+                    || yeniden.KontrolAyarDosyasi.TumProfiller().Any(t => t.DisplayName == ad));
+                Esit2("Kuyrukta kaynak ve temel profil ayarları korunur", true, yeniden.KontrolSatirlar.Single().Path == kaynak
+                    && yeniden.RbYouTube.IsChecked == true && AyarDosyasi.Yaz(yeniden.KontrolAyarlari) == once);
+            }
+            finally { yeniden.Close(); }
             w.RbYouTube.IsChecked = true;
             await Bosta(w);
+            w.KontrolAyarDosyasi.OnAyarlar.Add(new KayitliOnAyar { Ad = ad, Profil = profil.Id, OzelProfilAdi = ad, Ayarlar = w.KontrolAyarlari.Kopya() });
+            await SilmeOnayi(w, true);
+            Esit2("Başka sekmenin menüsünden silince seçili sekme korunur", true, w.RbYouTube.IsChecked);
+            var son = AppSettings.Load();
+            Esit2("Kişisel sekme kalkar ve ad verilmiş ön ayar kalır", true, !son.OzelProfiller.ContainsKey(profil.Kimlik)
+                && son.OnAyarlar.Any(o => o.OzelProfilAdi == ad && o.Ad == ad));
             Esit2("YouTube sekmesinin ayarları bağımsız", once, AyarDosyasi.Yaz(w.KontrolAyarlari));
+
+            async Task SilmeOnayi(MainWindow sahip, bool sil)
+            {
+                var sekme = sahip.ProfilSekmeleri.Children.OfType<RadioButton>().Single(t => Equals(t.Tag, profil));
+                sekme.BringIntoView();
+                sahip.UpdateLayout();
+                var dugme = Gorsel(sekme).OfType<Button>().Single();
+                Esit2("Hazır sekmelerde silme menüsü yok", false, Gorsel(sahip.RbYouTube).OfType<Button>().Any());
+                Bas(dugme);
+                await Bosta(sahip);
+                Esit2("Seçenekler doğru kişisel sekmeye bağlı", true, sahip.ProfilMenusu.IsOpen && sahip.ProfilMenusu.PlacementTarget == dugme);
+                if (sahip != w) KuyrukTaramasi.MenuluGoruntu(sahip, sahip.ProfilMenuIcerigi, Path.Combine(cikti, "profil-menusu.png"));
+                var dlg = await DiyalogAc<ConfirmDialog>(sahip, sahip.BtnProfiliSil)
+                    ?? throw new InvalidOperationException("Profil silme onayı açılmadı.");
+                Esit2("Silme onayında doğru ad ve güvenli varsayılan", true, dlg.TitleText.Text.Contains(ad) && dlg.BtnNo.IsDefault);
+                if (sahip != w) EkranGoruntusu.Pencere(dlg, Path.Combine(cikti, "profil-silme-onayi.png"));
+                Bas(sil ? dlg.BtnYes : dlg.BtnNo);
+                await Kapandi(sahip, dlg);
+            }
         }
 
         async Task VarsayilaniDene()

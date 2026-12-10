@@ -106,7 +106,8 @@ public partial class MainWindow
         try
         {
             var profiller = _settings.TumProfiller().ToList();
-            var p = profiller.FirstOrDefault(t => t.Kimlik == k.ProfilKimligi);
+            bool silinmis = _settings.SilinenKuyrukProfili == k.ProfilKimligi;
+            var p = silinmis ? Profiles.Get(k.Temel) : profiller.FirstOrDefault(t => t.Kimlik == k.ProfilKimligi);
             RadioButton sekme;
             if (p == null)
             {
@@ -119,9 +120,9 @@ public partial class MainWindow
             else if (p.OzelId != null)
                 sekme = ProfilSekmeleri.Children.OfType<RadioButton>().First(t => t.Tag is ExportProfile profil && profil.Kimlik == p.Kimlik);
             else
-                sekme = p.Id switch { ExportProfileId.YouTube => RbYouTube, ExportProfileId.Instagram => RbInstagram, _ => RbTikTok };
+                sekme = HazirSekme(p.Id);
             sekme.IsChecked = true;
-            _settings.OnAyariYukle(p, k.Ayarlar);
+            if (!silinmis) _settings.OnAyariYukle(p, k.Ayarlar);
             AyarlariBagla();
             _islenenKuyrukAyari = null;
             _settings.OutputFolder = _outputFolder = k.CiktiKlasoru;

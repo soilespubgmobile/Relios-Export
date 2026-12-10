@@ -2,6 +2,10 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.20.0 kişisel profili silme
+
+Kendi eklediğin sekmede **⋯ → Profili sil…** ile profil adını kontrol edip silmeyi onaylayabilirsin. Videolar ve ayrıca kaydettiğin ön ayarlar korunur. Seçili profili silince program onun temel aldığı hazır profile döner. Silinen profile bağlı yarım kalan liste de geri yüklendiğinde bu hazır profilin ayarlarını kullanır.
+
 ## 0.19.3 yarım kalan liste
 
 **Videolar → ⋯ → Yarım kalan listeyi hatırla** başlangıçta açıktır. Bekleyen dosyalar, elle seçilen sesler, profil ayarları ve çıktı klasörü yerel olarak saklanır. Uygulamayı yeniden açtığında **Geri yükle** listeyi getirir. Kodlama **Başlat** ile başlar. Yarım kodlanan video baştan alınır ve hazır durumuna geçmiş videolar geri yüklenmez.

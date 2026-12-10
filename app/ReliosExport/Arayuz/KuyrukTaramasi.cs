@@ -57,7 +57,7 @@ internal static class KuyrukTaramasi
             Bas(ikinci.KuyrukMenuDugmesi);
             EkranGoruntusu.Bekle(ikinci.Dispatcher);
             Dene(ikinci.KuyrukMenusu.IsOpen && ikinci.KuyrukMenuIcerigi.IsVisible, "liste seçenekleri görünür");
-            MenuluGoruntu(ikinci, Path.Combine(klasor, "kuyruk-menusu.png"));
+            MenuluGoruntu(ikinci, ikinci.KuyrukMenuIcerigi, Path.Combine(klasor, "kuyruk-menusu.png"));
             ikinci.KuyrukMenusu.IsOpen = false;
             ikinci.KontrolSatirlar[0].State = ItemState.Done;
         }
@@ -110,10 +110,9 @@ internal static class KuyrukTaramasi
     }
 
     // Popup ayrı bir Windows yüzeyi olduğundan iki gerçek WPF yüzeyini ekran konumlarıyla birlikte yakala.
-    private static void MenuluGoruntu(MainWindow w, string yol)
+    internal static void MenuluGoruntu(MainWindow w, FrameworkElement menu, string yol)
     {
         var kok = (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
-        var menu = w.KuyrukMenuIcerigi;
         Point kose = kok.PointFromScreen(menu.PointToScreen(new Point()));
         var cizim = new DrawingVisual();
         using (var dc = cizim.RenderOpen())
