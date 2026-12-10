@@ -6,7 +6,7 @@ namespace ReliosExport.Core;
 public sealed class OnKontrol
 {
     // Her başlatmada taze bir oturum açılır. Aynı kuyrukta aynı donanım bir kez denenir.
-    private readonly HashSet<(VideoKodlayici, bool)> _denenen = [];
+    private readonly HashSet<string> _denenen = [];
 
     internal async Task Calistir(string klasor, ProfilAyarlari a, MediaInfo m, SesSecimi ses,
         Action<string>? bilgi, Action<string>? not, CancellationToken ct)
@@ -25,7 +25,7 @@ public sealed class OnKontrol
 
         if (ses.Dosya is { } yol && await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, yol, ct) is null)
             throw new InvalidDataException("Harici dosyada okunabilir ses izi bulunamadı: " + yol);
-        if (a.Video.HedefMb > 0) VideoCiktisi.Butce(a.Kopya(), m, ses);
+        var hedefKbps = a.Video.HedefMb > 0 ? VideoCiktisi.Butce(a.Kopya(), m, ses) : null;
         if (BoyutTahmini.Hesapla(a, m, ses) is { } tahmin)
         {
             try
@@ -41,7 +41,8 @@ public sealed class OnKontrol
         }
 
         var v = a.Video;
-        var anahtar = (v.Kodlayici, v.Hevc && v.Hevc10Bit);
+        var secenekler = v.Hevc ? HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, m), hedefKbps) : null;
+        var anahtar = secenekler == null ? v.Kodlayici.ToString() : ArgsBuilder.KomutMetni(secenekler);
         if (v.Kodlayici == VideoKodlayici.Kopyala || _denenen.Contains(anahtar)) return;
         bilgi?.Invoke("Ön kontrol · " + v.KodlayiciOzeti);
         if (!v.Hevc)
@@ -58,9 +59,8 @@ public sealed class OnKontrol
             {
                 await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-f", "lavfi", "-i", "color=s=256x256:r=25",
                     "-frames:v", "1", "-c:v", "rawvideo", "-pix_fmt", v.Hevc10Bit ? "yuv420p10le" : "yuv420p", "-f", "nut", ornek], 0, null, ct);
-                bool gpu = v.Kodlayici == VideoKodlayici.HevcNvenc;
                 await FfmpegRunner.RunAsync(["-hide_banner", "-nostdin", "-y", "-f", "nut", "-i", ornek, "-frames:v", "1",
-                    "-c:v", gpu ? "hevc_nvenc" : "libx265", "-pix_fmt", v.Hevc10Bit ? (gpu ? "p010le" : "yuv420p10le") : "yuv420p",
+                    .. secenekler!,
                     "-movflags", "empty_moov+frag_keyframe", "-f", "mp4", "NUL"], 0, null, ct, motor: motor);
             }
             finally { if (File.Exists(ornek)) File.Delete(ornek); }

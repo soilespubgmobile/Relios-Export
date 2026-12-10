@@ -411,13 +411,15 @@
 
                                     <StackPanel Visibility="{Binding Video.Hevc, Converter={StaticResource DogruysaGorunur}}">
                                         <DockPanel Style="{StaticResource FormSatiri}">
-                                            <TextBlock Text="Bit derinliği" Width="130" Style="{StaticResource AlanEtiketi}"/>
-                                            <CheckBox Content="10 bit (Main 10)" IsChecked="{Binding Video.Hevc10Bit}" ToolTip="Kapalıyken 8 bit (Main)"/>
+                                            <TextBlock Text="Profil" Width="130" Style="{StaticResource AlanEtiketi}"/>
+                                            <CheckBox Content="10 bit (Main 10)" IsChecked="{Binding Video.EtkinHevc.OnBit}" ToolTip="Kapalıyken 8 bit (Main)"/>
                                         </DockPanel>
-                                        <DockPanel Style="{StaticResource FormSatiri}">
+                                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Video.EtkinHevc.Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite}">
                                             <TextBlock Text="Kalite (0–51)" Width="130" Style="{StaticResource AlanEtiketi}"/>
-                                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Video.HevcKalite, Converter={StaticResource Sayi}}" ToolTip="Düşük değer daha yüksek kalite. Hedef boyut açıkken bit hızı kullanılır."/>
+                                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Video.EtkinHevc.Kalite, Converter={StaticResource Sayi}}" ToolTip="Hedef boyut açıkken bit hızı dosya boyutuna göre hesaplanır."/>
                                         </DockPanel>
+                                        <Button x:Name="BtnHevcAyrintili" Content="Tüm HEVC ayarları…" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0"
+                                                HorizontalAlignment="Left" Margin="130,2,0,10" Click="OnHevcAyrintili"/>
                                     </StackPanel>
                                     <TextBlock Text="Görüntü doğrudan kopyalanır. Çözünürlük, kare hızı ve renk kaynaktan gelir." TextWrapping="Wrap"
                                                Foreground="{StaticResource TextSecondary}" Visibility="{Binding Video.Kodlayici, Converter={StaticResource Gorunur}, ConverterParameter=Kopyala}"/>

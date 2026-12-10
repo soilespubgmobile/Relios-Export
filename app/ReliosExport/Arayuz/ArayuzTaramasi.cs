@@ -510,6 +510,32 @@ internal static class ArayuzTaramasi
             }
         }
 
+        foreach (var kod in new[] { VideoKodlayici.X265, VideoKodlayici.HevcNvenc })
+        {
+            var a = Ozel(Varsayilanlar.TikTok());
+            a.Video.Kodlayici = kod;
+            await BaglamaGec(ExportProfileId.TikTok, a);
+            foreach (bool kaydet in new[] { false, true })
+            {
+                var dlg = await DiyalogAc<HevcPenceresi>(w, w.BtnHevcAyrintili);
+                Durumlu($"{kod} ayrıntılı ayar penceresi", dlg != null, "açıldı", "açılmadı");
+                if (dlg == null) break;
+                var panel = kod == VideoKodlayici.X265 ? dlg.X265Ana : dlg.HevcNvencAna;
+                var liste = Denetimler(panel, kod.ToString());
+                var preset = liste.Select(d => d.Oge).OfType<ComboBox>().First(c =>
+                    c.GetBindingExpression(Selector.SelectedValueProperty)?.ParentBinding.Path.Path == "OnAyar");
+                string yeni = kod == VideoKodlayici.X265 ? "slow" : "p7";
+                preset.SelectedValue = yeni;
+                await Bosta(dlg);
+                Durumlu($"{kod} seçilen hız komut önizlemesinde", dlg.KomutKutusu.Text.Contains("-preset " + yeni),
+                    yeni, dlg.KomutKutusu.Text);
+                Bas(Dugme(dlg, kaydet ? "Tamam" : "Vazgeç"));
+                await Kapandi(w, dlg);
+                Esit2($"{kod} {(kaydet ? "Tamam" : "Vazgeç")} hız ayarı", kaydet ? yeni : kod == VideoKodlayici.X265 ? "medium" : "p5",
+                    w.KontrolAyarlari.Video.EtkinHevc.OnAyar);
+            }
+        }
+
         Bolum("Ana panel · denenmeyen denetim kalmadı mı");
         foreach (var d in anaDenetimler.Where(x => !denenen.Contains(x.Anahtar)))
         {
@@ -710,7 +736,7 @@ internal static class ArayuzTaramasi
             var hepsi = AyarFarklari.BulMetinden(degismis.ToJsonString(), AyarDosyasi.Yaz(Varsayilanlar.TikTok()));
             Esit2("Bütün ayarlar değişince: arayüzde adı olmayan ayar", "yok",
                 hepsi.Where(f => !AyarFarklari.AdiVar(f.Yol) || f.Ad == f.Yol).Select(f => f.Yol).DefaultIfEmpty("yok").Aggregate((x, y) => x + ", " + y));
-            Esit2("Bütün ayarlar değişince: farklı ayar sayısı (video 13 + x264 65 + NVENC 23 + ses 14 + FDK 11 + anahtar kare 6)", 132, hepsi.Count);
+            Esit2("Bütün ayarlar değişince: farklı ayar sayısı", 178, hepsi.Count);
             Esit2("Sürüm fark sayılmaz", false, hepsi.Any(f => f.Yol == "Surum"));
             foreach (var (ad, x, y) in new[]
                      {

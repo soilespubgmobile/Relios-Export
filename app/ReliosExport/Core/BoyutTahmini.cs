@@ -24,7 +24,7 @@ public static class BoyutTahmini
     public static BoyutTahmin? Hesapla(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
     {
         if (a.Video.HedefMb > 0) return new BoyutTahmin(a.Video.HedefMb * 1000000L, TahminTuru.EnCok);
-        if (a.Video.Hevc || a.Video.Kodlayici == VideoKodlayici.Kopyala) return null;
+        if (a.Video.Kodlayici == VideoKodlayici.Kopyala) return null;
         if (m.DurationSeconds <= 0 || VideoBitHizi(a, m) is not { } video)
         {
             return null;
@@ -66,6 +66,11 @@ public static class BoyutTahmini
     public static (double Kbps, TahminTuru Tur)? VideoBitHizi(ProfilAyarlari a, MediaInfo? m = null)
     {
         var v = a.Video;
+        if (v.Hevc)
+        {
+            return v.EtkinHevc.Mod is HevcModu.BitHizi or HevcModu.IkiGecis or HevcModu.Cbr
+                ? (v.EtkinHevc.BitHizi, TahminTuru.Yaklasik) : null;
+        }
         if (v.Kodlayici == VideoKodlayici.Nvenc)
         {
             var n = v.Nvenc;

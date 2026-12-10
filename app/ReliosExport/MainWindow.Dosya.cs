@@ -106,11 +106,17 @@ public partial class MainWindow
             bool gpu = v.Kodlayici is VideoKodlayici.Nvenc or VideoKodlayici.HevcNvenc;
             v.Kodlayici = m.VideoCodec == "hevc" ? (gpu ? VideoKodlayici.HevcNvenc : VideoKodlayici.X265)
                 : (gpu ? VideoKodlayici.Nvenc : VideoKodlayici.X264);
-            v.Hevc10Bit = m.PikselBicimi?.Contains("10") == true;
+            if (v.Hevc) v.Hevc10Bit = m.PikselBicimi?.Contains("10") == true;
             alanlar.Add(v.KodlayiciOzeti);
-            if (!v.Hevc && m.VideoKbps is { } k)
+            if (m.VideoKbps is { } k && k > 0)
             {
-                if (gpu) { v.Nvenc.Mod = NvencModu.DegiskenBitHizi; v.Nvenc.BitHizi = k; v.Nvenc.MaksBitHizi = null; }
+                if (v.Hevc)
+                {
+                    v.EtkinHevc.Mod = HevcModu.BitHizi;
+                    v.EtkinHevc.BitHizi = k;
+                    v.EtkinHevc.MaksBitHizi = v.EtkinHevc.Tampon = null;
+                }
+                else if (gpu) { v.Nvenc.Mod = NvencModu.DegiskenBitHizi; v.Nvenc.BitHizi = k; v.Nvenc.MaksBitHizi = null; }
                 else { v.X264.Mod = X264Modu.OrtalamaBitHizi; v.X264.BitHizi = k; v.X264.VbvMaks = v.X264.VbvTampon = null; }
                 alanlar.Add($"Video ortalaması {k} kb/s");
             }

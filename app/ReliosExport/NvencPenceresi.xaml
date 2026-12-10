@@ -138,6 +138,8 @@
             <TabItem Header="Gelişmiş">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <StackPanel Margin="2,0,8,0">
+                        <CheckBox Content="GOP bit hızını dengele (strict GOP)" IsChecked="{Binding SikiGop}" Margin="0,4,0,8"
+                                  ToolTip="CBR ve VBR modunda ardışık GOP grupları arasındaki bit hızı farkını azaltır."/>
                         <CheckBox Content="Kaynağı da ekran kartıyla çöz (NVDEC)" IsChecked="{Binding GpuCozme}" Margin="0,0,0,6"/>
                         <TextBlock Style="{StaticResource Ipucu}" Margin="0,0,0,12"
                                    Text="Çözme hızlanır; filtreler (kırpma, ölçekleme, renk) yine işlemcide yapılır. Çözülen kareler önce kaynağın kendi piksel biçimine kayıpsız çevrilir; kalite değişmez. Ekran kartının çözemediği kaynağı (ör. ProRes) işlemci çözer."/>

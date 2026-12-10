@@ -127,6 +127,8 @@ public sealed class VideoAyarlari : Gozlenebilir
 
     public VideoAyarlari()
     {
+        Izle(_x265);
+        Izle(_hevcNvenc);
         Izle(_x264);
         Izle(_nvenc);
     }
@@ -150,11 +152,28 @@ public sealed class VideoAyarlari : Gozlenebilir
     /// <summary>Hedef kare hızı, kesir olarak (ör. 30000/1001).</summary>
     public string KareHizi { get => _kareHizi; set => Set(ref _kareHizi, value); }
 
-    private bool _hevc10Bit;
-    private int _hevcKalite = 23;
+    private X265Ayarlari _x265 = new();
+    private HevcNvencAyarlari _hevcNvenc = new();
+    private bool _x265Okundu;
+    private bool _hevcNvencOkundu;
     private int _hedefMb;
-    public bool Hevc10Bit { get => _hevc10Bit; set => Set(ref _hevc10Bit, value); }
-    public int HevcKalite { get => _hevcKalite; set => Set(ref _hevcKalite, Math.Clamp(value, 0, 51)); }
+    [JsonPropertyOrder(2)]
+    public X265Ayarlari X265 { get => _x265; set { _x265Okundu = true; Bagla(ref _x265, value ?? new()); } }
+    [JsonPropertyOrder(2)]
+    public HevcNvencAyarlari HevcNvenc { get => _hevcNvenc; set { _hevcNvencOkundu = true; Bagla(ref _hevcNvenc, value ?? new()); } }
+
+    [JsonIgnore]
+    public HevcAyarlari EtkinHevc => Kodlayici == VideoKodlayici.HevcNvenc ? HevcNvenc : X265;
+    [JsonIgnore]
+    public bool Hevc10Bit { get => EtkinHevc.OnBit; set => EtkinHevc.OnBit = value; }
+    [JsonIgnore]
+    public int HevcKalite { get => EtkinHevc.Kalite; set => EtkinHevc.Kalite = value; }
+
+    // 0.18.0 iki motora ortak derinlik ve kalite yazıyordu. Yeni kayıtlar ayrıca iki bağımsız ayar içerir.
+    [JsonPropertyName("Hevc10Bit"), JsonPropertyOrder(-2)]
+    public bool OrtakOnBit { get => Hevc10Bit; set { if (!_x265Okundu) X265.OnBit = value; if (!_hevcNvencOkundu) HevcNvenc.OnBit = value; } }
+    [JsonPropertyName("HevcKalite"), JsonPropertyOrder(-2)]
+    public int OrtakKalite { get => HevcKalite; set { if (!_x265Okundu) X265.Kalite = value; if (!_hevcNvencOkundu) HevcNvenc.Kalite = value; } }
     public int HedefMb { get => _hedefMb; set => Set(ref _hedefMb, Math.Clamp(value, 0, 1000000)); }
     [JsonIgnore]
     public bool Hevc => Kodlayici is VideoKodlayici.X265 or VideoKodlayici.HevcNvenc;
@@ -257,14 +276,14 @@ public sealed class VideoAyarlari : Gozlenebilir
         VideoKodlayici.X264 => X264.Ozet,
         VideoKodlayici.Nvenc => Nvenc.Ozet,
         VideoKodlayici.Kopyala => "Görüntüyü kopyala",
-        _ => $"HEVC · {(Kodlayici == VideoKodlayici.X265 ? "x265 CPU" : "NVIDIA NVENC")} · {(Hevc10Bit ? 10 : 8)} bit · kalite {HevcKalite}",
+        _ => $"HEVC · {(Kodlayici == VideoKodlayici.X265 ? "x265 CPU" : "NVIDIA NVENC")} · {(Hevc10Bit ? 10 : 8)} bit · {EtkinHevc.Ozet}",
     }) + (HedefMb > 0 ? $" · hedef {HedefMb} MB" : "");
 
     [JsonIgnore]
     public override string Ozet => $"{CozunurlukOzeti} · {KareHiziOzeti}";
 
     protected override IEnumerable<string> EkBildirimler(string? name) =>
-        [nameof(Hevc), nameof(CozunurlukOzeti), nameof(KareHiziOzeti), nameof(KodlayiciOzeti), nameof(BoyutSecimi), nameof(KareHiziSecimi)];
+        [nameof(Hevc), nameof(EtkinHevc), nameof(Hevc10Bit), nameof(HevcKalite), nameof(CozunurlukOzeti), nameof(KareHiziOzeti), nameof(KodlayiciOzeti), nameof(BoyutSecimi), nameof(KareHiziSecimi)];
 
     public static string OranMetni(OranUyumu o) => o switch
     {
@@ -319,6 +338,7 @@ public sealed class X264Ayarlari : Gozlenebilir
     private string? _bPiramit;
     private int? _ileriBakis;
     private int? _dilim;
+    private int? _dilimBayt;
     private bool _deblock = true;
     private int? _deblockAlfa;
     private int? _deblockBeta;
@@ -418,6 +438,8 @@ public sealed class X264Ayarlari : Gozlenebilir
     public string? BPiramit { get => _bPiramit; set => Set(ref _bPiramit, Bos(value)); }
 
     public int? IleriBakis { get => _ileriBakis; set => Set(ref _ileriBakis, value); }
+
+    public int? DilimBayt { get => _dilimBayt; set => Set(ref _dilimBayt, value is > 0 ? value : null); }
 
     public int? Dilim { get => _dilim; set => Set(ref _dilim, value); }
 
@@ -597,6 +619,9 @@ public sealed class NvencAyarlari : Gozlenebilir
     /// önden bakış kutusu boşken de kart B-kareleri uyarlıyordu (73 B-kare, hızlı yerlerde PPPP); "-b_adapt 0" ile 90
     /// B-kare, her GOP IPBPB…BPP (önden bakış boşken de 16'yken de).
     /// </summary>
+    private bool _sikiGop;
+    public bool SikiGop { get => _sikiGop; set => Set(ref _sikiGop, value); }
+
     public bool UyarlamaliB { get => _uyarlamaliB; set => Set(ref _uyarlamaliB, value); }
 
     public int? Ref { get => _ref; set => Set(ref _ref, value); }

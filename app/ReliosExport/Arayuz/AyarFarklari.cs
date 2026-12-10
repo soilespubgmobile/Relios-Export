@@ -55,6 +55,56 @@ public static class AyarFarklari
             ["Video.HedefMb"] = new("Hedef boyut (MB)"),
             ["Video.Kap"] = new("Dosya biçimi", Secenekler.Kaplar),
 
+            ["Video.X265.Mod"] = new("x265 · Kodlama modu"),
+            ["Video.X265.OnAyar"] = new("x265 · Hız ayarı (preset)"),
+            ["Video.X265.Ayar"] = new("x265 · İçerik ayarı (tune)"),
+            ["Video.X265.OnBit"] = new("x265 · 10 bit (Main 10)"),
+            ["Video.X265.Kalite"] = new("x265 · Kalite (CRF / CQ)"),
+            ["Video.X265.Qp"] = new("x265 · Sabit QP"),
+            ["Video.X265.BitHizi"] = new("x265 · Hedef bit hızı (kb/s)"),
+            ["Video.X265.MaksBitHizi"] = new("x265 · En yüksek bit hızı (kb/s)"),
+            ["Video.X265.Tampon"] = new("x265 · VBV tamponu (kbit)"),
+            ["Video.X265.BKare"] = new("x265 · Ardışık B-kare"),
+            ["Video.X265.IleriBakis"] = new("x265 · İleri bakış (kare)"),
+            ["Video.X265.Referans"] = new("x265 · Referans kare"),
+            ["Video.X265.Hareket"] = new("x265 · Hareket arama yöntemi"),
+            ["Video.X265.AltPiksel"] = new("x265 · Alt piksel inceltme (subme)"),
+            ["Video.X265.AramaAraligi"] = new("x265 · Hareket aralığı (merange)"),
+            ["Video.X265.Rd"] = new("x265 · Hareket ve kalite analizi (RD)"),
+            ["Video.X265.AqModu"] = new("x265 · Uyarlamalı niceleme (AQ modu)"),
+            ["Video.X265.AqGucu"] = new("x265 · AQ gücü"),
+            ["Video.X265.PsyRd"] = new("x265 · Psy-RD"),
+            ["Video.X265.PsyRdoq"] = new("x265 · Psy-RDOQ"),
+            ["Video.X265.Rdoq"] = new("x265 · RDOQ seviyesi"),
+            ["Video.X265.Sao"] = new("x265 · Örnek uyarlamalı ofset (SAO)"),
+            ["Video.X265.CuTree"] = new("x265 · CU-tree"),
+            ["Video.X265.Wpp"] = new("x265 · Wavefront paralelleştirme"),
+            ["Video.X265.IsParcacigi"] = new("x265 · Kare iş parçacığı"),
+            ["Video.X265.Ctu"] = new("x265 · Kodlama ağacı birimi (CTU)"),
+            ["Video.HevcNvenc.Mod"] = new("HEVC NVENC · Kodlama modu"),
+            ["Video.HevcNvenc.OnAyar"] = new("HEVC NVENC · Hız ayarı (preset)"),
+            ["Video.HevcNvenc.Ayar"] = new("HEVC NVENC · İçerik ayarı (tune)"),
+            ["Video.HevcNvenc.OnBit"] = new("HEVC NVENC · 10 bit (Main 10)"),
+            ["Video.HevcNvenc.Kalite"] = new("HEVC NVENC · Kalite (CRF / CQ)"),
+            ["Video.HevcNvenc.Qp"] = new("HEVC NVENC · Sabit QP"),
+            ["Video.HevcNvenc.BitHizi"] = new("HEVC NVENC · Hedef bit hızı (kb/s)"),
+            ["Video.HevcNvenc.MaksBitHizi"] = new("HEVC NVENC · En yüksek bit hızı (kb/s)"),
+            ["Video.HevcNvenc.Tampon"] = new("HEVC NVENC · VBV tamponu (kbit)"),
+            ["Video.HevcNvenc.BKare"] = new("HEVC NVENC · Ardışık B-kare"),
+            ["Video.HevcNvenc.IleriBakis"] = new("HEVC NVENC · İleri bakış (kare)"),
+            ["Video.HevcNvenc.CokGecis"] = new("HEVC NVENC · Çok geçişli analiz"),
+            ["Video.HevcNvenc.UzamsalAq"] = new("HEVC NVENC · Uzamsal AQ"),
+            ["Video.HevcNvenc.ZamansalAq"] = new("HEVC NVENC · Zamansal AQ"),
+            ["Video.HevcNvenc.AqGucu"] = new("HEVC NVENC · Uzamsal AQ gücü"),
+            ["Video.HevcNvenc.BRef"] = new("HEVC NVENC · B-kare referans modu"),
+            ["Video.HevcNvenc.UyarlamaliB"] = new("HEVC NVENC · Uyarlamalı B-kare"),
+            ["Video.HevcNvenc.Duzey"] = new("HEVC NVENC · HEVC seviyesi"),
+            ["Video.HevcNvenc.Katman"] = new("HEVC NVENC · HEVC katmanı (tier)"),
+            ["Video.HevcNvenc.SikiGop"] = new("HEVC NVENC · GOP bit hızını dengele"),
+
+            ["Video.X264.DilimBayt"] = new("x264 · En büyük dilim (bayt)"),
+            ["Video.Nvenc.SikiGop"] = new("NVENC · GOP bit hızını dengele"),
+
             // Ses
             ["Ses.Kaynak"] = new("Ses · Kaynak", Secenekler.SesKaynaklari),
             ["Ses.Gecikme"] = new("Ses · Gecikme (ms)"),
@@ -226,7 +276,8 @@ public static class AyarFarklari
             foreach (var ad in adlar)
             {
                 // Ayar dosyasının biçim sürümü ayar değildir.
-                if (yol.Length == 0 && ad == nameof(ProfilAyarlari.Surum))
+                if ((yol.Length == 0 && ad == nameof(ProfilAyarlari.Surum)) ||
+                    (yol == "Video" && ad is ("Hevc10Bit" or "HevcKalite") && oa.ContainsKey("X265") && ob.ContainsKey("X265")))
                 {
                     continue;
                 }

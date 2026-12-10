@@ -47,6 +47,33 @@ internal static class VideoCiktisi
     public static async Task HevcYaz(ProfilAyarlari a, MediaInfo m, string input, string output, int? kbps,
         string motor, IProgress<double>? progress, CancellationToken ct)
     {
+        bool ikiGecis = a.Video.Kodlayici == VideoKodlayici.X265 && a.Video.X265.Mod == HevcModu.IkiGecis;
+        var secenekler = HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, m), kbps);
+        // output her denemeye özgü geçici klasördedir. İstatistik ve cutree dosyaları da onunla silinir.
+        var istatistik = Path.Combine(Path.GetDirectoryName(output)!, "x265.stats");
+        int toplam = ikiGecis ? 2 : 1;
+        for (int gecis = 1; gecis <= toplam; gecis++)
+        {
+            List<string> args = ["-hide_banner", "-nostdin", "-y", "-f", "nut",
+                // NUT ham karelerin renk uzayını taşımayabilir. Kareler zaten ana motorda BT.709'a çevrildi.
+                "-colorspace", "bt709", "-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709",
+                "-i", "pipe:0", "-map", "0:v:0",
+                "-an", "-map_metadata", "-1", "-map_chapters", "-1", "-fps_mode", "passthrough", "-enc_time_base", "demux", .. secenekler];
+            if (ikiGecis)
+                args.AddRange(["-pass", gecis.ToString(CultureInfo.InvariantCulture), "-x265-stats", istatistik]);
+            if (gecis < toplam)
+                args.AddRange(["-movflags", "empty_moov+frag_keyframe", "-f", "mp4", "-progress", "pipe:1", "NUL"]);
+            else
+                args.AddRange(["-tag:v", "hvc1", "-progress", "pipe:1", output]);
+            int biten = gecis - 1;
+            var ilerleme = toplam == 1 || progress == null ? progress : new Progress<double>(p => progress.Report((biten + p) / toplam));
+            await HevcGecisi(a, m, input, args, motor, ilerleme, ct);
+        }
+    }
+
+    private static async Task HevcGecisi(ProfilAyarlari a, MediaInfo m, string input, List<string> args,
+        string motor, IProgress<double>? progress, CancellationToken ct)
+    {
         var psi = new ProcessStartInfo(Tools.Ffmpeg)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -60,7 +87,7 @@ internal static class VideoCiktisi
         var hata = kaynak.StandardError.ReadToEndAsync();
         try
         {
-            await FfmpegRunner.RunAsync(Hevc(a, m, output, kbps), m.DurationSeconds, progress, ct,
+            await FfmpegRunner.RunAsync(args, m.DurationSeconds, progress, ct,
                 toplamKare: Exporter.ToplamKare(m, a), motor: motor, girdi: kaynak.StandardOutput.BaseStream);
             await kaynak.WaitForExitAsync(ct);
             if (kaynak.ExitCode != 0) throw new FfmpegHatasi("HEVC için kaynak görüntü okunamadı. " + await hata, await hata);
@@ -71,34 +98,6 @@ internal static class VideoCiktisi
             await kaynak.WaitForExitAsync();
             await hata;
         }
-    }
-
-    private static List<string> Hevc(ProfilAyarlari a, MediaInfo m, string output, int? kbps)
-    {
-        var v = a.Video;
-        bool gpu = v.Kodlayici == VideoKodlayici.HevcNvenc;
-        string kalite = v.HevcKalite.ToString(CultureInfo.InvariantCulture);
-        List<string> args = ["-hide_banner", "-nostdin", "-y", "-f", "nut", "-i", "pipe:0",
-            "-map", "0:v:0", "-an", "-map_metadata", "-1", "-map_chapters", "-1", "-fps_mode", "passthrough", "-enc_time_base", "demux",
-            "-c:v", gpu ? "hevc_nvenc" : "libx265", "-preset", gpu ? "p5" : "medium",
-            "-profile:v", v.Hevc10Bit ? "main10" : "main", "-pix_fmt", v.Hevc10Bit ? (gpu ? "p010le" : "yuv420p10le") : "yuv420p"];
-        if (kbps is { } k)
-        {
-            if (gpu) args.AddRange(["-rc", "vbr"]);
-            args.AddRange(["-b:v", $"{k}k", "-maxrate", $"{k}k", "-bufsize", $"{k}k"]);
-        }
-        else if (gpu && v.HevcKalite == 0)
-            args.AddRange(["-rc", "constqp", "-qp", "0"]);
-        else if (gpu)
-            args.AddRange(["-rc", "vbr", "-cq", kalite, "-b:v", "0"]);
-        else
-            args.AddRange(["-crf", kalite]);
-        var (g, min) = AnahtarKareHesabi.Aralik(a.AnahtarKare, ArgsBuilder.CiktiKareHizi(a, m));
-        if (g is > 0) args.AddRange(["-g", g.Value.ToString(CultureInfo.InvariantCulture)]);
-        if (!gpu && min is > 0) args.AddRange(["-keyint_min", min.Value.ToString(CultureInfo.InvariantCulture)]);
-        args.AddRange(["-colorspace", "bt709", "-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709",
-            "-tag:v", "hvc1", "-progress", "pipe:1", output]);
-        return args;
     }
 
     public static async Task<string> Dogrula(string file, ProfilAyarlari a, MediaInfo kaynak, SesSecimi ses, CancellationToken ct)

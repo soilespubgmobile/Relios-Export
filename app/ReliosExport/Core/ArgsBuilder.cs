@@ -685,8 +685,11 @@ public static class ArgsBuilder
 
         Ekle("me", x.Me);
         Ekle("subme", x.AltPiksel);
-        if (x.PsyRd is { } rd && x.PsyTrellis is { } pt)
+        if (x.PsyRd.HasValue || x.PsyTrellis.HasValue)
         {
+            // x264 bu ikiliyi birlikte alır. Boş bırakılan taraf seçili tune değerini korur.
+            double rd = x.PsyRd ?? (x.Ayar switch { "animation" => 0.4, "stillimage" => 2, _ => 1 });
+            double pt = x.PsyTrellis ?? (x.Ayar switch { "film" => 0.15, "grain" => 0.25, "stillimage" => 0.7, _ => 0 });
             p.Add($"psy-rd={Iki(rd)},{Iki(pt)}");
         }
 
@@ -768,6 +771,7 @@ public static class ArgsBuilder
         }
 
         Ekle("slices", x.Dilim);
+        Ekle("slice-max-size", x.DilimBayt);
         if (!x.Cabac)
         {
             Ekle("cabac", false);
@@ -1599,6 +1603,8 @@ public static class ArgsBuilder
         // Kayıpsızda uyarlamalı niceleme yoktur: kart açılmaz ("Adaptive quantization is not supported with lossless
         // encoding"; kullanıcının kartında denendi). QP her yerde 0 olduğundan AQ'nun değiştireceği bir şey de yoktur.
         var uzamsalAq = n.UzamsalAq && !n.Kayipsiz;
+        if (n.SikiGop && !n.Kayipsiz && n.Mod is NvencModu.DegiskenBitHizi or NvencModu.Cbr)
+            args.AddRange(["-strict_gop", "1"]);
         args.AddRange(["-spatial-aq", uzamsalAq ? "1" : "0"]);
         if (uzamsalAq)
         {

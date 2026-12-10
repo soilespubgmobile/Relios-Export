@@ -1,0 +1,214 @@
+<Window x:Class="ReliosExport.HevcPenceresi"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:a="clr-namespace:ReliosExport.Arayuz"
+        Title="HEVC ayarları"
+        Width="680" Height="660" MinWidth="560" MinHeight="420"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgSurface}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="{StaticResource UiFont}"
+        FontSize="13"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True">
+
+    <DockPanel Margin="18,16,18,14">
+
+        <!-- Alt düğmeler -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <Button Content="Tümünü hız ayarına bırak" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="OnOnAyaraBirak"
+                    ToolTip="Ana sekme dışındaki bütün değerler boşaltılır; hız ayarı (preset) belirler."/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Vazgeç" Style="{StaticResource SecondaryButton}" MinWidth="96" IsCancel="True"/>
+                <Button Content="Tamam" Style="{StaticResource PrimaryButton}" MinWidth="96" Margin="8,0,0,0" IsDefault="True" Click="OnTamam"/>
+            </StackPanel>
+        </Grid>
+
+        <TabControl x:Name="Sekmeler">
+
+            <TabItem Header="Ana">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="2,0,8,0">
+                    <StackPanel x:Name="X265Ana">
+                        <TextBlock x:Name="X265Butce" Style="{StaticResource Ipucu}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Kodlama modu" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.X265Modlari}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Mod}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Hız ayarı (preset)" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.X264OnAyarlar}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding OnAyar}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="İçerik ayarı (tune)" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.X265Tune}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Ayar}"/>
+                        </DockPanel>
+                        <CheckBox Margin="220,3,0,6" Content="10 bit (Main 10)" IsChecked="{Binding OnBit}"/>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite}">
+                            <TextBlock Text="Kalite (CRF / CQ)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Kalite, Converter={StaticResource Sayi}}" ToolTip="0–51"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=SabitQp}">
+                            <TextBlock Text="Sabit QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Qp, Converter={StaticResource Sayi}}" ToolTip="0–51"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=BitHizi|IkiGecis|Cbr}">
+                            <TextBlock Text="Hedef bit hızı (kb/s)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding BitHizi, Converter={StaticResource Sayi}}" ToolTip="1–1000000"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|BitHizi|IkiGecis}">
+                            <TextBlock Text="En yüksek bit hızı (kb/s)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding MaksBitHizi, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 1–1000000"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|BitHizi|IkiGecis|Cbr}">
+                            <TextBlock Text="VBV tamponu (kbit)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Tampon, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 1–2000000"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="HevcNvencAna">
+                        <TextBlock x:Name="HevcNvencButce" Style="{StaticResource Ipucu}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Kodlama modu" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcNvencModlari}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Mod}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Hız ayarı (preset)" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.NvencOnAyarlar}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding OnAyar}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="İçerik ayarı (tune)" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcNvencTune}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Ayar}"/>
+                        </DockPanel>
+                        <CheckBox Margin="220,3,0,6" Content="10 bit (Main 10)" IsChecked="{Binding OnBit}"/>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite}">
+                            <TextBlock Text="Kalite (CRF / CQ)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Kalite, Converter={StaticResource Sayi}}" ToolTip="0–51"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=SabitQp}">
+                            <TextBlock Text="Sabit QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Qp, Converter={StaticResource Sayi}}" ToolTip="0–51"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=BitHizi|IkiGecis|Cbr}">
+                            <TextBlock Text="Hedef bit hızı (kb/s)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding BitHizi, Converter={StaticResource Sayi}}" ToolTip="1–1000000"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite|BitHizi|IkiGecis}">
+                            <TextBlock Text="En yüksek bit hızı (kb/s)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding MaksBitHizi, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 1–1000000"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=BitHizi|Cbr}">
+                            <TextBlock Text="VBV tamponu (kbit)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Tampon, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 1–2000000"/>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel></ScrollViewer>
+            </TabItem>
+            <TabItem Header="Kare ve kalite">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="2,0,8,0">
+                    <StackPanel x:Name="X265Detay">
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Ardışık B-kare" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding BKare, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–16"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="İleri bakış (kare)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding IleriBakis, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–250"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Referans kare" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Referans, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 1–6"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Hareket arama yöntemi" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcHareket}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Hareket}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Alt piksel inceltme (subme)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding AltPiksel, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–7"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Hareket aralığı (merange)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding AramaAraligi, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 4–256"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Hareket ve kalite analizi (RD)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Rd, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 1–6"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Uyarlamalı niceleme (AQ modu)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding AqModu, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–4"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="AQ gücü" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding AqGucu, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–3"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Psy-RD" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding PsyRd, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–5"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Psy-RDOQ" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding PsyRdoq, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–50"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="RDOQ seviyesi" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Rdoq, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–2"/>
+                        </DockPanel>
+                        <CheckBox Margin="220,3,0,6" Content="Örnek uyarlamalı ofset (SAO)" IsChecked="{Binding Sao}" IsThreeState="True" ToolTip="Çizgi seçili hız ayarını kullanır."/>
+                        <CheckBox Margin="220,3,0,6" Content="CU-tree" IsChecked="{Binding CuTree}" IsThreeState="True" ToolTip="Çizgi seçili hız ayarını kullanır."/>
+                        <CheckBox Margin="220,3,0,6" Content="Wavefront paralelleştirme" IsChecked="{Binding Wpp}" IsThreeState="True" ToolTip="Çizgi seçili hız ayarını kullanır."/>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Kare iş parçacığı" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding IsParcacigi, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 1–16"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Kodlama ağacı birimi (CTU)" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcCtu}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Ctu}"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="HevcNvencDetay">
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Ardışık B-kare" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding BKare, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–4"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="İleri bakış (kare)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding IleriBakis, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–32"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Çok geçişli analiz" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.CokGecisler}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding CokGecis}"/>
+                        </DockPanel>
+                        <CheckBox Margin="220,3,0,6" Content="Uzamsal AQ" IsChecked="{Binding UzamsalAq}"/>
+                        <CheckBox Margin="220,3,0,6" Content="Zamansal AQ" IsChecked="{Binding ZamansalAq}"/>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Uzamsal AQ gücü" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding AqGucu, Converter={StaticResource Sayi}}" ToolTip="1–15"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="B-kare referans modu" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcBRef}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding BRef}"/>
+                        </DockPanel>
+                        <CheckBox Margin="220,3,0,6" Content="Uyarlamalı B-kare" IsChecked="{Binding UyarlamaliB}"/>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="HEVC seviyesi" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcSeviye}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Duzey}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="HEVC katmanı (tier)" Style="{StaticResource PencereEtiketi}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.HevcKatman}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding Katman}"/>
+                        </DockPanel>
+                        <CheckBox Margin="220,3,0,6" Content="GOP bit hızını dengele" IsChecked="{Binding SikiGop}"/>
+                    </StackPanel>
+                </StackPanel></ScrollViewer>
+            </TabItem>
+            <TabItem Header="Komut">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" x:Name="KomutNotu" Style="{StaticResource Ipucu}" Margin="0,8,0,0"/>
+                    <TextBox x:Name="KomutKutusu" Style="{StaticResource InputArea}" IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                             VerticalScrollBarVisibility="Auto"/>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

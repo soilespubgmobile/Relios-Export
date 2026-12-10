@@ -68,6 +68,27 @@ internal static partial class BirimKontrol
 
     private static void Instagram()
     {
+        var eskiHevc = JsonSerializer.Deserialize<VideoAyarlari>(
+            """{"Hevc10Bit":true,"HevcKalite":19,"Kodlayici":"Nvenc","EkKodlayici":"HevcNvenc"}""", AyarDosyasi.Secenekler)!;
+        Kontrol("0.18.0 ortak kalite ve bit derinliği iki HEVC motoruna aktarılır", "19 19 True True",
+            $"{eskiHevc.X265.Kalite} {eskiHevc.HevcNvenc.Kalite} {eskiHevc.X265.OnBit} {eskiHevc.HevcNvenc.OnBit}");
+        eskiHevc.X265.Kalite = 28;
+        eskiHevc.X265.OnBit = false;
+        eskiHevc.HevcNvenc.OnAyar = "p7";
+        var kopya = AyarDosyasi.Kopyala(eskiHevc);
+        Kontrol("HEVC donanım ayarları bağımsız saklanır", "28 False 19 True p7",
+            $"{kopya.X265.Kalite} {kopya.X265.OnBit} {kopya.HevcNvenc.Kalite} {kopya.HevcNvenc.OnBit} {kopya.HevcNvenc.OnAyar}");
+        var ornek = Varsayilanlar.TikTok();
+        ornek.Video.X264.PsyRd = null;
+        ornek.Video.X264.PsyTrellis = 0.21;
+        ornek.Video.X264.Ayar = "animation";
+        Kontrol("Tek Psy-Trellis değerinde animation Psy-RD korunur", "True",
+            ArgsBuilder.X264KomutMetni(ornek, 30).Contains("psy-rd=0.40,0.21").ToString());
+        ornek.Video.Kodlayici = VideoKodlayici.X265;
+        ornek.Video.X265.Mod = HevcModu.Kayipsiz;
+        var reddedildi = false;
+        try { _ = HevcSecenekleri.Olustur(ornek, 30, 800); } catch (InvalidOperationException) { reddedildi = true; }
+        Kontrol("Kayıpsız HEVC ile hedef boyut çakışması", "True", reddedildi.ToString());
         var ayarlar = new AppSettings();
         var temel = ayarlar.ProfilAyari(Profiles.YouTube);
         var ozel = ayarlar.ProfilEkle("Arşiv", Profiles.YouTube);

@@ -162,6 +162,10 @@
                             <TextBlock Text="Dilim sayısı (slices)" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Dilim, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
                         </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="En büyük dilim (bayt)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding DilimBayt, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa dilim boyutu sınırlandırılmaz."/>
+                        </DockPanel>
 
                         <TextBlock Text="BLOKLAŞMA GİDERİCİ" Style="{StaticResource AltBaslik}"/>
                         <CheckBox Content="Bloklaşma giderici (deblock)" IsChecked="{Binding Deblock}" Margin="0,0,0,10"/>

@@ -687,6 +687,17 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnHevcAyrintili(object sender, RoutedEventArgs e)
+    {
+        GirisKutulari.Uygula(this);
+        var dlg = new HevcPenceresi(_ayarlar) { Owner = this };
+        if (dlg.ShowDialog() == true)
+        {
+            if (dlg.Sonuc is X265Ayarlari x) _ayarlar.Video.X265 = x;
+            if (dlg.Sonuc is HevcNvencAyarlari n) _ayarlar.Video.HevcNvenc = n;
+        }
+    }
+
     private void OnNvencAyrintili(object sender, RoutedEventArgs e)
     {
         GirisKutulari.Uygula(this);

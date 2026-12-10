@@ -86,6 +86,7 @@ try {
         $dest=Join-Path $dir $codec
         $args2=@($kaynak,$dest,'--ses',$ses,'--ayarla',"Video.Kodlayici=$codec",'--ayarla','Video.Hevc10Bit=True')
         if($codec -ne 'Kopyala'){$args2+=@('--ayarla','Video.HedefMb=1')}
+        if($codec -eq 'X265'){$args2+=@('--ayarla','Video.X265.Mod=IkiGecis','--ayarla','Video.X265.OnAyar=fast','--ayarla','Video.X265.AqModu=3')}
         Invoke-TestProgram $SmokeExe $args2
         $f=Get-ChildItem $dest -File|Sort-Object LastWriteTime -Descending|Select-Object -First 1
         if(!$f -or $f.Length -gt 1000000){throw "Boyut: $codec"}
@@ -102,6 +103,15 @@ try {
         }
         Write-Output "$codec çalıştı, $($f.Length) bayt, ses $($a.duration) sn"
     }
+    $ref = Join-Path $dir 'bt709-kayipsiz.mkv'
+    Invoke-TestProgram $ff @('-v','error','-y','-f','lavfi','-i','testsrc2=size=384x216:rate=24','-t','2','-c:v','libx264','-pix_fmt','yuv420p10le','-color_range','tv','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',$ref)
+    $lossDir = Join-Path $dir 'kayipsiz-hevc'
+    Invoke-TestProgram $SmokeExe @($ref,$lossDir,'--ayarla','Video.Kodlayici=X265','--ayarla','Video.X265.OnBit=True','--ayarla','Video.X265.Mod=Kayipsiz')
+    $lossFile = Get-ChildItem $lossDir -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $once = & $ff -v error -i $ref -map 0:v:0 -fps_mode passthrough -f hash -
+    $sonra = & $ff -v error -i $lossFile.FullName -map 0:v:0 -fps_mode passthrough -f hash -
+    if (!$once -or $once -ne $sonra) { throw 'Kayıpsız x265 çıktı kareleri kaynaktan farklı.' }
+    Write-Output 'Kayıpsız x265 Main 10: çözülen kareler bit bit aynı.'
     if($Firewall){
         $paths=@($targets|ForEach-Object {$_.Substring(2).ToLowerInvariant()})
         # Olay erişimini ayrıca doğrula. Hiç bağlantı denemesi olmayan bir çalışmada olay filtresi boş dönebilir.

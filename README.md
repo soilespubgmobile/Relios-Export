@@ -2,6 +2,14 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.19.0 kodlayıcı ayarları
+
+**Video → Kodlayıcı → Tüm HEVC ayarları…** seçili işlemci veya NVIDIA kodlayıcısının ayarlarını açar. Ana sekmede kodlama modu, hız, içerik ayarı, bit derinliği ve bit hızı seçilir. Kare ve kalite sekmesinde kodlayıcıya özgü seçenekler, Komut sekmesinde uygulanacak parametreler görülür. Tamam değişiklikleri kaydeder. İki kodlayıcının ayarları her profilde ayrı saklanır.
+
+x265 sabit kalite, sabit QP, ortalama bit hızı, iki geçiş, CBR ve kayıpsız görüntü kodlayabilir. NVIDIA HEVC tarafında CQ, QP, VBR, CBR ve kayıpsız modlar vardır. NVIDIA çok geçişli analizini çeyrek veya tam çözünürlükte yapabilir. Hedef MB, ses dahil çıktı dosyasını sınırlar ve bit hızını belirler. Kayıpsız HEVC için hedefi sıfıra ayarlayın. Kayıpsızlık kodlayıcıya ulaşan kareleri kapsar. Seçtiğiniz ölçekleme, kare hızı ve renk dönüşümü kodlamadan önce uygulanır.
+
+x264 için en büyük dilim boyutu (bayt) ve NVIDIA H.264 için CBR/VBR modlarında GOP bit hızı dengeleme eklendi. x264 Psy-RD ve Psy-Trellis kutularından biri doldurulduğunda diğerinin değeri seçili içerik ayarından alınır.
+
 ## 0.18.0 kullanımı
 
 - **＋ Profil ekle** ile adını yaz ve başlangıç ayarlarını kopyalayacağın profili seç. Her profilin son ayarları, kişisel varsayılanı ve fabrika ayarı ayrı saklanır.
