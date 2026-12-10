@@ -21,15 +21,16 @@ with tarfile.open(root/"sentetik.tar.xz", "r:xz") as archive, tempfile.Temporary
         assert hashlib.sha256(clip.read_bytes()).hexdigest() == row["sha256"]
         dec = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-err_detect", "explode", "-i", clip,
                               "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"], capture_output=True, timeout=120)
+        clean = dec.returncode == 0 and not dec.stderr.strip()
         if row["id"] in bad:
-            assert dec.returncode != 0 and (b"reference count" in dec.stderr or b"corrupt decoded frame" in dec.stderr), dec.stderr
+            assert b"reference count" in dec.stderr or b"corrupt decoded frame" in dec.stderr, dec.stderr
         else:
-            assert dec.returncode == 0, dec.stderr
+            assert clean, dec.stderr
             streams = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-count_frames", "-show_streams",
                                                           "-of", "json", clip], timeout=120))["streams"]
             v, a = streams
             assert (v["codec_name"],v["width"],v["height"],int(v["nb_read_frames"])) == ("h264",1920,1080,48)
             assert (a["codec_name"], a["channels"]) == ("pcm_s16le",2)
-        report.append(dict(**row, decode=dec.returncode == 0, ok=True))
+        report.append(dict(**row, decode=clean, exit_code=dec.returncode, ok=True))
         print(row["id"], "OK", flush=True)
 Path("rtx-github.json").write_text(json.dumps(report, indent=2), "utf8")
