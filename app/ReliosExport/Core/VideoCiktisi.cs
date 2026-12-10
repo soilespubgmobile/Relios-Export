@@ -21,9 +21,31 @@ internal static class VideoCiktisi
             _ => false
         });
 
-    internal static string? HedefEkKalite(VideoAyarlari v) =>
-        v.HedefMb > 0 && v.Kodlayici == VideoKodlayici.X264 &&
-        ArgsBuilder.X264EkHizKontrolu(v.X264) is { Ad: "qp" or "crf" } ek ? ek.Ad : null;
+    internal static string? HedefEkKalite(VideoAyarlari v)
+    {
+        if (v.HedefMb <= 0) return null;
+        if (v.Kodlayici == VideoKodlayici.X264)
+        {
+            if (ArgsBuilder.X264EkHizKontrolu(v.X264) is { Ad: "qp" or "crf" } ek) return ek.Ad;
+            foreach (var p in v.X264.EkParametreler.Split(':', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var ad = p.Split('=', 2)[0].Trim().Replace('_', '-');
+                if (ad is "vbv-maxrate" or "vbv-bufsize") return ad;
+            }
+        }
+        if (v.Kodlayici == VideoKodlayici.Nvenc)
+        {
+            var kelimeler = v.Nvenc.EkParametreler.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i + 1 < kelimeler.Length; i++)
+            {
+                var sec = kelimeler[i].ToLowerInvariant().Split(':');
+                if (sec.Length > 1 && sec[1] is not ("v" or "0")) continue;
+                if (sec[0] is "-qp" or "-cq" or "-b" or "-maxrate" or "-bufsize" ||
+                    sec[0] == "-rc" && kelimeler[i+1] is "constqp" or "0") return kelimeler[i];
+            }
+        }
+        return null;
+    }
 
     internal static string? HedefCakismaUyarisi(ProfilAyarlari a, MediaInfo? m)
     {
@@ -31,7 +53,7 @@ internal static class VideoCiktisi
         if (a.Video.Kodlayici == VideoKodlayici.Kopyala)
             return "Görüntü kopyalanırken hedef boyut uygulanamaz.";
         if (HedefEkKalite(a.Video) is { } ek)
-            return $"Hedef boyut ile x264 ek parametresi ‘{ek}’ birlikte kullanılamaz. Ek parametreyi veya boyut sınırını kaldır.";
+            return $"Hedef boyut ile {(a.Video.Kodlayici == VideoKodlayici.Nvenc ? "NVENC" : "x264")} ek parametresi ‘{ek}’ birlikte kullanılamaz. Ek parametreyi veya boyut sınırını kaldır.";
         return HedefKayipsizCakisiyor(a, m) ? "Kayıpsız kodlama ile hedef boyut birlikte kullanılamaz." : null;
     }
 

@@ -175,6 +175,7 @@ public static class ArgsBuilder
     /// </summary>
     public static double SesSuresi(MediaInfo media, SesSecimi ses)
     {
+        if (ses.Tur == SesSecimTuru.HariciDosya && media.VideoSunumSonu > 0) return media.VideoSunumSonu;
         if (ses.Tur != SesSecimTuru.HariciDosya || media.VideoSuresi <= 0)
         {
             return media.DurationSeconds;
@@ -326,6 +327,7 @@ public static class ArgsBuilder
 
         if (hazirVideo is not null)
         {
+            if (media.VideoBaslangici > 0) args.AddRange(["-itsoffset", media.VideoBaslangici.ToString("R", Inv)]);
             args.AddRange(["-i", hazirVideo]);
         }
         args.AddRange(["-map", hazirVideo is null ? "0:v:0" : harici ? "2:v:0" : "1:v:0"]);
@@ -388,6 +390,13 @@ public static class ArgsBuilder
             ]);
         }
 
+        if (sonGecis && media.SonKareZamani is double son)
+        {
+            var sure = string.Create(Inv, $"setts=pts=PTS:dts=DTS:duration=if(eq(PTS\\,round({son:R}/TB))\\,max(1\\,round({media.VideoSunumSonu:R}/TB)-PTS)\\,DURATION)");
+            int bsf = args.IndexOf("-bsf:v");
+            if (bsf < 0) args.AddRange(["-bsf:v", sure]);
+            else args[bsf + 1] += "," + sure;
+        }
         if (!sonGecis)
         {
             args.AddRange(["-an", "-progress", "pipe:1", "-stats_period", "0.5", "-f", "null", output]);
@@ -429,7 +438,9 @@ public static class ArgsBuilder
         if (v.KareHiziModu == KareHiziModu.Sabit)
         {
             // Önce kare hızı (gereksiz ölçekleme yapılmasın), ör. 60 → 29.97.
-            filters.Add("fps=" + v.KareHizi);
+            var hedefFps = CiktiKareHizi(a, media);
+            var sure = media.VideoSuresi > 0 ? media.VideoSuresi : media.DurationSeconds;
+            filters.Add("fps=" + v.KareHizi + (sure > 0 && sure * hedefFps < 1 ? ":eof_action=pass" : ""));
         }
 
         // HDR (PQ / HLG) kaynak önce SDR'ye (BT.709) çevrilir: kaynağın boyutunda, kırpmadan sonra, ölçeklemeden önce
@@ -448,7 +459,29 @@ public static class ArgsBuilder
         // hata artıyor (renk örneklemesi zaten yarıda). BT.709 kaynakta matris dönüşmez: değişen bir şey yok.
         var tamRenk = v.HassasYuvarlama || (MatrisCevriliyor(media) && PikselBicimi(a, media) == "yuv444p");
         var flags = "flags=" + v.Olcekleme + (tamRenk ? "+accurate_rnd+full_chroma_int" : string.Empty);
-        var renk = $"in_color_matrix={InputMatrix(media)}:out_range=tv:out_color_matrix=bt709";
+        var matris = InputMatrix(media);
+        if (!media.IsHdr && media.ColorPrimaries is "bt2020" or "smpte432")
+        {
+            // Primerleri ilk ölçeklemeden önce, özgün matris ve aktarım bilgisiyle dönüştür.
+            var giris = media.ColorSpaceUnknown ? (matris == "bt709" ? "bt709" : "smpte170m") : media.ColorSpace;
+            var aralik = media.ColorRange == "pc" ? "pc" : "tv";
+            if (giris is not ("bt709" or "fcc" or "bt470bg" or "smpte170m" or "smpte240m" or "bt2020nc"))
+            {
+                filters.Add($"scale=iw:ih:in_color_matrix={matris}:out_color_matrix=bt709:out_range=tv,format=yuv444p12le");
+                giris = "bt709";
+                aralik = "tv";
+            }
+            var aktarim = media.ColorTransfer switch
+            {
+                "bt470m" => "gamma22",
+                "bt470bg" => "gamma28",
+                null or "" or "unknown" or "unspecified" => "bt709",
+                _ => media.ColorTransfer
+            };
+            filters.Add($"colorspace=all=bt709:range=tv:ispace={giris}:irange={aralik}:iprimaries={media.ColorPrimaries}:itrc={aktarim}");
+            matris = "bt709";
+        }
+        var renk = $"in_color_matrix={matris}:out_range=tv:out_color_matrix=bt709";
 
         var kat = YukseklikKati(a, media);
         if (v.Cozunurluk == CozunurlukModu.Kaynak)
@@ -476,7 +509,7 @@ public static class ArgsBuilder
                 case OranUyumu.KenarEkle:
                     filters.AddRange(hdr);
                     filters.Add(string.Create(Inv,
-                        $"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:{flags}:{renk}"));
+                        $"scale={w}:{h}:force_original_aspect_ratio=decrease:reset_sar=1:force_divisible_by=2:{flags}:{renk}"));
                     filters.Add(string.Create(Inv, $"pad={w}:{h}:-1:-1:color=black"));
                     break;
                 default:
@@ -1311,6 +1344,8 @@ public static class ArgsBuilder
 
         // DPB, referans kare sayısı kadar verilir (NvencDpb; B-kare varsa en az 2 ya da 3); boşsa seviyeye göre
         // seçildiği için B-karenin gerektirdiği kadar yeter.
+        if (a.Video.KareHiziModu == KareHiziModu.Kaynak && media.DegiskenKareHizi)
+            return string.Empty; // VFR için ortalama FPS sürücünün kullandığı anlık hızı temsil etmez.
         var gerekli = H264Seviye.EnAz(
             w, h, CiktiKareHizi(a, media), NvencBitHizi(n), NvencTampon(n),
             Math.Max(n.Ref ?? 1, NvencEnAzDpb(n, profil)),
@@ -1725,7 +1760,7 @@ public static class ArgsBuilder
         // Baseline'da CABAC yoktur (kaynak Baseline ise "kaynakla aynı" profil buna düşer); 4:4:4'te kart CAVLC kullanır.
         args.AddRange(["-coder", NvencEntropi(n, profil)]);
 
-        if (Kare(k, k.EnBuyuk, fps) is { } g)
+        if (AnahtarKareHesabi.NvidiaAraligi(k, fps, bKare) is { } g)
         {
             args.AddRange(["-g", g.ToString(Inv)]);
         }
@@ -1821,7 +1856,7 @@ public static class ArgsBuilder
         }
         else if (s.Gecikme < 0)
         {
-            af.Add(string.Create(Inv, $"atrim=start={(-s.Gecikme / 1000.0):0.###},asetpts=PTS-STARTPTS"));
+            af.Add(string.Create(Inv, $"atrim=start={(-s.Gecikme / 1000.0):0.###},asetpts=PTS-{(-s.Gecikme / 1000.0):0.###}/TB"));
         }
 
         if (s.Seviye != 0 && !seviyesiz)

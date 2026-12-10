@@ -39,6 +39,16 @@ public static class AnahtarKareHesabi
         return (enBuyuk, enKucuk);
     }
 
+    // Saniyeden/30 fps tabanından çok düşük kaynak hızına çevrilen aralık, kartın
+    // B-kare grubundan kısa kalabilir. Elle kare olarak girilmiş aralığı koru.
+    internal static int? NvidiaAraligi(AnahtarKareAyarlari k, double fps, int? bKare)
+    {
+        var g = Kare(k, k.EnBuyuk, fps);
+        if (g.HasValue && fps < 5 && k.Birim != AralikBirimi.Kare)
+            return Math.Max(g.Value, (bKare ?? 4) + 1);
+        return g;
+    }
+
     /// <summary>
     /// Pencerelerdeki örnek: bu kare hızında anahtar kare aralığı (kare), ör. TikTok varsayılanında 60 fps'te "600",
     /// YouTube'unkinde "100 / 51". <paramref name="yalnizcaEnBuyuk"/>: NVENC "en az"ı kullanmaz. En fazla boşsa null.

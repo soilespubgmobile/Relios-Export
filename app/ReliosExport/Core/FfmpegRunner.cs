@@ -214,12 +214,19 @@ public static class Exporter
 {
     public static string OutputPathFor(string input, string outputFolder, ExportProfile profile, string extension = ".mp4")
     {
-        var name = Path.GetFileNameWithoutExtension(input) + profile.FileSuffix;
-        var path = Path.Combine(outputFolder, name + extension);
+        var govde = Path.GetFileNameWithoutExtension(input);
+        string Ad(string sira)
+        {
+            var son = profile.FileSuffix + sira + extension;
+            var uzunluk = Math.Min(govde.Length, 255 - son.Length);
+            if (uzunluk < govde.Length && uzunluk > 0 && char.IsHighSurrogate(govde[uzunluk - 1])) uzunluk--;
+            return govde[..uzunluk] + son;
+        }
+        var path = Path.Combine(outputFolder, Ad(""));
         var i = 2;
         while (File.Exists(path))
         {
-            path = Path.Combine(outputFolder, $"{name}_{i}{extension}");
+            path = Path.Combine(outputFolder, Ad($"_{i}"));
             i++;
         }
 
@@ -232,8 +239,12 @@ public static class Exporter
     /// başka bir kopya aynı anda aynı adlı videoyu aynı klasöre aktarsa da iki FFmpeg aynı dosyaya yazamaz. 0.16.0'a
     /// kadar ad "&lt;çıktı&gt;.part&lt;uzantı&gt;" idi: iki kopya aynı yarım dosyaya yazıp çıktıyı bozabiliyordu.
     /// </summary>
-    public static string YarimDosyaAdi(string output, string uzanti) =>
-        string.Create(CultureInfo.InvariantCulture, $"{output}.{Environment.ProcessId:x}.part{uzanti}");
+    public static string YarimDosyaAdi(string output, string uzanti)
+    {
+        string ad = $"{Path.GetFileName(output)}.{Environment.ProcessId:x}.part{uzanti}";
+        if (ad.Length > 255) ad = $"relios-{Guid.NewGuid():N}.part{uzanti}";
+        return Path.Combine(Path.GetDirectoryName(output) ?? "", ad);
+    }
 
     /// <summary>
     /// Biten yarım dosyayı çıktının adına taşır ve taşındığı adı döndürür. Çıktının adı dışa aktarmanın başında seçilir;
@@ -318,6 +329,8 @@ public static class Exporter
         try
         {
             media = await MediaProbe.ProbeAsync(Tools.Ffprobe, input, ct);
+            if (a.Video.KareHiziModu == KareHiziModu.Kaynak || a.Video.Kodlayici == VideoKodlayici.Kopyala)
+                media = await MediaProbe.SonKareyiOku(Tools.Ffprobe, input, media, ct);
         }
         catch (FfmpegHatasi ex)
         {

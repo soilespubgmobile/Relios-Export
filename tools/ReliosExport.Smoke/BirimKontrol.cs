@@ -2134,7 +2134,7 @@ internal static partial class BirimKontrol
         a.Ses.Gecikme = 250;
         Iceriyor("+250 ms: sonu kesilir (dosya 6 sn kalır)", Komut(a), " -af adelay=250:all=1,aresample=48000:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 ");
         a.Ses.Gecikme = -1500;
-        Iceriyor("-1500 ms: sonu sessizlikle dolar", Komut(a), " -af atrim=start=1.5,asetpts=PTS-STARTPTS,aresample=48000:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 ");
+        Iceriyor("-1500 ms: sonu sessizlikle dolar", Komut(a), " -af atrim=start=1.5,asetpts=PTS-1.5/TB,aresample=48000:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 ");
         a.Ses.Gecikme = 0;
         Icermiyor("Gecikme yok: sese dokunulmaz", Komut(a), "apad");
         a.Ses.Gecikme = 250;

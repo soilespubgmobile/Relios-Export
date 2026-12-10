@@ -156,7 +156,7 @@
             </TabItem>
 
             <!-- ================= Gelişmiş ================= -->
-            <TabItem Header="Gelişmiş">
+            <TabItem Header="Gelişmiş" x:Name="GelismisSekmesi">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <StackPanel Margin="2,0,8,0">
                         <CheckBox Content="GOP bit hızını dengele (strict GOP)" IsChecked="{Binding SikiGop}" Margin="0,4,0,8"

@@ -71,6 +71,13 @@ public sealed record MediaInfo(
     /// (o zaman dosyanın süresi kullanılır). Aynı adlı harici ses bu süreye tam getirilir.
     /// </summary>
     public double VideoSuresi { get; init; }
+    public double VideoBaslangici { get; init; }
+    public double VideoSunumSonu { get; init; }
+    internal double DosyaBaslangici { get; init; }
+    internal uint IzKimligi { get; init; }
+    internal bool IzSonuFarkli { get; init; }
+    public bool DegiskenKareHizi { get; init; }
+    internal double? SonKareZamani { get; init; }
 
     /// <summary>Kaynaktaki ses akışları (ilki çıktıda "videonun sesi" olarak kullanılır).</summary>
     public IReadOnlyList<SesAkisi> SesAkislari { get; init; } = [];
@@ -118,6 +125,7 @@ public static class MediaProbe
     {
         YerelYol.Denetle(inputPath);
         var info = Parse(await RunProbeAsync(ffprobePath, ProbeArgumanlari(inputPath), ct));
+        if (info.IzKimligi != 0) info = Mp4Sunumu.Oku(inputPath, info);
         if (KareRengiGerekir(info))
         {
             // Akış HDR demiyor ama 10 bit / BT.2020: aktarım kareden okunur (H.265'in ATC SEI'si yalnızca karelerde).
@@ -279,6 +287,16 @@ public static class MediaProbe
         var rotation = ReadRotation(v);
         var duration = ReadDuration(root, v);
         var fps = ReadFrameRate(v);
+        root.TryGetProperty("format", out var format);
+        double dosyaBas = format.ValueKind == JsonValueKind.Object ? Sayi(format, "start_time") : 0;
+        double bas = Math.Max(0, Sayi(v, "start_time") - dosyaBas);
+        double sure = ReadStreamDuration(v);
+        var nominal = Oran(ReadString(v, "r_frame_rate"));
+        var kimlik = ReadString(v, "id");
+        uint iz = 0;
+        if (format.ValueKind == JsonValueKind.Object && ReadString(format, "format_name")?.Split(',').Contains("mov") == true
+            && kimlik?.StartsWith("0x", StringComparison.OrdinalIgnoreCase) == true)
+            uint.TryParse(kimlik[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out iz);
         return new MediaInfo(
             w, h, sn, sd, rotation, duration, hasAudio, fps,
             ReadString(v, "color_space"),
@@ -294,7 +312,12 @@ public static class MediaProbe
             VideoCodec = ReadString(v, "codec_name"),
             VideoProfil = ReadString(v, "profile"),
             PikselBicimi = ReadString(v, "pix_fmt"),
-            VideoSuresi = ReadStreamDuration(v),
+            VideoSuresi = sure,
+            VideoBaslangici = bas,
+            DosyaBaslangici = dosyaBas,
+            IzKimligi = iz,
+            VideoSunumSonu = sure > 0 ? (ReadString(v, "duration") != null ? bas + sure : sure - dosyaBas) : 0,
+            DegiskenKareHizi = nominal > 0 && fps > 0 && Math.Abs(nominal - fps) > fps * 0.005,
             VideoSeviye = v.TryGetProperty("level", out var lv) && lv.ValueKind == JsonValueKind.Number && lv.TryGetInt32(out var l) && l > 0
                 ? l
                 : null,
@@ -438,6 +461,38 @@ public static class MediaProbe
         v.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
 
     /// <summary>Ortalama kare hızı (ör. 60, 29.97); okunamazsa 0. Yalnızca bilgi için gösterilir.</summary>
+    private static double Sayi(JsonElement v, string key) =>
+        double.TryParse(ReadString(v, key), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d) ? d : 0;
+
+    private static double Oran(string? text) =>
+        text?.Split('/') is [var a, var b] && long.TryParse(a, out var n) && long.TryParse(b, out var d) && n > 0 && d > 0
+            ? n / (double)d : 0;
+
+    internal static async Task<MediaInfo> SonKareyiOku(string ffprobe, string yol, MediaInfo m, CancellationToken ct)
+    {
+        if (!(m.DegiskenKareHizi || m.IzSonuFarkli) || m.VideoSunumSonu <= 0) return m;
+        var bas = Math.Max(m.DosyaBaslangici, m.DosyaBaslangici + m.VideoSunumSonu - 2);
+        try
+        {
+            var json = await RunProbeAsync(ffprobe, ["-v", "error", "-select_streams", "V:0", "-read_intervals",
+                FormattableString.Invariant($"{bas:R}%{m.DosyaBaslangici + m.VideoSunumSonu + 2:R}"), "-show_entries", "packet=pts:stream=time_base", "-of", "json", yol], ct);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("packets", out var paketler) || !root.TryGetProperty("streams", out var izler) || izler.GetArrayLength() == 0) return m;
+            double taban = Oran(ReadString(izler[0], "time_base"));
+            long? son = null;
+            foreach (var p in paketler.EnumerateArray())
+                if (p.TryGetProperty("pts", out var pts) && pts.TryGetInt64(out var t) && (!son.HasValue || t > son)) son = t;
+            if (son.HasValue && taban > 0)
+            {
+                double sn = son.Value * taban - m.DosyaBaslangici;
+                if (sn >= 0 && sn < m.VideoSunumSonu) return m with { SonKareZamani = sn };
+            }
+        }
+        catch (Exception ex) when (ex is FfmpegHatasi or JsonException) { }
+        return m;
+    }
+
     private static double ReadFrameRate(JsonElement v)
     {
         foreach (var key in new[] { "avg_frame_rate", "r_frame_rate" })

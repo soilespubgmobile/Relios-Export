@@ -67,7 +67,7 @@ internal static class HevcSecenekleri
             if (maks.HasValue) args.AddRange(["-maxrate", $"{maks}k"]);
             if (tampon.HasValue && !(gpu && mod == HevcModu.Kalite)) args.AddRange(["-bufsize", $"{tampon}k"]);
         }
-        Ekle("-g", gop);
+        Ekle("-g", gpu ? AnahtarKareHesabi.NvidiaAraligi(a.AnahtarKare, fps, h.BKare) : gop);
         if (gpu)
         {
             var n = v.HevcNvenc;

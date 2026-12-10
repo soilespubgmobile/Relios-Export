@@ -195,7 +195,7 @@ GitHub Actions, onaylı 9.0.3 ana motorunun SHA-256 değerlerini doğrular. Gör
     büyük hata kalıyordu (kayıpsız 4:4:4'te CIEDE2000 ortalama / %99: SD BT.601 0,80 / 9,1 → 0,23 / 0,75). 4:2:0 çıktıda
     (bütün varsayılanlar) 0.16.1'deki gibi: 0.17.0'daki yalnızca `full_chroma_int` orada 10 bit kaynakta renkleri biraz
     kötüleştiriyordu (SDR BT.2020: 0,58 → 0,74; gözle görülmez), 8 bit kaynakta etkisizdi. BT.709 kaynakta değişen bir
-    şey yok. SDR BT.2020 kaynakta renkler BT.709'a çevrilmez (yalnızca matris; HDR olmayan BT.2020 video seyrek).
+    şey yok. 0.23.6 ile BT.2020 ve Display P3 SDR kaynaklar, renk primerleri ve aktarım eğrisi kullanılarak BT.709’a dönüştürülür.
   - Varsayılan kayıt yeri: İndirilenler klasörü.
   - Dikey 9:16 ayarı (1216×2160, 29,97 fps, x264 Main@L5.0 CRF 18, FDK AAC 128 kb/s 48 kHz; önceki TikTok
     varsayılanı) yalnızca kodda durur: YouTube varsayılanının temeli ve GitHub doğrulamasının hedef ayarı.

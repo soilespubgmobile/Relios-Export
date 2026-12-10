@@ -470,7 +470,10 @@ public partial class MainWindow : Window
             VideoKodlayiciSecimi.IsDropDownOpen = true;
         }
         else if (VideoCiktisi.HedefEkKalite(_ayarlar.Video) != null)
-            X264AyrintilariniAc(ekParametreler: true);
+        {
+            if (_ayarlar.Video.Kodlayici == VideoKodlayici.Nvenc) NvencAyrintilariniAc(true);
+            else X264AyrintilariniAc(ekParametreler: true);
+        }
         else VideoCiktisi.BitHizinaGec(_ayarlar.Video);
     }
 
@@ -849,10 +852,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnNvencAyrintili(object sender, RoutedEventArgs e)
+    private void OnNvencAyrintili(object sender, RoutedEventArgs e) => NvencAyrintilariniAc(false);
+
+    private void NvencAyrintilariniAc(bool ekParametreler)
     {
         GirisKutulari.Uygula(this);
         var dlg = new NvencPenceresi(_ayarlar) { Owner = this };
+        if (ekParametreler) dlg.GelismisSekmesi.IsSelected = true;
         if (dlg.ShowDialog() == true)
         {
             _ayarlar.Video.Nvenc = dlg.Sonuc;
