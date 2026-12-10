@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$AppExe, [Parameter(Mandatory)][string]$SmokeExe, [Parameter(Mandatory)][string]$RunDir, [switch]$Firewall)
+param([Parameter(Mandatory)][string]$AppExe, [Parameter(Mandatory)][string]$SmokeExe, [Parameter(Mandatory)][string]$RunDir, [switch]$Firewall, [scriptblock]$MedyaKontrolleri)
 $ErrorActionPreference = 'Stop'
 $AppExe = (Resolve-Path $AppExe).Path
 $SmokeExe = (Resolve-Path $SmokeExe).Path
@@ -114,6 +114,7 @@ try {
     $sonra = & $ff -v error -i $lossFile.FullName -map 0:v:0 -fps_mode passthrough -f hash -
     if (!$once -or $once -ne $sonra) { throw 'Kayıpsız x265 çıktı kareleri kaynaktan farklı.' }
     Write-Output 'Kayıpsız x265 Main 10: çözülen kareler bit bit aynı.'
+    if ($MedyaKontrolleri) { & $MedyaKontrolleri $SmokeExe $smokeMotor }
     if($Firewall){
         $paths=@($targets|ForEach-Object {$_.Substring(2).ToLowerInvariant()})
         # Olay erişimini ayrıca doğrula. Hiç bağlantı denemesi olmayan bir çalışmada olay filtresi boş dönebilir.

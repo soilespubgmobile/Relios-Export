@@ -109,19 +109,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) {exit 1}
           & ./smoke/ReliosExport.Smoke.exe --birim-kontrol
           if ($LASTEXITCODE -ne 0) {exit 1}
-          ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall
-
-      - name: DXV3, DVCPRO HD, H.263I, MetaSound, DPX ve VVC gerçek çıktı kontrolü
-        run: python -X utf8 tools/kararlilik238.py --smoke smoke/ReliosExport.Smoke.exe --sources codec238-sources --out kararlilik238
+          ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall -MedyaKontrolleri {
+            param($smokeExe, $motor)
+            python -X utf8 tools/kararlilik238.py --smoke $smokeExe --sources codec238-sources --out kararlilik238
+            if ($LASTEXITCODE -ne 0) {throw 'Altı kaynak biçiminin çevrimdışı çıktı denemesi başarısız'}
+            python -X utf8 tools/cozucu238.py --samples decoder-samples --ffmpeg "$motor/ffmpeg.exe" --report decoder-results.json
+            if ($LASTEXITCODE -ne 0) {throw '98 çözücünün çevrimdışı envanter denetimi başarısız'}
+          }
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: kararlilik238
           path: kararlilik238/sonuc.json
-
-      - name: Önceki sürümde açık kalan 98 çözücü
-        run: python -X utf8 tools/cozucu238.py --samples decoder-samples --ffmpeg smoke/ffmpeg/ffmpeg.exe --report decoder-results.json
 
       - uses: actions/upload-artifact@v7
         if: always()
