@@ -105,6 +105,9 @@ public static class AyarFarklari
             ["Video.X264.DilimBayt"] = new("x264 · En büyük dilim (bayt)"),
             ["Video.Nvenc.SikiGop"] = new("NVENC · GOP bit hızını dengele"),
 
+            ["Video.HevcNvenc.IleriBakisSeviyesi"] = new("HEVC NVENC · İleri bakış seviyesi"),
+            ["Video.Nvenc.IleriBakisSeviyesi"] = new("NVENC · İleri bakış seviyesi"),
+
             // Ses
             ["Ses.Kaynak"] = new("Ses · Kaynak", Secenekler.SesKaynaklari),
             ["Ses.Gecikme"] = new("Ses · Gecikme (ms)"),

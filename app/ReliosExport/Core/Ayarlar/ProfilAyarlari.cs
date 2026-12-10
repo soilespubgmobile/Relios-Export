@@ -619,6 +619,13 @@ public sealed class NvencAyarlari : Gozlenebilir
     /// önden bakış kutusu boşken de kart B-kareleri uyarlıyordu (73 B-kare, hızlı yerlerde PPPP); "-b_adapt 0" ile 90
     /// B-kare, her GOP IPBPB…BPP (önden bakış boşken de 16'yken de).
     /// </summary>
+    private int? _ileriBakisSeviyesi;
+    public int? IleriBakisSeviyesi
+    {
+        get => _ileriBakisSeviyesi;
+        set => Set(ref _ileriBakisSeviyesi, value is { } n ? Math.Clamp(n, 0, 3) : null);
+    }
+
     private bool _sikiGop;
     public bool SikiGop { get => _sikiGop; set => Set(ref _sikiGop, value); }
 

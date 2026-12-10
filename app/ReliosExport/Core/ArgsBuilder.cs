@@ -1598,6 +1598,8 @@ public static class ArgsBuilder
         if (n.IleriBakis is { } la)
         {
             args.AddRange(["-rc-lookahead", la.ToString(Inv)]);
+            if (la > 0 && n.IleriBakisSeviyesi is { } derinlik)
+                args.AddRange(["-lookahead_level", derinlik.ToString(Inv)]);
         }
 
         // Kayıpsızda uyarlamalı niceleme yoktur: kart açılmaz ("Adaptive quantization is not supported with lossless

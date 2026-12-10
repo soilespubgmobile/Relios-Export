@@ -105,6 +105,13 @@ public sealed class HevcNvencAyarlari : HevcAyarlari
     private string _cokGecis = "disabled";
     public string CokGecis { get => _cokGecis; set => Set(ref _cokGecis, value); }
 
+    private int? _ileriBakisSeviyesi;
+    public int? IleriBakisSeviyesi
+    {
+        get => _ileriBakisSeviyesi;
+        set => Set(ref _ileriBakisSeviyesi, value is { } n ? Math.Clamp(n, 0, 3) : null);
+    }
+
     private bool _uzamsalAq;
     public bool UzamsalAq { get => _uzamsalAq; set => Set(ref _uzamsalAq, value); }
 

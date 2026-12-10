@@ -79,6 +79,7 @@ public static class Secenekler
         ("ssim", "SSIM"));
 
     public static Secenek[] HevcNvencTune { get; } = L(
+        ("uhq", "Çok yüksek kalite (UHQ)"),
         ("hq", "Yüksek kalite"),
         ("ll", "Düşük gecikme"),
         ("ull", "Çok düşük gecikme"));

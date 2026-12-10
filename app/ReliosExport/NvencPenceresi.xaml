@@ -95,6 +95,11 @@
                             <TextBlock Text="Önden bakış (rc-lookahead)" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Tag="ön ayarın" Text="{Binding IleriBakis, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
                         </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="İleri bakış seviyesi (0–3)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding IleriBakisSeviyesi, Converter={StaticResource Sayi}}"
+                                     ToolTip="İleri bakış kare sayısı sıfırdan büyükken kullanılır. Boşsa kartın varsayılanı uygulanır."/>
+                        </DockPanel>
 
                         <TextBlock Text="UYARLAMALI NİCELEME (AQ)" Style="{StaticResource AltBaslik}"/>
                         <StackPanel IsEnabled="{Binding Kayipsiz, Converter={StaticResource Degil}}">

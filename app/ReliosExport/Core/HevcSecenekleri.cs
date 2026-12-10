@@ -71,8 +71,11 @@ internal static class HevcSecenekleri
         if (gpu)
         {
             var n = v.HevcNvenc;
+            if (tune == "uhq" && n.BKare.HasValue && n.BKare != 4)
+                throw new InvalidOperationException("NVIDIA UHQ için B-kare sayısını 4 yap veya hız ayarına bırak.");
             Ekle("-bf", n.BKare);
             Ekle("-rc-lookahead", n.IleriBakis);
+            if (n.IleriBakis > 0) Ekle("-lookahead_level", n.IleriBakisSeviyesi);
             if (!sabitQp)
             {
                 args.AddRange(["-multipass", n.CokGecis]);

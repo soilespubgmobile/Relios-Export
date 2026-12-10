@@ -89,6 +89,18 @@ internal static partial class BirimKontrol
         var reddedildi = false;
         try { _ = HevcSecenekleri.Olustur(ornek, 30, 800); } catch (InvalidOperationException) { reddedildi = true; }
         Kontrol("Kayıpsız HEVC ile hedef boyut çakışması", "True", reddedildi.ToString());
+        ornek.Video.Kodlayici = VideoKodlayici.HevcNvenc;
+        ornek.Video.HevcNvenc.Ayar = "uhq";
+        ornek.Video.HevcNvenc.BKare = 3;
+        var uyumsuz = false;
+        try { _ = HevcSecenekleri.Olustur(ornek, 30, null); } catch (InvalidOperationException) { uyumsuz = true; }
+        Kontrol("UHQ ve üç B-kare ön kontrolde engellenir", "True", uyumsuz.ToString());
+        ornek.Video.HevcNvenc.BKare = 4;
+        ornek.Video.HevcNvenc.IleriBakis = 16;
+        ornek.Video.HevcNvenc.IleriBakisSeviyesi = 3;
+        var nvidiaKomutu = ArgsBuilder.KomutMetni(HevcSecenekleri.Olustur(ornek, 30, null));
+        Kontrol("UHQ, dört B-kare ve ileri bakış seviyesi komuta yansır", "True",
+            (nvidiaKomutu.Contains("-tune uhq") && nvidiaKomutu.Contains("-bf 4") && nvidiaKomutu.Contains("-lookahead_level 3")).ToString());
         var ayarlar = new AppSettings();
         var temel = ayarlar.ProfilAyari(Profiles.YouTube);
         var ozel = ayarlar.ProfilEkle("Arşiv", Profiles.YouTube);
