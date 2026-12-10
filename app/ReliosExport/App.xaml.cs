@@ -341,7 +341,7 @@ public partial class App : Application
                             text += "Tek video, iptal ve hata sonrası önceki çıktı, kopya ve hedef boyut kontrolü, yerel profil yedeği ve sahne zamanı geçti.\n";
                         }
                         var item = new FileItem(ornek);
-                        await item.GuncelMedyayiOku();
+                        var medya = await item.GuncelMedyayiOku();
                         var temel = Varsayilanlar.YouTube();
                         var ab = new SahnePenceresi(item, Profiles.YouTube, temel) { Owner = w };
                         Exception? hata = null;
@@ -373,7 +373,7 @@ public partial class App : Application
                                         var dpi = VisualTreeHelper.GetDpi(pencere);
                                         foreach (var resim in new[] { pencere.ResimA, pencere.ResimB })
                                             if (resim.Source is not System.Windows.Media.Imaging.BitmapSource kare ||
-                                                kare.PixelWidth != item.Medya.DisplayWidth || Math.Abs(resim.Width * dpi.DpiScaleX - kare.PixelWidth) > 0.01)
+                                                kare.PixelWidth != medya.DisplayWidth || Math.Abs(resim.Width * dpi.DpiScaleX - kare.PixelWidth) > 0.01)
                                                 throw new InvalidOperationException("Kare özgün boyutunda gösterilmedi.");
                                         if (!pencere.Bilgi.Text.Contains("%100")) throw new InvalidOperationException(pencere.Bilgi.Text);
                                         EkranGoruntusu.Pencere(pencere, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "ab-kare.png"));
