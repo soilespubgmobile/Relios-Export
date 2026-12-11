@@ -42,7 +42,7 @@ def main():
         if karar["korunur"]:
             print(f"{ad}: korunur ({karar['neden']}); kaynak {n} kare, vfr çıktısı {len(t)} kare")
             continue
-        z = ki.izgara_zamanlari(karar)
+        z = ki.izgara_beklenen(karar, kareler(ffprobe, kaynak))
         if len(z) == len(t) and all(a - z[0] == b - t[0] for a, b in zip(z, t)) and abs(z[0] - t[0]) < Fraction(1, 1000):
             print(f"{ad}: OK ızgara {len(t)} kare, ilk {float(t[0]):.6f} sn")
         else:

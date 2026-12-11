@@ -133,6 +133,18 @@ def izgara_zamanlari(sonuc):
     return [Fraction(y) / Fraction(*sonuc["fr"]) for y in sonuc["yuvalar"]]
 
 
+def izgara_beklenen(sonuc, kaynak_zamanlari):
+    """Izgarada kaynağın çözülen karelerinin çıktıdaki zamanları (sn, kesir): round((t + kayma) · r) / r (FFmpeg'in vfr
+    kipi; yarımlar sıfırdan uzağa). Paketlerden değil karelerden: kimi kaynakta paket sayısı kare sayısından fazla
+    (ör. AVI'den gelen H.263I: 10 paket, 5 kare); kareler paketlerin alt kümesi olduğu için yine ızgaradadır."""
+    fr = Fraction(*sonuc["fr"])
+    beklenen = []
+    for t in kaynak_zamanlari:
+        x = (t + sonuc["kayma"]) * fr
+        beklenen.append(Fraction(yuvarla(x.numerator, x.denominator)) / fr)
+    return beklenen
+
+
 def kaynak_zamani_korunur(ffprobe, yol):
     return karar(oku(ffprobe, yol))["korunur"]
 
@@ -164,7 +176,7 @@ def zaman_denetimi(ffprobe, kaynak, kodlayici, kaynak_zamanlari, cikti_zamanlari
     - Görüntü kopyası ya da kaynağın zamanları korunuyor: kare sayısı aynı, her kare kaynağınkiyle en çok 1/48000 sn
       farklı (0.23.5'ten beri); kaynağın zamanlarından dosyanın başlangıcı çıkarılır (FFmpeg'in ts_offset'i: ör. AAC'nin
       ön dolgusuyla -21 ms'den başlayan MKV'de çıktının görüntüsü 21 ms'de başlar).
-    - Izgara: kare sayısı aynı; zamanlar ilk kareye göre tam yuva / kare hızı (izgara_zamanlari); ilk kare x264 / NVENC'te
+    - Izgara: kare sayısı aynı; zamanlar ilk kareye göre tam yuva / kare hızı (izgara_beklenen); ilk kare x264 / NVENC'te
       kendi yuvasında, HEVC'de (iki aşama: NUT → hevc.exe → son birleştirmede -itsoffset VideoBaslangici) kaynağın
       görüntü başlangıcında, en çok 1 ms (MOV'un düzenleme listesi başlangıcı milisaniyeye yuvarlar).
 
@@ -180,8 +192,9 @@ def zaman_denetimi(ffprobe, kaynak, kodlayici, kaynak_zamanlari, cikti_zamanlari
         fark = max((abs(a - bas - b) for a, b in zip(t, u)), default=Fraction(0))
         assert fark <= MUTLAK_PAY, f"Kaynağın kare zamanları korunmadı: en büyük fark {float(fark):.6f} sn"
         return {"kip": "kopya" if kodlayici == "Kopyala" else "korunur", "neden": sonuc["neden"], "kare": len(u)}
-    z = izgara_zamanlari(sonuc)
-    assert len(z) == len(u), f"Kare sayısı: ızgara {len(z)}, çıktı {len(u)} (kaynak {len(t)})"
+    z = izgara_beklenen(sonuc, t)
+    assert len(z) == len(u), f"Kare sayısı: kaynak {len(t)}, çıktı {len(u)}"
+    assert all(b > a for a, b in zip(z, z[1:])), "Kaynağın kareleri ızgarada aynı yuvaya düşüyor"
     fark = max(abs((b - u[0]) - (a - z[0])) for a, b in zip(z, u))
     assert fark == 0, f"Izgara zamanları: ilk kareye göre en büyük fark {float(fark):.9f} sn"
     beklenen = video_baslangici(veri) if kodlayici in HEVC else z[0]
