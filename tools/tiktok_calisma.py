@@ -114,14 +114,31 @@ def tb(fps: float) -> int:
     return 30 if round(fps) <= 30 else 60
 
 
+RENK_DONUSUMU = re.compile(r"csp:(\S+) range:(\S+) sar:\S+ -> w:\d+ h:\d+ fmt:\S+ csp:(\S+) range:(\S+)")
+
+
+def renk_donusumu_yok(log: str) -> None:
+    """Ölçüm grafiğinde hiçbir ölçekleyici renk uzayını / aralığını değiştirmemeli (vf_scale'in ayrıntılı satırı)."""
+    for m in RENK_DONUSUMU.finditer(log):
+        if m.group(1) != m.group(3) or m.group(2) != m.group(4):
+            raise RuntimeError(f"ölçüm grafiğinde renk dönüşümü: {m.group(0)}")
+
+
+# FFmpeg 7.1'den beri süzgeç grafiği renk uzayını ve aralığını da uzlaştırır: iki girişli süzgeçte (libvmaf, psnr)
+# etiketleri farklı iki görüntü (programın x265 çıktısı BT.709 / sınırlı etiketli, kaynak etiketsiz) aynı uzaya
+# kendiliğinden çevrilir (etiketsiz = BT.601 sayılır: Y / U / V matris farkı kadar bozulur, ölçü kodlamadan bağımsız
+# bir tavana takılır). İki girişe aynı etiket verilir; setparams yalnızca etiketi değiştirir, örneklere dokunmaz.
+ETIKET = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,"
+
+
 def olc_vmaf(bozuk: Path, kaynak: Path, kaynak_fps: float, hedef_fps: float | None, olcek: tuple[int, int] | None,
              ad: str, gecici: Path, cambi: bool) -> dict:
     """Bozuk akışı kaynağa göre ölçer. Kare sırası zaman damgasından bağımsız (setpts=N)."""
     kt = tb(kaynak_fps)
-    d = "[0:v]"
+    d = "[0:v]" + ETIKET
     if olcek:
         d += f"scale={olcek[0]}:{olcek[1]}:flags=bicubic,"
-    r = f"[1:v]settb=1/{kt},setpts=N,"
+    r = f"[1:v]{ETIKET}settb=1/{kt},setpts=N,"
     if hedef_fps:
         r += f"fps={hedef_fps:g},settb=1/{int(hedef_fps)},setpts=N,"
         d += f"format=yuv420p,settb=1/{int(hedef_fps)},setpts=N[d];"
@@ -136,8 +153,8 @@ def olc_vmaf(bozuk: Path, kaynak: Path, kaynak_fps: float, hedef_fps: float | No
                     "version=vmaf_v0.6.1\\\\:name=vmaf_phone\\\\:enable_transform=true")
         g = (d + r + f"[d][r]libvmaf=model={modeller}:feature=name=psnr|name=float_ssim:"
              f"n_threads={ISP}:log_fmt=json:log_path={log}")
-        komut([FF, "-hide_banner", "-nostdin", "-v", "error", "-i", str(bozuk), "-i", str(kaynak), "-lavfi", g,
-               "-f", "null", "-"])
+        renk_donusumu_yok(komut([FF, "-hide_banner", "-nostdin", "-v", "verbose", "-i", str(bozuk), "-i", str(kaynak),
+                                 "-lavfi", g, "-f", "null", "-"]).stderr)
         j = json.loads(log.read_text())
         kareler = j["frames"]
         sonuc["kare"] = len(kareler)
@@ -154,8 +171,8 @@ def olc_vmaf(bozuk: Path, kaynak: Path, kaynak_fps: float, hedef_fps: float | No
             log2 = gecici / f"{ad}.cambi.json"
             g2 = (d + r + f"[d][r]libvmaf=feature=name=cambi:n_subsample=5:n_threads={ISP}:"
                   f"log_fmt=json:log_path={log2}")
-            komut([FF, "-hide_banner", "-nostdin", "-v", "error", "-i", str(bozuk), "-i", str(kaynak), "-lavfi", g2,
-                   "-f", "null", "-"])
+            renk_donusumu_yok(komut([FF, "-hide_banner", "-nostdin", "-v", "verbose", "-i", str(bozuk), "-i", str(kaynak),
+                                     "-lavfi", g2, "-f", "null", "-"]).stderr)
             k2 = [k["metrics"]["cambi"] for k in json.loads(log2.read_text())["frames"] if "cambi" in k["metrics"]]
             if k2:
                 sonuc["cambi"] = round(sum(k2) / len(k2), 4)
@@ -164,8 +181,9 @@ def olc_vmaf(bozuk: Path, kaynak: Path, kaynak_fps: float, hedef_fps: float | No
         # Yerel: PSNR ve SSIM (FFmpeg süzgeçleri)
         st = gecici / f"{ad}.psnr.log"
         g = d + r + f"[d]split[d1][d2];[r]split[r1][r2];[d1][r1]psnr=stats_file={st};[d2][r2]ssim"
-        e = komut([FF, "-hide_banner", "-nostdin", "-i", str(bozuk), "-i", str(kaynak), "-lavfi", g, "-f", "null",
-                   "-"]).stderr
+        e = komut([FF, "-hide_banner", "-nostdin", "-v", "verbose", "-i", str(bozuk), "-i", str(kaynak), "-lavfi", g,
+                   "-f", "null", "-"]).stderr
+        renk_donusumu_yok(e)
         ys, us, vs = [], [], []
         for satir in st.read_text().splitlines():
             m = dict(re.findall(r"(\w+):([-\d.inf]+)", satir))
