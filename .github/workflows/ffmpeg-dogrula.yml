@@ -241,6 +241,9 @@ jobs:
           # her videoyu gercekten "-fps_mode:v vfr" ile kodlar: izgara denen kaynakta kare sayisi ve zamanlar tahminle ayni.
           $kok = (Resolve-Path kaynaklar).Path
           $videolar = @(Get-ChildItem -LiteralPath $kok -Recurse -File | Where-Object { $_.Extension -in '.mkv', '.mp4', '.mov', '.webm' } | Sort-Object FullName)
+          # Beklenen karar (FFmpeg 9.0.3, 863700e'de bütün deneme videolarında okundu): yalnızca bunlar korunur, gerisi ızgara.
+          # Program ile eşi birlikte gereksiz yere "korunur"a kayarsa (sabit kaynaktan Variable çıktı) burada yakalanır.
+          $korunurBeklenen = @('09_degisken_kare_hizi.mp4')
           $satirlar = @(); $hatali = 0; $izgara = 0; $korunur = 0
           foreach ($v in $videolar) {
             $log = & ./smoke/ReliosExport.Smoke.exe $v.FullName (Join-Path $PWD "zaman/$($v.BaseName)") --sadece-komut 2>&1 | ForEach-Object { "$_" }
@@ -249,9 +252,15 @@ jobs:
             $j = $esCikti.IndexOf(': KAYNAK_ZAMANI=')
             $es = if ($j -ge 0) { $esCikti.Substring($j + 2) } else { $esCikti }
             $ad = $v.FullName.Substring($kok.Length + 1)
-            if ($program -and $program -ceq $es) {
-              if ($program -like 'KAYNAK_ZAMANI=izgara*') { $izgara++ } else { $korunur++ }
+            $beklenen = if ($korunurBeklenen -contains $v.Name) { 'korunur' } else { 'izgara' }
+            $tur = if ($program -like 'KAYNAK_ZAMANI=izgara*') { 'izgara' } elseif ($program -like 'KAYNAK_ZAMANI=korunur*') { 'korunur' } else { '?' }
+            if ($program -and $program -ceq $es -and $tur -eq $beklenen) {
+              if ($tur -eq 'izgara') { $izgara++ } else { $korunur++ }
               $satirlar += "| $ad | $($program -replace '^KAYNAK_ZAMANI=', '') | OK |"
+            } elseif ($program -and $program -ceq $es) {
+              $hatali++
+              Write-Host "FARK $ad`n  program = es: $program`n  beklenen: $beklenen"
+              $satirlar += "| $ad | $($program -replace '^KAYNAK_ZAMANI=', '') · beklenen: $beklenen | FARK |"
             } else {
               $hatali++
               Write-Host "FARK $ad`n  program: $program`n  es     : $esCikti"
@@ -293,12 +302,23 @@ jobs:
           $gec = Join-Path $PWD 'gec_baslayan_720p30.mkv'
           ffmpeg -v error -y -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=3" -itsoffset 0.5 -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=2.5" -map 1:v -map 0:a -c:v libx264 -preset ultrafast -c:a aac $gec
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $kaynaklar = @((Join-Path $kok '01_yatay_1080p60_h264_wav16_44k.mkv'), (Join-Path $kok '02_dikey_1080x1920_h264_wav24_48k.mov'), (Join-Path $kok '03_telefon_donuk_hevc10.mp4'), $gec)
-          $ayar = @('--ayarla', 'Video.X264.OnAyar=medium', '--ayarla', 'Video.X264.IsParcacigi=1')
+          $ortak = @('--ayarla', 'Video.X264.OnAyar=medium', '--ayarla', 'Video.X264.IsParcacigi=1')
+          # Iki gecis: 0.17.1 iki gecisin ikisinde de -fps_mode cfr veriyordu, 0.23.9 vfr veriyor; bosluksuz ve 0'da baslayan
+          # sabit kaynakta cikti ayni olmali (gec baslayanda 0.17.1 basi cogaltirdi: bilincli fark, burada yok).
+          $iki = @('--ayarla', 'Video.X264.Mod=IkiGecis', '--ayarla', 'Video.X264.BitHizi=4000')
+          $denemeler = @(
+            @{ src = (Join-Path $kok '01_yatay_1080p60_h264_wav16_44k.mkv'); kip = 'tek geçiş'; ayar = $ortak },
+            @{ src = (Join-Path $kok '02_dikey_1080x1920_h264_wav24_48k.mov'); kip = 'tek geçiş'; ayar = $ortak },
+            @{ src = (Join-Path $kok '03_telefon_donuk_hevc10.mp4'); kip = 'tek geçiş'; ayar = $ortak },
+            @{ src = $gec; kip = 'tek geçiş'; ayar = $ortak },
+            @{ src = (Join-Path $kok '01_yatay_1080p60_h264_wav16_44k.mkv'); kip = 'iki geçiş 4000 kb/s'; ayar = $ortak + $iki },
+            @{ src = (Join-Path $kok '02_dikey_1080x1920_h264_wav24_48k.mov'); kip = 'iki geçiş 4000 kb/s'; ayar = $ortak + $iki }
+          )
           $satirlar = @(); $hatali = 0; $i = 0
-          foreach ($src in $kaynaklar) {
+          foreach ($d in $denemeler) {
             $i++
-            $ad = [IO.Path]::GetFileName($src)
+            $src = $d.src; $ayar = $d.ayar
+            $ad = [IO.Path]::GetFileName($src) + " · " + $d.kip
             Write-Host "::group::$i. $ad"
             $d17 = Join-Path $PWD "s0171/$i"; $d23 = Join-Path $PWD "s0239/$i"
             $l17 = & ./smoke0171/ReliosExport.Smoke.exe $src $d17 @ayar 2>&1 | ForEach-Object { "$_" }

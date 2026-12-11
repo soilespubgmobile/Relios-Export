@@ -107,7 +107,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: app/ReliosExport/ffmpeg/hevc.exe
-          key: hevc-win64-stable-${{ hashFiles('tools/build-hevc.sh') }}
+          key: hevc-win64-onayli-${{ hashFiles('.github/actions/hevc-motoru/ONAYLI_SHA256') }}
 
       - name: Onayli hevc.exe'yi bul ve dogrula
         shell: pwsh

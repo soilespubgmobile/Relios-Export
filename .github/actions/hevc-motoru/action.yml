@@ -12,7 +12,7 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: app/ReliosExport/ffmpeg/hevc.exe
-        key: hevc-win64-stable-${{ hashFiles('tools/build-hevc.sh') }}
+        key: hevc-win64-onayli-${{ hashFiles('.github/actions/hevc-motoru/ONAYLI_SHA256') }}
 
     - name: Onaylı HEVC motorunu denetle (önbellek / saklanan derleme)
       id: hevc-onay
@@ -26,7 +26,8 @@ runs:
         $onayli = $null
         if (Test-Path -LiteralPath $kayit) {
           $satir = Get-Content -LiteralPath $kayit | Where-Object { $_ -match '^([0-9a-f]{64})\s+hevc\.exe\s*$' } | Select-Object -First 1
-          if ($satir) { $onayli = ($satir -split '\s+')[0] }
+          if (-not $satir) { Write-Host "::error::$kayit var ama '<64 onaltılık> hevc.exe' satırı yok (bozuk kayıt)."; exit 1 }
+          $onayli = ($satir -split '\s+')[0].ToLowerInvariant()
         }
         function Ozet([string]$yol) { (Get-FileHash -LiteralPath $yol -Algorithm SHA256).Hash.ToLowerInvariant() }
         if ($onayli) { "Onaylı hevc.exe: sha256 $onayli" } else { "Onaylı kayıt yok (ilk onay bekleniyor): SHA-256 bilgi olarak yazılır." }
@@ -82,6 +83,7 @@ runs:
         $kayit = '.github/actions/hevc-motoru/ONAYLI_SHA256'
         $h = (Get-FileHash -LiteralPath 'app/ReliosExport/ffmpeg/hevc.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
         $satir = if (Test-Path -LiteralPath $kayit) { Get-Content -LiteralPath $kayit | Where-Object { $_ -match '^([0-9a-f]{64})\s+hevc\.exe\s*$' } | Select-Object -First 1 } else { $null }
+        if ((Test-Path -LiteralPath $kayit) -and -not $satir) { Write-Host "::error::$kayit var ama '<64 onaltılık> hevc.exe' satırı yok (bozuk kayıt)."; exit 1 }
         if ($satir -and ($satir -split '\s+')[0] -ne $h) {
           Write-Host "::error::Yeniden derlenen hevc.exe onaylı kayıttan farklı (sha256 $h, onaylı $(($satir -split '\s+')[0])). Yeni motor sınanıp elle onaylanmalı: GELISTIRME.md (ONAYLI_SHA256 / ONAYLI_DERLEME)."
           exit 1

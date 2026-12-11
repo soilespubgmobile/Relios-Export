@@ -1,8 +1,9 @@
 """İki çıktının görüntü ve ses paketlerini karşılaştırır (ffmpeg-dogrula "0.17.1 ile aynı" adımı, 0.23.9).
 
-Her izde paketlerin verisi (MD5), boyutu, anahtar kare bayrağı ve PTS / DTS / süresi ortak zaman biriminde (izin
-zaman tabanıyla çarpılmış kesirli saniye) birebir aynı olmalı. İlk PTS'ler ayrı ayrı sıfırlanmaz: başlangıç kayması
-da fark sayılır. Kapsayıcının kendi alanları (kodlama tarihi, sürüm yazısı) karşılaştırılmaz.
+Her izde başlık (kodlayıcı, profil, seviye, piksel biçimi, boyut, renk etiketleri, ses biçimi ve extradata'nın MD5'i:
+H.264'te SPS / PPS orada) ve paketlerin verisi (MD5), boyutu, anahtar kare bayrağı ve PTS / DTS / süresi ortak zaman
+biriminde (izin zaman tabanıyla çarpılmış kesirli saniye) birebir aynı olmalı. İlk PTS'ler ayrı ayrı sıfırlanmaz:
+başlangıç kayması da fark sayılır. Kapsayıcının kendi alanları (kodlama tarihi, sürüm yazısı) karşılaştırılmaz.
 
 Kullanım: python akis_karsilastir.py <ffprobe> <birinci çıktı> <ikinci çıktı>
 Son satır: "SONUC=aynı (…)" ya da "SONUC=FARK"; FARK'ta çıkış kodu 1.
@@ -11,6 +12,19 @@ from fractions import Fraction
 import json
 import subprocess
 import sys
+
+
+BASLIK = ("codec_name", "profile", "level", "pix_fmt", "width", "height", "sample_aspect_ratio", "color_range",
+          "color_space", "color_transfer", "color_primaries", "field_order", "sample_rate", "channels",
+          "channel_layout", "initial_padding", "extradata_hash")
+
+
+def basliklar(ffprobe, yol):
+    """{"video": {...}, "audio": {...}}: izin başlık alanları (Fable'ın 4.4-d önerisi: SPS farkı da görülsün)."""
+    j = json.loads(subprocess.check_output([
+        ffprobe, "-v", "error", "-show_data_hash", "MD5", "-show_entries", "stream=codec_type," + ",".join(BASLIK),
+        "-of", "json", str(yol)]))
+    return {s["codec_type"]: {k: s.get(k) for k in BASLIK} for s in j["streams"]}
 
 
 def paketler(ffprobe, yol):
@@ -42,6 +56,13 @@ def yaz(paket):
 
 def karsilastir(ffprobe, a, b):
     """("aynı (…)", None) ya da ("FARK", açıklama)."""
+    ba, bb = basliklar(ffprobe, a), basliklar(ffprobe, b)
+    if set(ba) != set(bb):
+        return "FARK", f"izler farklı: {sorted(ba)} / {sorted(bb)}"
+    for tur in sorted(ba):
+        farkli = [k for k in BASLIK if ba[tur][k] != bb[tur][k]]
+        if farkli:
+            return "FARK", f"{tur} başlığı: " + ", ".join(f"{k} {ba[tur][k]} / {bb[tur][k]}" for k in farkli)
     pa, pb = paketler(ffprobe, a), paketler(ffprobe, b)
     if set(pa) != set(pb):
         return "FARK", f"izler farklı: {sorted(pa)} / {sorted(pb)}"
@@ -56,7 +77,7 @@ def karsilastir(ffprobe, a, b):
         ilk = next((p[0] for p in x if p[0] is not None), None)
         notlar.append(f"{'görüntü' if tur == 'video' else 'ses' if tur == 'audio' else tur} {len(x)} paket"
                       + ("" if ilk is None else f", ilk {float(ilk):.6f} sn"))
-    return "aynı (" + "; ".join(notlar) + ")", None
+    return "aynı (başlıklar; " + "; ".join(notlar) + ")", None
 
 
 def main():

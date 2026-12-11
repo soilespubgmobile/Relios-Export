@@ -137,12 +137,14 @@ jobs:
           }
 
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         if: always()
         with:
           name: kararlilik238
           path: kararlilik238/sonuc.json
 
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         if: always()
         with:
           name: cozucu238
@@ -152,6 +154,7 @@ jobs:
         run: python -X utf8 tools/kararlilik236.py --smoke smoke/ReliosExport.Smoke.exe --out kararlilik236
 
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         if: always()
         with:
           name: kararlilik236
@@ -164,6 +167,7 @@ jobs:
         run: python -X utf8 tools/h264_kare_zamanlari.py --smoke smoke/ReliosExport.Smoke.exe --out vfr-regression
 
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         if: always()
         with:
           name: h264-kare-zamanlari
@@ -172,6 +176,7 @@ jobs:
       - name: Kodlayıcı regresyon sonuçları
         if: always()
         uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: kodlayici-regresyonlari
           path: codec-regression/regresyon.json
@@ -181,6 +186,7 @@ jobs:
         run: python -X utf8 tools/kararlilik237.py --smoke smoke/ReliosExport.Smoke.exe --out kararlilik237
 
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         if: always()
         with:
           name: kararlilik237
