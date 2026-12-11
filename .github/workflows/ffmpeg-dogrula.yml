@@ -417,14 +417,21 @@ jobs:
           $out2 = Join-Path $d 'cokme.log'
           $p = Start-Process -FilePath (Resolve-Path ./smoke/ReliosExport.Smoke.exe).Path -ArgumentList @("`"$kaynak`"", "`"$c2`"") -RedirectStandardOutput $out2 -RedirectStandardError (Join-Path $d 'cokme.err') -PassThru -NoNewWindow
           $null = $p.Handle
-          $ara = $null; $veri = $false
+          # Yazilmakta olan dosyanin klasor listesindeki boyutu (Get-ChildItem) NTFS'te dosya kapanana kadar 0 kalabilir
+          # (ilk kosuda veri ancak hevc.exe dosyayi kapatinca gorundu, motor o an bitmisti): boyut acik bir taniticidan
+          # okunur; hevc.exe calisirken ve ara dosyada veri varken sonlandirilir.
+          function Boyut([string]$yol) { try { $f = [IO.File]::Open($yol, 'Open', 'Read', 'ReadWrite, Delete'); try { $f.Length } finally { $f.Dispose() } } catch { 0 } }
+          $ara = $null; $veri = $false; $oldurulen = @()
           for ($i = 0; $i -lt 900 -and -not $p.HasExited; $i++) {
             $ara = Get-ChildItem -LiteralPath $c2 -Directory -Filter '*.part-hevc' -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($ara -and @(Get-ChildItem -LiteralPath $ara.FullName -Filter 'hevc.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 0 }).Count) { $veri = $true; break }
+            $motor = @(Get-Process -Name hevc -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\smoke\ffmpeg\*' })
+            if ($ara -and $motor.Count -and (Boyut (Join-Path $ara.FullName 'hevc.mp4')) -gt 0) {
+              $veri = $true; $oldurulen = $motor
+              $motor | Stop-Process -Force -ErrorAction SilentlyContinue
+              break
+            }
             Start-Sleep -Milliseconds 200
           }
-          $oldurulen = @(Get-Process -Name hevc -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\smoke\ffmpeg\*' })
-          $oldurulen | Stop-Process -Force -ErrorAction SilentlyContinue
           $s2 = @()
           if (-not $p.WaitForExit(180000)) { $p | Stop-Process -Force -ErrorAction SilentlyContinue; $s2 += 'Smoke 3 dakikada kapanmadı (kilitlendi)' }
           $p.WaitForExit()
