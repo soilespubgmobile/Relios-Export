@@ -211,9 +211,28 @@ internal static partial class BirimKontrol
         var cbr = Varsayilanlar.YouTube();
         cbr.Video.X264.Mod = X264Modu.Cbr;
         cbr.Video.X264.BitHizi = 8000;
-        // 8000 kb/s × 100 sn = 100 MB (dolgu verisiyle kesin); AAC sayılmaz; %95 → 95 000 000 bayt.
-        Kontrol("Kesin alt sınır: x264 CBR, AAC", "95000000", BoyutTahmini.EnAz(cbr, on, sesSecimi).ToString(CultureInfo.InvariantCulture));
+        // x264 CBR kesin alt sınır değil (0.23.9; FFmpeg 9.0.3: ek parametresiz 1 sn'lik kodlama 0,95 × bit hızının
+        // altında, filler=0 + vbv-maxrate ile dolgu tamamen kalkıyor): görüntü sayılmaz, AAC de sayılmaz → 0.
+        Kontrol("Kesin alt sınır: x264 CBR, AAC (görüntü sayılmaz)", "0", BoyutTahmini.EnAz(cbr, on, sesSecimi).ToString(CultureInfo.InvariantCulture));
+        var kisa = on with { DurationSeconds = 1, VideoSuresi = 1 };
+        Kontrol("Kesin alt sınır: x264 CBR, 1 sn, ek parametresiz", "0", BoyutTahmini.EnAz(cbr, kisa, sesSecimi).ToString(CultureInfo.InvariantCulture));
+        var cbrEk = Varsayilanlar.YouTube();
+        cbrEk.Video.X264.Mod = X264Modu.Cbr;
+        cbrEk.Video.X264.BitHizi = 8000;
+        cbrEk.Video.X264.EkParametreler = "filler=0:vbv-maxrate=16000";
+        Kontrol("Kesin alt sınır: x264 CBR, filler=0 + vbv-maxrate", "0", BoyutTahmini.EnAz(cbrEk, on, sesSecimi).ToString(CultureInfo.InvariantCulture));
+        var cbrWav = Varsayilanlar.YouTube();
+        cbrWav.Video.X264.Mod = X264Modu.Cbr;
+        cbrWav.Video.X264.BitHizi = 8000;
+        cbrWav.Ses.Kodlayici = SesKodlayici.Wav;
+        cbrWav.Ses.WavBit = WavBitDerinligi.Bit16;
+        cbrWav.Ses.OrnekHizi = 48000;
+        cbrWav.Ses.Kanal = KanalModu.Stereo;
+        // Yalnızca WAV ses sayılır: 18 240 000 bayt (yukarıdaki CRF + WAV ile aynı).
+        Kontrol("Kesin alt sınır: x264 CBR + WAV (yalnızca ses)", "18240000", BoyutTahmini.EnAz(cbrWav, on, sesSecimi).ToString(CultureInfo.InvariantCulture));
         Kontrol("Kesin alt sınır: CRF, AAC (bilinmiyor)", "0", BoyutTahmini.EnAz(Varsayilanlar.YouTube(), on, sesSecimi).ToString(CultureInfo.InvariantCulture));
+        // Uyarı tahmini x264 CBR'de kalır (yalnızca uyarı; ret değil).
+        Kontrol("x264 CBR tahmini var (uyarı için)", "True", (BoyutTahmini.Hesapla(cbr, on, sesSecimi) is { Bayt: > 0 }).ToString());
 
         // Kişisel profillerde ad ve dosya eki çakışmaz (0.23.8'e kadar "A?" ile "A*" aynı eki, "_A_", alıyordu).
         Console.WriteLine();

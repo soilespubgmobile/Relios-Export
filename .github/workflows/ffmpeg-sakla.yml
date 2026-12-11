@@ -15,6 +15,12 @@ on:
         description: "Saklanacak FFmpeg derlemesinin run numarasi (bos: ffmpeg-build/ONAYLI_DERLEME'deki)"
         required: false
         default: ""
+      ne:
+        description: "Saklanacak: hepsi, ffmpeg ya da hevc (0.23.9: onayli hevc.exe de saklanir)"
+        required: false
+        default: "hepsi"
+        type: choice
+        options: [hepsi, ffmpeg, hevc]
 
 permissions:
   contents: read
@@ -22,6 +28,7 @@ permissions:
 
 jobs:
   sakla:
+    if: inputs.ne != 'hevc'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -85,3 +92,60 @@ jobs:
             echo "- \`ffmpeg-build/ONAYLI_DERLEME\` dosyasina bu numara yazilir; dogrulama is akislarina \`run_id\` olarak bu numara verilir."
             echo "- GitHub bu ciktiyi 90 gun saklar: sure dolmadan bu is akisi yeniden calistirilir (GELISTIRME.md)."
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Onayli HEVC motoru (0.23.9): .github/actions/hevc-motoru/ONAYLI_SHA256'daki hevc.exe once onbellekten (Windows, ayni
+  # anahtar), yoksa ONAYLI_DERLEME'deki calismanin "relios-hevc-win64" ciktisindan alinir; SHA-256 ayniysa ayni dosya
+  # 90 gun saklanacak yeni cikti olarak yuklenir. Hicbir sey derlenmez. Sonra ONAYLI_DERLEME'ye bu calismanin numarasi yazilir.
+  hevc:
+    if: inputs.ne != 'ffmpeg'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Onayli HEVC motorunun onbellegi
+        uses: actions/cache/restore@v5
+        with:
+          path: app/ReliosExport/ffmpeg/hevc.exe
+          key: hevc-win64-stable-${{ hashFiles('tools/build-hevc.sh') }}
+
+      - name: Onayli hevc.exe'yi bul ve dogrula
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $satir = Get-Content -LiteralPath .github/actions/hevc-motoru/ONAYLI_SHA256 | Where-Object { $_ -match '^([0-9a-f]{64})\s+hevc\.exe\s*$' } | Select-Object -First 1
+          if (-not $satir) { Write-Host "::error::ONAYLI_SHA256'da hevc.exe kaydi yok"; exit 1 }
+          $onayli = ($satir -split '\s+')[0]
+          $yol = 'app/ReliosExport/ffmpeg/hevc.exe'
+          $h = if (Test-Path -LiteralPath $yol) { (Get-FileHash -LiteralPath $yol -Algorithm SHA256).Hash.ToLowerInvariant() } else { '' }
+          if ($h -ne $onayli) {
+            "Onbellekte onayli hevc.exe yok ($h); saklanan derlemeden indiriliyor."
+            $id = (Get-Content -LiteralPath .github/actions/hevc-motoru/ONAYLI_DERLEME -Raw).Trim()
+            gh run download $id -R $env:GITHUB_REPOSITORY -n relios-hevc-win64 -D hevc-indir
+            $bulunan = Get-ChildItem -Recurse -File hevc-indir -Filter hevc.exe | Select-Object -First 1
+            if (-not $bulunan) { Write-Host "::error::run $id icinde hevc.exe yok"; exit 1 }
+            $h = (Get-FileHash -LiteralPath $bulunan.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($h -ne $onayli) { Write-Host "::error::indirilen hevc.exe onayli kayittan farkli ($h)"; exit 1 }
+            $yol = $bulunan.FullName
+          }
+          New-Item -ItemType Directory hevc-sakla -Force | Out-Null
+          Copy-Item -LiteralPath $yol -Destination hevc-sakla/hevc.exe
+          "$onayli  hevc.exe" | Out-File -Encoding ascii hevc-sakla/SHA256.txt
+          "OK  hevc.exe  sha256 $h  $((Get-Item hevc-sakla/hevc.exe).Length) bayt"
+          exit 0
+
+      - name: Onayli hevc.exe'yi yukle (90 gun)
+        uses: actions/upload-artifact@v7
+        with:
+          name: relios-hevc-win64
+          path: hevc-sakla/
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Ozet
+        shell: pwsh
+        run: |
+          @("### Onayli HEVC motoru saklandi", "", "- Bu calismanin numarasi: ``$env:GITHUB_RUN_ID``",
+            "- ``.github/actions/hevc-motoru/ONAYLI_DERLEME`` dosyasina bu numara yazilir (onbellek bosken motor buradan indirilir).",
+            "- GitHub bu ciktiyi 90 gun saklar: sure dolmadan ve yenisi indirilip ayni SHA-256'yi verdigi gorulmeden eski numara birakilmaz.") | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append

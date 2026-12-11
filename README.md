@@ -2,6 +2,14 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.23.9
+
+“Kaynakla aynı” kare hızında karelerin zamanı kaynağa göre seçilir. Kareleri kare hızının ızgarasına oturan kaynak 0.17.1’deki gibi sabit kare hızıyla çıkar; değişken kare hızlı ya da ızgaraya oturmayan kaynağın zamanları 0.23.5’teki gibi korunur. Aynı kural x264, x265, H.264 ve HEVC NVIDIA kodlamasında, tek ve çok geçişte geçerlidir. Çok geçişte geç başlayan görüntünün başı artık çoğalmaz.
+
+Bilinen sınır: ızgaraya yarım kare kaymış sabit kare hızlı kaynak (ör. 24 fps MKV ile 48 kHz AAC) zamanları korunarak çıkar.
+
+Doğrulamayı geçemeyen ya da hedef boyutu ikinci kez aşan çıktı silinmez: `.dogrulanamadi` ya da `.hedef-asildi` ekli adla saklanır ve günlük yazılır. Yarım kalan liste bozuk olsa da program açılır. Kişisel profillerin adları ve dosya ekleri çakışmaz. Ağ yolu, sanal sürücü (subst) ya da bağlantı üzerinden de reddedilir. Boş alan yalnızca WAV ses kesin sığmıyorsa dışa aktarmayı durdurur; diğer durumlarda uyarı gösterilir.
+
 ## 0.23.8
 
 DXV3 HQ görüntüsü YCgCo matrisinden BT.709’a çevrilir. Kaynak boyutunda DVCPRO HD aktarılırken MOV dosyasının görünür alanı, H.263I aktarılırken çözülmüş karenin piksel oranı kullanılır. DPX ve VVC akışında kare boyutu değiştiğinde ortadan kırpma yeni kareye göre hesaplanır. Harici sesin ilk örneği videonun başlangıcına yerleştirilir. Kullanıcının ses gecikmesi ayarı bundan sonra uygulanır.

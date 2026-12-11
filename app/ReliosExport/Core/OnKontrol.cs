@@ -46,14 +46,14 @@ public sealed class OnKontrol
 
         if (bos is { } alan)
         {
-            // Kesin sığmayacak çıktı (boyutu ayardan kesin bilinen parçalar bile boş alandan büyük: WAV ses, x264 CBR)
-            // başlamadan durur: uzun bir kodlama sonunda "disk dolu" ile boşa gitmesin. Tahmin (yaklaşık / en çok / hedef)
-            // boş alandan büyükse yalnızca uyarı: çıktı tahminden küçük olabilir.
+            // Kesin sığmayacak çıktı (boyutu ayardan kesin bilinen WAV ses bile boş alandan büyük) başlamadan durur: uzun
+            // bir kodlama sonunda "disk dolu" ile boşa gitmesin. Tahmin (yaklaşık / en çok / hedef; x264 CBR dahil) boş
+            // alandan büyükse yalnızca uyarı: çıktı tahminden küçük olabilir.
             var enAz = BoyutTahmini.EnAz(deneme, m, ses);
             if (enAz > alan)
             {
                 throw new IOException(
-                    $"Boş alan {BoyutTahmini.Yaz(alan)}, bu çıktı en az {BoyutTahmini.Yaz(enAz)} (WAV ses / sabit bit hızı).",
+                    $"Boş alan {BoyutTahmini.Yaz(alan)}, bu çıktı en az {BoyutTahmini.Yaz(enAz)} (WAV ses).",
                     unchecked((int)0x80070070));
             }
 

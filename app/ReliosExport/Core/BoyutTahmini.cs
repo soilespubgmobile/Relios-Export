@@ -44,27 +44,20 @@ public static class BoyutTahmini
 
     /// <summary>
     /// Çıktının kesin alt sınırı (bayt; ön kontrol boş alan bundan azsa dışa aktarmayı başlatmaz): yalnızca boyutu ayardan
-    /// kesin bilinen parçalar, %5 payla. WAV ses (örnek hızı × bit × kanal × süre) ve x264'ün sabit bit hızı (CBR:
-    /// nal-hrd=cbr ve dolgu verisi; x264 boşluğu dolgu verisiyle doldurur). Diğerleri (CRF, ortalama / değişken bit hızı,
-    /// hedef boyut, AAC, NVENC, HEVC, kopya) sıfır sayılır: boyutları görüntüye bağlı, tahminden çok küçük çıkabilir
-    /// (onlarda yetersiz alan yalnızca uyarıdır: yanlışlıkla reddedilmesin).
+    /// kesin bilinen parça, %5 payla: WAV ses (örnek hızı × bit × kanal × süre). Görüntü hiçbir kodlayıcıda sayılmaz: CRF,
+    /// ortalama / değişken bit hızı, hedef boyut, NVENC, HEVC ve kopyada boyut görüntüye bağlı; x264'ün sabit bit hızı
+    /// (CBR) da kesin değil (0.23.9, Codex'in FFmpeg 9.0.3 ölçümü: 2000 kb/s, tampon 4000 kbit, ek parametresiz 1 sn'lik
+    /// kodlama 202 008 bayt, 0.23.8'in "alt sınırı" 237 500; ek parametrelerde filler=0 ile vbv-maxrate birlikte 12 sn'de
+    /// 18 129 bayt). Görüntüde ve AAC'de yetersiz alan yalnızca uyarıdır (<see cref="Hesapla"/>): yanlışlıkla reddedilmesin.
     /// </summary>
     public static long EnAz(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
     {
-        double kbit = 0;
-        var x = a.Video.X264;
-        if (a.Video.Kodlayici == VideoKodlayici.X264 && a.Video.HedefMb == 0 && x.Mod == X264Modu.Cbr
-            && ArgsBuilder.X264EkHizKontrolu(x) is null && !ArgsBuilder.X264KayipsizMi(a, m))
+        if (a.Ses.Kodlayici != SesKodlayici.Wav || ses.Tur == SesSecimTuru.Yok)
         {
-            kbit += x.BitHizi * VideoSuresi(m);
+            return 0;
         }
 
-        if (a.Ses.Kodlayici == SesKodlayici.Wav && ses.Tur != SesSecimTuru.Yok)
-        {
-            kbit += SesBitHizi(a.Ses, ses) * SesSuresi(a, m, ses);
-        }
-
-        return (long)Math.Max(0, kbit * 1000 / 8 * 0.95);
+        return (long)Math.Max(0, SesBitHizi(a.Ses, ses) * SesSuresi(a, m, ses) * 1000 / 8 * 0.95);
     }
 
     internal static double VideoSuresi(MediaInfo m) => m.VideoSuresi > 0 ? m.VideoSuresi : m.DurationSeconds;

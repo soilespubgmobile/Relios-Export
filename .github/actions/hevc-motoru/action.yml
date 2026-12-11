@@ -1,30 +1,94 @@
 name: Kararlı HEVC motoru
-description: Doğrulanmış kaynaklardan çevrimdışı Windows motorunu hazırlar
+description: Onaylı HEVC motorunu (hevc.exe) hazırlar; SHA-256'sı ONAYLI_SHA256 ile aynı olmalı
+# 0.23.9: hevc.exe FFmpeg gibi onaylı kayda bağlı. Sıra: önbellek → saklanan onaylı derleme (ONAYLI_DERLEME'deki
+# çalışmanın "relios-hevc-win64" çıktısı, ffmpeg-sakla.yml 90 günde bir yeniler) → resmî kaynaklardan derleme. Her yolda
+# dosyanın SHA-256'sı ONAYLI_SHA256 ile karşılaştırılır; yeniden derlenen motor farklıysa iş DURUR (derleme tekrarlanabilir
+# değil: araç zinciri güncellenir, PE zaman damgası): yeni motor sınanıp elle onaylanır (GELISTIRME.md).
 runs:
   using: composite
   steps:
-    - name: Doğrulanan kaynaklardan derlenen HEVC motorunun önbelleği
+    - name: Onaylı HEVC motorunun önbelleği
       id: hevc-cache
       uses: actions/cache/restore@v5
       with:
         path: app/ReliosExport/ffmpeg/hevc.exe
         key: hevc-win64-stable-${{ hashFiles('tools/build-hevc.sh') }}
 
+    - name: Onaylı HEVC motorunu denetle (önbellek / saklanan derleme)
+      id: hevc-onay
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        $kayit = '.github/actions/hevc-motoru/ONAYLI_SHA256'
+        $derleme = '.github/actions/hevc-motoru/ONAYLI_DERLEME'
+        $hedef = 'app/ReliosExport/ffmpeg/hevc.exe'
+        $onayli = $null
+        if (Test-Path -LiteralPath $kayit) {
+          $satir = Get-Content -LiteralPath $kayit | Where-Object { $_ -match '^([0-9a-f]{64})\s+hevc\.exe\s*$' } | Select-Object -First 1
+          if ($satir) { $onayli = ($satir -split '\s+')[0] }
+        }
+        function Ozet([string]$yol) { (Get-FileHash -LiteralPath $yol -Algorithm SHA256).Hash.ToLowerInvariant() }
+        if ($onayli) { "Onaylı hevc.exe: sha256 $onayli" } else { "Onaylı kayıt yok (ilk onay bekleniyor): SHA-256 bilgi olarak yazılır." }
+        if (Test-Path -LiteralPath $hedef) {
+          $h = Ozet $hedef
+          if (-not $onayli -or $h -eq $onayli) {
+            "hevc.exe önbellekten: sha256 $h" + $(if ($onayli) { ' (onaylı kayıtla aynı)' } else { '' })
+            "hazir=true" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          "Önbellekteki hevc.exe onaylı kayıttan farklı (sha256 $h): kullanılmıyor."
+          Remove-Item -LiteralPath $hedef
+        }
+        if ($onayli -and (Test-Path -LiteralPath $derleme)) {
+          $id = (Get-Content -LiteralPath $derleme -Raw).Trim()
+          gh run download $id -R $env:GITHUB_REPOSITORY -n relios-hevc-win64 -D hevc-indir 2>&1 | ForEach-Object { "$_" }
+          $yol = Get-ChildItem -Recurse -File hevc-indir -Filter hevc.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($yol) {
+            $h = Ozet $yol.FullName
+            if ($h -eq $onayli) {
+              New-Item -ItemType Directory (Split-Path $hedef) -Force | Out-Null
+              Copy-Item -LiteralPath $yol.FullName -Destination $hedef
+              "hevc.exe saklanan onaylı derlemeden (run $id): sha256 $h (onaylı kayıtla aynı)"
+              "hazir=true" >> $env:GITHUB_OUTPUT
+              exit 0
+            }
+            "Saklanan derlemedeki hevc.exe onaylı kayıttan farklı (run $id, sha256 $h)."
+          } else {
+            "Saklanan onaylı derleme indirilemedi (run $id; süresi dolmuş olabilir: ffmpeg-sakla.yml)."
+          }
+        }
+        "hazir=false" >> $env:GITHUB_OUTPUT
+        exit 0
+
     - uses: msys2/setup-msys2@v2
-      if: steps.hevc-cache.outputs.cache-hit != 'true'
+      if: steps.hevc-onay.outputs.hazir != 'true'
       with:
         msystem: UCRT64
         update: true
         install: git make diffutils mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf
 
     - name: Kararlı HEVC motorunu resmî kaynaklarından derle
-      if: steps.hevc-cache.outputs.cache-hit != 'true'
+      if: steps.hevc-onay.outputs.hazir != 'true'
       shell: msys2 {0}
       run: |
         mkdir -p /tmp/relios-hevc "$PWD/app/ReliosExport/ffmpeg"
         bash tools/build-hevc.sh /tmp/relios-hevc "$PWD/app/ReliosExport/ffmpeg"
 
-    - name: Derlenen HEVC motorunu sonraki deneme için sakla
+    - name: Derlenen HEVC motorunu onaylı kayıtla karşılaştır
+      if: steps.hevc-onay.outputs.hazir != 'true'
+      shell: pwsh
+      run: |
+        $kayit = '.github/actions/hevc-motoru/ONAYLI_SHA256'
+        $h = (Get-FileHash -LiteralPath 'app/ReliosExport/ffmpeg/hevc.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
+        $satir = if (Test-Path -LiteralPath $kayit) { Get-Content -LiteralPath $kayit | Where-Object { $_ -match '^([0-9a-f]{64})\s+hevc\.exe\s*$' } | Select-Object -First 1 } else { $null }
+        if ($satir -and ($satir -split '\s+')[0] -ne $h) {
+          Write-Host "::error::Yeniden derlenen hevc.exe onaylı kayıttan farklı (sha256 $h, onaylı $(($satir -split '\s+')[0])). Yeni motor sınanıp elle onaylanmalı: GELISTIRME.md (ONAYLI_SHA256 / ONAYLI_DERLEME)."
+          exit 1
+        }
+        "Derlenen hevc.exe: sha256 $h" + $(if ($satir) { ' (onaylı kayıtla aynı)' } else { ' (onaylı kayıt yok)' })
+
+    - name: HEVC motorunu sonraki deneme için sakla
       if: steps.hevc-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v5
       with:

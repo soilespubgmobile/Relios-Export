@@ -7,17 +7,16 @@ import subprocess
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urlsplit
 
 TOOLS = Path(__file__).resolve().parent
 
 
 def download(url, path):
-    args = ['curl.exe', '--fail', '--silent', '--show-error', '--location', '--retry', '2', '--max-time', '240']
-    result = subprocess.run([*args, '--output', path, url])
-    if result.returncode == 6 and urlsplit(url).hostname in {'samples.ffmpeg.org', 'fate-suite.ffmpeg.org'}:
-        result = subprocess.run([*args, '--resolve', f'{urlsplit(url).hostname}:443:79.124.17.100', '--output', path, url])
-    result.check_returncode()
+    # Resmî adresinden; geçici ağ / DNS hatasında yeniden dener (0.23.9: sabit IP yedeği kaldırıldı). Dosyanın SHA-256'sı
+    # çağıran yerde denetlenir (prepare).
+    args = ['curl.exe', '--fail', '--silent', '--show-error', '--location', '--retry', '5', '--retry-all-errors',
+            '--retry-delay', '10', '--max-time', '240']
+    subprocess.run([*args, '--output', path, url]).check_returncode()
 
 
 def prepare(specs, path):

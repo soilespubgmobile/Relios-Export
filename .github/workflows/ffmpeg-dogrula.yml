@@ -271,6 +271,70 @@ jobs:
           if ($hatali) { "`nKaynak zamani denetiminde sorun var."; exit 1 }
           "`nKaynak zamani: program = es, izgara tahmini = FFmpeg'in vfr ciktisi."
 
+      - name: 0.17.1 ile ayni (sabit kare hizli kaynak; tek is parcacigi, goruntu ve ses paketleri)
+        if: always()
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          # 0.23.9'un izgara yolu sabit kare hizli kaynakta 0.17.1'in ciktisini vermeli (FFmpeg 9.0.3'te MOV / MP4'te
+          # seceneksiz kip vfr). 0.17.1'in Smoke'u (fdd6583) ayni onayli FFmpeg'le; x264 tek is parcacigi (VBV siniri tutunca
+          # cok is parcacigi tekrarlanabilir degil), hiz ayari iki surumde de medium (sure icin). Bilinen komut farklari:
+          # -map 0:V:0 (0.23.8), -fps_mode:v vfr (0.23.9), scale=G:Y (0.23.8; SAR 1'de ayni boyut). Paketler (veri, boyut,
+          # anahtar kare, PTS / DTS / sure ortak zaman biriminde; ilk PTS'ler ayri ayri sifirlanmadan) birebir ayni olmali.
+          git fetch --no-tags --depth=1 origin fdd6583f35dd98048e87b3deaff351a0e85fba53
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git worktree add --detach ../w0171 FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build ../w0171/tools/ReliosExport.Smoke -c Release -o smoke0171 --nologo -v q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory smoke0171/ffmpeg -Force | Out-Null
+          Copy-Item "$env:FFBIN/ffmpeg.exe","$env:FFBIN/ffprobe.exe" smoke0171/ffmpeg/
+          $kok = (Resolve-Path kaynaklar).Path
+          # Gec baslayan goruntu (ses 0'da, goruntu 0,5 sn'de): secenekli / seceneksiz vfr kipinin basi korumasini sinar.
+          $gec = Join-Path $PWD 'gec_baslayan_720p30.mkv'
+          ffmpeg -v error -y -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=3" -itsoffset 0.5 -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=2.5" -map 1:v -map 0:a -c:v libx264 -preset ultrafast -c:a aac $gec
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $kaynaklar = @((Join-Path $kok '01_yatay_1080p60_h264_wav16_44k.mkv'), (Join-Path $kok '02_dikey_1080x1920_h264_wav24_48k.mov'), (Join-Path $kok '03_telefon_donuk_hevc10.mp4'), $gec)
+          $ayar = @('--ayarla', 'Video.X264.OnAyar=medium', '--ayarla', 'Video.X264.IsParcacigi=1')
+          $satirlar = @(); $hatali = 0; $i = 0
+          foreach ($src in $kaynaklar) {
+            $i++
+            $ad = [IO.Path]::GetFileName($src)
+            Write-Host "::group::$i. $ad"
+            $d17 = Join-Path $PWD "s0171/$i"; $d23 = Join-Path $PWD "s0239/$i"
+            $l17 = & ./smoke0171/ReliosExport.Smoke.exe $src $d17 @ayar 2>&1 | ForEach-Object { "$_" }
+            $r17 = $LASTEXITCODE
+            $l23 = & ./smoke/ReliosExport.Smoke.exe $src $d23 @ayar 2>&1 | ForEach-Object { "$_" }
+            $r23 = $LASTEXITCODE
+            $zaman = [string]($l23 | Where-Object { $_ -like 'KAYNAK_ZAMANI=*' } | Select-Object -First 1)
+            Write-Host ("0.17.1: " + [string]($l17 | Where-Object { $_ -like 'Komut 1/*' } | Select-Object -First 1))
+            Write-Host ("0.23.9: " + [string]($l23 | Where-Object { $_ -like 'Komut 1/*' } | Select-Object -First 1))
+            Write-Host $zaman
+            $sonuc = 'FARK'; $not = ''
+            if ($r17 -ne 0 -or $r23 -ne 0) {
+              $l17 + $l23 | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
+              $not = "kodlama başarısız (0.17.1 kod $r17, 0.23.9 kod $r23)"
+            } elseif ($zaman -notlike 'KAYNAK_ZAMANI=izgara*') {
+              $not = "kaynak ızgarada değil: $zaman"
+            } else {
+              $a = (Get-ChildItem -LiteralPath $d17 -File | Where-Object { $_.Extension -in '.mov', '.mp4' } | Select-Object -First 1).FullName
+              $b = (Get-ChildItem -LiteralPath $d23 -File | Where-Object { $_.Extension -in '.mov', '.mp4' } | Select-Object -First 1).FullName
+              $ak = & python -X utf8 -I tools/akis_karsilastir.py "$env:FFBIN/ffprobe.exe" $a $b 2>&1 | ForEach-Object { "$_" }
+              $akrc = $LASTEXITCODE
+              $ak | ForEach-Object { Write-Host $_ }
+              $not = (($ak | Where-Object { $_ -like 'SONUC=*' -or $_ -like 'Neden:*' }) -join ' ') -replace 'SONUC=', ''
+              if ($akrc -eq 0) { $sonuc = 'OK' }
+            }
+            if ($sonuc -ne 'OK') { $hatali++ }
+            Write-Host "::endgroup::"
+            $satirlar += "| $i | $ad | $($zaman -replace '^KAYNAK_ZAMANI=', '') | $not | $sonuc |"
+          }
+          $tablo = @("| # | Kaynak | Kaynak zamanı | 0.17.1 ↔ 0.23.9 paketleri | Sonuç |", "|---|---|---|---|---|") + $satirlar
+          "`n===== OZET ====="
+          $tablo | ForEach-Object { $_ }
+          $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if ($hatali) { "`n$hatali kaynakta 0.17.1'den fark var."; exit 1 }
+          "`nSabit kare hizli kaynaklarda cikti 0.17.1'inkiyle paket paket ayni."
+
       - name: Diger ayarlar (YouTube, TikTok, 2 / 3 gecis, WAV + MOV, siyah kenar, ses, NVENC komutu)
         if: always()
         run: |
