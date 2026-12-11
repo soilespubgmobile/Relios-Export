@@ -449,15 +449,16 @@ internal static class ArayuzTaramasi
                 a.Ses.Kodlayici = SesKodlayici.Wav;
                 return a;
             }),
-            ("TikTok · x264 CRF 24 (en çok 8000 kb/s) · FDK AAC 44,1 kHz (varsayılan)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTok())),
+            ("TikTok · x264 CRF 24 (en çok 8000 kb/s) · FDK AAC 44,1 kHz (0.23.9'un varsayılanı: \"TikTok x264 (önceki)\")", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTok0230())),
             ("Instagram · x264 CRF 23 (en çok 12000 kb/s) · FDK AAC 192 kb/s 48 kHz (varsayılan)", ExportProfileId.Instagram, () => Ozel(Varsayilanlar.Instagram())),
             ("TikTok · NVENC CBR · WAV (0.10.0'ın varsayılanı; GitHub'da ekran kartı yok: komut denetlenir)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTokNvenc())),
             ("HEVC · işlemci · kalite ve bit derinliği", ExportProfileId.TikTok, () =>
             {
-                var a = Ozel(Varsayilanlar.TikTok());
+                var a = Ozel(Varsayilanlar.TikTok0230());
                 a.Video.Kodlayici = VideoKodlayici.X265;
                 return a;
             }),
+            ("TikTok · x265 slow CRF 24 (en çok 6000 kb/s) · limit-sao · FDK AAC 48 kHz · iki yön (varsayılan, 0.24.0)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTok())),
             ("TikTok · NVENC sabit kalite", ExportProfileId.TikTok, () =>
             {
                 var a = Ozel(Varsayilanlar.TikTokNvenc());
@@ -514,7 +515,9 @@ internal static class ArayuzTaramasi
 
         foreach (var kod in new[] { VideoKodlayici.X265, VideoKodlayici.HevcNvenc })
         {
-            var a = Ozel(Varsayilanlar.TikTok());
+            // x265 bölümü sınıfın kendi değerleriyle (hız ayarı medium): 0.23.9'un TikTok ayarı (0.24.0'ın TikTok
+            // varsayılanında x265 slow; o ayrı bağlamda yüklenir).
+            var a = Ozel(Varsayilanlar.TikTok0230());
             a.Video.Kodlayici = kod;
             await BaglamaGec(ExportProfileId.TikTok, a);
             foreach (bool kaydet in new[] { false, true })
@@ -539,6 +542,34 @@ internal static class ArayuzTaramasi
                 await Yaz(dlg, renk, "-2");
                 var renkKomutu = kod == VideoKodlayici.X265 ? "cbqpoffs=-2" : "-qp_cb_offset -2";
                 Durumlu($"{kod} renk ofseti önizlemede", dlg.KomutKutusu.Text.Contains(renkKomutu), renkKomutu, dlg.KomutKutusu.Text);
+                if (kod == VideoKodlayici.X265 && !kaydet)
+                {
+                    // 0.24.0: "SAO'yu sınırla (limit-sao)" kutusu SAO kapalıyken (Sao false) kapalı; seçim saklanır, komuta
+                    // yalnızca SAO kapalı değilken yazılır.
+                    var kutular = Denetimler(detay, kod.ToString()).Select(d => d.Oge).OfType<CheckBox>().ToList();
+                    CheckBox Kutu(string yol) => kutular.First(c => c.GetBindingExpression(ToggleButton.IsCheckedProperty)?.ParentBinding.Path.Path == yol);
+                    var sao = Kutu("Sao");
+                    var limit = Kutu("LimitSao");
+                    Esit2("x265 limit-sao kutusu: SAO hız ayarınınken açık", true, limit.IsEnabled);
+                    limit.IsChecked = true;
+                    await Bosta(dlg);
+                    Durumlu("x265 limit-sao: önizlemede limit-sao=1", dlg.KomutKutusu.Text.Contains("limit-sao=1"), "limit-sao=1", dlg.KomutKutusu.Text);
+                    sao.IsChecked = false;
+                    await Bosta(dlg);
+                    Esit2("x265 SAO kapalı: limit-sao kutusu kapalı", false, limit.IsEnabled);
+                    Esit2("x265 SAO kapalı: limit-sao seçimi saklanır", true, limit.IsChecked);
+                    Durumlu("x265 SAO kapalı: önizlemede sao=0, limit-sao yok",
+                        dlg.KomutKutusu.Text.Contains("sao=0") && !dlg.KomutKutusu.Text.Contains("limit-sao"), "sao=0, limit-sao yok", dlg.KomutKutusu.Text);
+                    sao.IsChecked = true;
+                    await Bosta(dlg);
+                    Esit2("x265 SAO açık: limit-sao kutusu açık", true, limit.IsEnabled);
+                    Durumlu("x265 SAO açık: önizlemede sao=1:limit-sao=1", dlg.KomutKutusu.Text.Contains("sao=1:limit-sao=1"), "sao=1:limit-sao=1", dlg.KomutKutusu.Text);
+                    sao.IsChecked = null;
+                    limit.IsChecked = null;
+                    await Bosta(dlg);
+                    Durumlu("x265 SAO ve limit-sao hız ayarının: önizlemede ikisi de yok",
+                        !dlg.KomutKutusu.Text.Contains("sao="), "sao yok", dlg.KomutKutusu.Text);
+                }
                 Bas(Dugme(dlg, kaydet ? "Tamam" : "Vazgeç"));
                 await Kapandi(w, dlg);
                 Esit2($"{kod} {(kaydet ? "Tamam" : "Vazgeç")} hız ayarı", kaydet ? yeni : kod == VideoKodlayici.X265 ? "medium" : "p5",
@@ -824,7 +855,7 @@ internal static class ArayuzTaramasi
             var hepsi = AyarFarklari.BulMetinden(degismis.ToJsonString(), AyarDosyasi.Yaz(Varsayilanlar.TikTok()));
             Esit2("Bütün ayarlar değişince: arayüzde adı olmayan ayar", "yok",
                 hepsi.Where(f => !AyarFarklari.AdiVar(f.Yol) || f.Ad == f.Yol).Select(f => f.Yol).DefaultIfEmpty("yok").Aggregate((x, y) => x + ", " + y));
-            Esit2("Bütün ayarlar değişince: farklı ayar sayısı", 201, hepsi.Count);
+            Esit2("Bütün ayarlar değişince: farklı ayar sayısı (0.24.0: + x265 limit-sao)", 202, hepsi.Count);
             Esit2("Sürüm fark sayılmaz", false, hepsi.Any(f => f.Yol == "Surum"));
             foreach (var (ad, x, y) in new[]
                      {
@@ -839,8 +870,9 @@ internal static class ArayuzTaramasi
                 Durumlu($"Farklar ({ad}): değerler yazılı", fl.All(f => f.Simdi.Length > 0 && f.Diger.Length > 0 && f.Simdi != f.Diger), "yazılı", string.Join(" | ", fl.Select(f => f.Metin)));
             }
 
-            var fa = Varsayilanlar.TikTok();
-            var fb = Varsayilanlar.TikTok();
+            // Farkların yazımı x264 alanlarıyla: 0.23.9'un TikTok ayarı (x264, 44,1 kHz).
+            var fa = Varsayilanlar.TikTok0230();
+            var fb = Varsayilanlar.TikTok0230();
             Esit2("Aynı ayarlar: fark yok", 0, AyarFarklari.Bul(fa, fb).Count);
             fa.Video.X264.Crf = 22;
             fa.Ses.Kodlayici = SesKodlayici.Wav;

@@ -499,14 +499,14 @@ public partial class App : Application
         var arka = (Brush)w.FindResource("BgSurface");
         w.KontrolIcinDoldur();
         EkranGoruntusu.Bekle(w.Dispatcher);
-        // Bekleyen örnek: 60 sn 1080×1920, yanında aynı adlı WAV. TikTok varsayılanı x264 CRF 24 + en yüksek 8000 kb/s
-        // (tampon 12000 kb; 0.16.0), ses FDK AAC 128 kb/s: (8000 + 128) × 60 + 12000 × 0,9 = 498 480 kbit
-        // = 62 310 000 bayt = 62,3 MB → "en çok 62,3 MB".
+        // Bekleyen örnek: 60 sn 1080×1920, yanında aynı adlı WAV. TikTok varsayılanı (0.24.0) x265 CRF 24 + en yüksek
+        // 6000 kb/s (tampon 12000 kb), ses FDK AAC 128 kb/s: (6000 + 128) × 60 + 12000 × 0,9 = 378 480 kbit
+        // = 47 310 000 bayt = 47,3 MB → "en çok 47,3 MB" (0.16.0–0.23.9: x264 8000 / 12000 → 62,3 MB).
         var ilk = w.KontrolIlkSatir;
         rapor.AppendLine("Bekleyen satır (TikTok): " + ilk);
-        if (ilk != "Bekliyor · Ses: edit1.wav · en çok 62,3 MB")
+        if (ilk != "Bekliyor · Ses: edit1.wav · en çok 47,3 MB")
         {
-            throw new InvalidOperationException("TikTok varsayılanında bekleyen satır beklenen gibi değil (en çok 62,3 MB olmalı): " + ilk);
+            throw new InvalidOperationException("TikTok varsayılanında bekleyen satır beklenen gibi değil (en çok 47,3 MB olmalı): " + ilk);
         }
 
         if (ekran is not null)
@@ -560,7 +560,7 @@ public partial class App : Application
                      ("12-varsayilan-menusu-1-varsayilanda", null),
                      ("12-varsayilan-menusu-2-farkli", a =>
                      {
-                         a.Video.X264.Crf = 22;
+                         a.Video.X265.Kalite = 22;
                          a.Ses.Kodlayici = SesKodlayici.Wav;
                      }),
                  })
@@ -694,7 +694,8 @@ public partial class App : Application
         }
 
         // Varsayılanların kodlayıcı komutları (önizlemedeki ile aynı fonksiyon) — kontrol çıktısında görünsün.
-        rapor.Append("x264_tiktok=").Append(ArgsBuilder.X264KomutMetni(Varsayilanlar.TikTok(), 60)).Append('\n');
+        rapor.Append("x264_tiktok=").Append(ArgsBuilder.X264KomutMetni(Varsayilanlar.TikTok0230(), 60)).Append('\n');
+        rapor.Append("x265_tiktok=").Append(string.Join(' ', HevcSecenekleri.Olustur(Varsayilanlar.TikTok(), 60, null))).Append('\n');
         rapor.Append("x264_dikey916=").Append(ArgsBuilder.X264KomutMetni(Varsayilanlar.Dikey916(), 30000.0 / 1001)).Append('\n');
         rapor.Append("nvenc_tiktok=").Append(ArgsBuilder.NvencKomutMetni(Varsayilanlar.TikTokNvenc(), 60)).Append('\n');
         return rapor.ToString();

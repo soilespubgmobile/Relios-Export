@@ -41,6 +41,7 @@ internal static partial class BirimKontrol
         KendiVarsayilanlari();
         AyarDosyasiUyumu();
         KareZamani();
+        TikTok0240();
         Console.WriteLine();
         Console.WriteLine($"Birim kontrol: {_ok + _fark} kontrol, {_fark} fark.");
         return _fark == 0 ? 0 : 1;
@@ -654,20 +655,20 @@ internal static partial class BirimKontrol
         x = KomutMetni(Kaynak(1920, 1080, 60, "h264", "High", 42), Varsayilanlar.TikTokNvenc());
         Iceriyor("TikTok NVENC ayarı 60 fps (30 kare, değişmez)", x, " -g 30 ");
 
-        // TikTok varsayılanı (x264): en çok 10 saniyede bir anahtar kare; en az ve sahne eşiği x264'ün (40).
-        x = KomutMetni(Kaynak(1920, 1080, 60, "h264", "High", 42), Varsayilanlar.TikTok());
-        Iceriyor("TikTok varsayılanı 60 fps (en çok 10 sn: 600 kare)", x, ":keyint=600:");
-        Iceriyor("TikTok varsayılanı: CRF 24, en yüksek bit hızı 8000 kb/s, tampon 12000 kb (0.16.0)", x, ":crf=24:vbv-maxrate=8000:vbv-bufsize=12000");
+        // 0.23.9 TikTok varsayılanı (x264): en çok 10 saniyede bir anahtar kare; en az ve sahne eşiği x264'ün (40).
+        x = KomutMetni(Kaynak(1920, 1080, 60, "h264", "High", 42), Varsayilanlar.TikTok0230());
+        Iceriyor("0.23.9 TikTok varsayılanı 60 fps (en çok 10 sn: 600 kare)", x, ":keyint=600:");
+        Iceriyor("0.23.9 TikTok varsayılanı: CRF 24, en yüksek bit hızı 8000 kb/s, tampon 12000 kb (0.16.0)", x, ":crf=24:vbv-maxrate=8000:vbv-bufsize=12000");
         Iceriyor("0.14.0'ın TikTok varsayılanı: en yüksek bit hızı 6000 kb/s, tampon 12000 kb",
             KomutMetni(Kaynak(1920, 1080, 60, "h264", "High", 42), Varsayilanlar.TikTok0140()), ":crf=24:vbv-maxrate=6000:vbv-bufsize=12000");
-        Iceriyor("TikTok varsayılanı: seviye 5.1 (16 referans kare)", x, " -level:v 5.1 ");
-        Icermiyor("TikTok varsayılanı: başlangıç doluluğu x264'ün (0,9)", x, "vbv-init");
+        Iceriyor("0.23.9 TikTok varsayılanı: seviye 5.1 (16 referans kare)", x, " -level:v 5.1 ");
+        Icermiyor("0.23.9 TikTok varsayılanı: başlangıç doluluğu x264'ün (0,9)", x, "vbv-init");
         Icermiyor("0.11.0'ın TikTok varsayılanı: bit hızı üst sınırı yok",
             KomutMetni(Kaynak(1920, 1080, 60, "h264", "High", 42), Varsayilanlar.TikTok0110()), "vbv-");
-        Icermiyor("TikTok varsayılanı: en az anahtar kare x264'ün", x, "min-keyint");
-        Icermiyor("TikTok varsayılanı: sahne eşiği x264'ün (40)", x, "scenecut");
-        x = KomutMetni(Kaynak(1080, 1920, 30000.0 / 1001, "h264", "High", 40), Varsayilanlar.TikTok());
-        Iceriyor("TikTok varsayılanı 29,97 fps (en çok 10 sn: 300 kare)", x, ":keyint=300:");
+        Icermiyor("0.23.9 TikTok varsayılanı: en az anahtar kare x264'ün", x, "min-keyint");
+        Icermiyor("0.23.9 TikTok varsayılanı: sahne eşiği x264'ün (40)", x, "scenecut");
+        x = KomutMetni(Kaynak(1080, 1920, 30000.0 / 1001, "h264", "High", 40), Varsayilanlar.TikTok0230());
+        Iceriyor("0.23.9 TikTok varsayılanı 29,97 fps (en çok 10 sn: 300 kare)", x, ":keyint=300:");
     }
 
     private static void SesKanallari()
@@ -693,9 +694,9 @@ internal static partial class BirimKontrol
         var k = Komut(1, Varsayilanlar.YouTube());
         Iceriyor("Mono kaynak (YouTube)", k, " -af pan=stereo|c0=c0|c1=c0,aresample=48000:resampler=soxr:precision=33:dither_method=triangular ");
         Iceriyor("Mono kaynak (YouTube)", k, " -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 48000 -ac 2 ");
-        k = Komut(1, Varsayilanlar.TikTok());
-        Iceriyor("Mono kaynak (TikTok)", k, " -af pan=stereo|c0=c0|c1=c0,aresample=44100:resampler=soxr:precision=33:dither_method=triangular ");
-        Iceriyor("Mono kaynak (TikTok)", k, " -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 44100 -ac 2 ");
+        k = Komut(1, Varsayilanlar.TikTok0230());
+        Iceriyor("Mono kaynak (0.23.9 TikTok)", k, " -af pan=stereo|c0=c0|c1=c0,aresample=44100:resampler=soxr:precision=33:dither_method=triangular ");
+        Iceriyor("Mono kaynak (0.23.9 TikTok)", k, " -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 44100 -ac 2 ");
         k = Komut(2, Varsayilanlar.YouTube());
         Icermiyor("Stereo kaynak", k, "pan=");
         Iceriyor("Stereo kaynak", k, " -af aresample=48000:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac ");
@@ -707,17 +708,17 @@ internal static partial class BirimKontrol
         Icermiyor("YouTube varsayılanı: afterburner açık", k, "-afterburner");
         Icermiyor("YouTube varsayılanı: PCM yok", k, "pcm_");
 
-        // TikTok varsayılanı: FDK AAC-LC 128 kb/s CBR, 44,1 kHz stereo; aynı dönüşüm (en yüksek kalite, üçgen titreşim).
-        k = Komut(2, Varsayilanlar.TikTok());
-        Iceriyor("TikTok varsayılanı: FDK AAC 128 kb/s, 44,1 kHz, en yüksek dönüşüm, üçgen titreşim", k,
+        // 0.23.9 TikTok varsayılanı: FDK AAC-LC 128 kb/s CBR, 44,1 kHz stereo; aynı dönüşüm (en yüksek kalite, üçgen titreşim).
+        k = Komut(2, Varsayilanlar.TikTok0230());
+        Iceriyor("0.23.9 TikTok varsayılanı: FDK AAC 128 kb/s, 44,1 kHz, en yüksek dönüşüm, üçgen titreşim", k,
             " -af aresample=44100:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 44100 -ac 2 -metadata:s:a:0 language=eng ");
-        Icermiyor("TikTok varsayılanı: afterburner açık", k, "-afterburner");
+        Icermiyor("0.23.9 TikTok varsayılanı: afterburner açık", k, "-afterburner");
 
-        // TikTok'ta WAV seçilirse de aynı dönüşüm, 16 bit 44,1 kHz.
-        var wav = Varsayilanlar.TikTok();
+        // 0.23.9 TikTok'ta WAV seçilirse de aynı dönüşüm, 16 bit 44,1 kHz.
+        var wav = Varsayilanlar.TikTok0230();
         wav.Ses.Kodlayici = SesKodlayici.Wav;
         k = Komut(2, wav);
-        Iceriyor("TikTok'ta WAV seçilirse (16 bit, 44,1 kHz)", k, " -af aresample=44100:resampler=soxr:precision=33:dither_method=triangular -c:a pcm_s16le -ar 44100 -ac 2 ");
+        Iceriyor("0.23.9 TikTok'ta WAV seçilirse (16 bit, 44,1 kHz)", k, " -af aresample=44100:resampler=soxr:precision=33:dither_method=triangular -c:a pcm_s16le -ar 44100 -ac 2 ");
         var kaynakKanal = Varsayilanlar.YouTube();
         kaynakKanal.Ses.Kanal = KanalModu.Kaynak;
         k = Komut(1, kaynakKanal);
@@ -741,11 +742,13 @@ internal static partial class BirimKontrol
         {
             var m = Kaynak48();
             var ses = ArgsBuilder.SesSec(a.Ses, m, "KAYNAK.mp4");
-            var plan = ArgsBuilder.Olustur(a, m, "KAYNAK.mp4", ses, "CIKTI.mov", "GECIS", olcum);
+            // HEVC (0.24.0'ın TikTok varsayılanı): görüntü HEVC motorunda kodlanır, son birleştirme komutu hazır görüntüyle
+            // kurulur (sesin zinciri ve kodlayıcısı orada).
+            var plan = ArgsBuilder.Olustur(a, m, "KAYNAK.mp4", ses, "CIKTI.mov", "GECIS", olcum, hazirVideo: a.Video.Hevc ? "HAZIR.mp4" : null);
             return " " + string.Join(' ', plan.Gecisler[0]) + " ";
         }
 
-        foreach (var (ad, a) in new[] { ("TikTok", Varsayilanlar.TikTok()), ("YouTube", Varsayilanlar.YouTube()) })
+        foreach (var (ad, a) in new[] { ("TikTok", Varsayilanlar.TikTok()), ("0.23.9 TikTok", Varsayilanlar.TikTok0230()), ("YouTube", Varsayilanlar.YouTube()) })
         {
             Kontrol(ad + ": sınırlayıcı açık", "True", a.Ses.Sinirlayici.ToString());
             Kontrol(ad + ": sınırlayıcı tavanı", "-1", a.Ses.SinirlayiciTavan.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -755,9 +758,16 @@ internal static partial class BirimKontrol
             Icermiyor(ad + " varsayılanı (ses yükseltilmiyor)", k, "alimiter");
             Icermiyor(ad + " varsayılanı", k, "loudnorm");
             Icermiyor(ad + " varsayılanı", k, "ebur128");
-            Iceriyor(ad + " varsayılanı: ses filtresi değişmedi", k, " -af aresample=" + (ad == "TikTok" ? "44100" : "48000")
+            Iceriyor(ad + " varsayılanı: ses filtresi değişmedi", k, " -af aresample=" + (ad == "0.23.9 TikTok" ? "44100" : "48000")
                 + ":resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac ");
         }
+        // 0.24.0'ın TikTok varsayılanı: görüntü hazır HEVC izinden kopyalanır (hvc1), ses FDK AAC 128 kb/s 48 kHz stereo.
+        var kYeni = Komut(Varsayilanlar.TikTok());
+        Iceriyor("TikTok varsayılanı: hazır HEVC görüntüsü kopyalanır (hvc1)", kYeni, " -i KAYNAK.mp4 -i HAZIR.mp4 -map 1:v:0 -map 0:a:0 ");
+        Iceriyor("TikTok varsayılanı: görüntü kopyası + hvc1", kYeni, " -c:v copy -metadata:s:v:0 language=eng -tag:v hvc1 ");
+        Iceriyor("TikTok varsayılanı: ses FDK AAC-LC 128 kb/s CBR 48 kHz stereo", kYeni,
+            " -af aresample=48000:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 48000 -ac 2 ");
+        Icermiyor("TikTok varsayılanı: x264 yok", kYeni, "libx264");
 
         var arti = Varsayilanlar.YouTube();
         arti.Ses.Seviye = 6;
@@ -813,11 +823,27 @@ internal static partial class BirimKontrol
         Iceriyor("Eşitleme + örnekleme 'kaynakla aynı'", Komut(esit, olcum), " -ar 44100 ");
         Icermiyor("Eşitleme (sınırlayıcısız) + örnekleme 'kaynakla aynı': hız değişmez", Komut(esit, olcumAlcak), " -ar ");
 
-        // TikTok varsayılanı (FDK AAC 128 kb/s 44,1 kHz): aynı sabit kazanç; 44,1 kHz'e dönüş (sınırlayıcı 192 kHz'te).
-        var esitTt = Varsayilanlar.TikTok();
-        Iceriyor("TikTok varsayılanı + eşitleme: sabit kazanç, 44,1 kHz, FDK AAC", Komut(esitTt, olcumAlcak),
+        // TikTok varsayılanı (0.24.0: FDK AAC 128 kb/s 48 kHz, iki yön): kısık seste aynı sabit kazanç, 48 kHz.
+        var esitYeni = Varsayilanlar.TikTok();
+        Iceriyor("TikTok varsayılanı + eşitleme: sabit kazanç, 48 kHz, FDK AAC", Komut(esitYeni, olcumAlcak),
+            " -af volume=7.37dB,aresample=48000:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 48000 -ac 2 ");
+        // İki yön (0.24.0'ın TikTok varsayılanı): hedefin 0,5 LU'dan fazla üstündeki ses de bütünüyle aynı miktarda kısılır;
+        // 0.23.9'un TikTok varsayılanı (yalnızca kısık sesi yükselt) aynı sese dokunmaz. Karar Esitleme.KararVer'de; komut
+        // kazancı kararın ölçümünden kurar (-14 - (-9) = -5 dB; tepe -4 - 5 = -9 < -1: sınırlayıcı yok).
+        var yuksekOlcum = new SesOlcum(-9.0, -4.0, 6);
+        var kararYeni = Esitleme.KararVer(esitYeni.Ses, yuksekOlcum);
+        Kontrol("TikTok varsayılanı, yüksek ses (-9 LUFS): iki yön, kısılır (sınırlayıcısız)", "Dogrusal False",
+            $"{kararYeni.Karar} {kararYeni.Sinirli}");
+        Kontrol("0.23.9 TikTok varsayılanı, yüksek ses (-9 LUFS): yalnızca kısık sesi yükselt, dokunulmaz", "ZatenYuksek",
+            Esitleme.KararVer(Varsayilanlar.TikTok0230().Ses, yuksekOlcum).Karar.ToString());
+        Iceriyor("TikTok varsayılanı, yüksek ses: -5 dB sabit kısma, 48 kHz", Komut(esitYeni, yuksekOlcum),
+            " -af volume=-5.0dB,aresample=48000:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac ");
+        Icermiyor("TikTok varsayılanı, yüksek ses kısılırken sınırlayıcı yok", Komut(esitYeni, yuksekOlcum), "alimiter");
+        // 0.23.9 TikTok varsayılanı (FDK AAC 128 kb/s 44,1 kHz): aynı sabit kazanç; 44,1 kHz'e dönüş (sınırlayıcı 192 kHz'te).
+        var esitTt = Varsayilanlar.TikTok0230();
+        Iceriyor("0.23.9 TikTok varsayılanı + eşitleme: sabit kazanç, 44,1 kHz, FDK AAC", Komut(esitTt, olcumAlcak),
             " -af volume=7.37dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 44100 -ac 2 ");
-        Iceriyor("TikTok varsayılanı + eşitleme, tepe aşıyor: 192 kHz sınırlayıcı, sonra 44,1 kHz", Komut(esitTt, olcum),
+        Iceriyor("0.23.9 TikTok varsayılanı + eşitleme, tepe aşıyor: 192 kHz sınırlayıcı, sonra 44,1 kHz", Komut(esitTt, olcum),
             " -af volume=7.37dB,aresample=192000:resampler=soxr:precision=33,apad=pad_len=959,alimiter=limit=0.891251:attack=5:level=0,atrim=start_sample=959,asetpts=PTS-959,"
             + "aresample=44100:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac ");
 
@@ -842,7 +868,7 @@ internal static partial class BirimKontrol
 
         // Seviye (elle kazanç) ölçümün zincirine girmez, ölçülene eklenir (0.13.0): FFmpeg'in ölçeri +10 LUFS'un üstünü
         // +10 sayar (+30 dB'deki 10 kanallı ses 9,9 ölçülüp -2,5 LUFS çıkıyordu, hedef -5), -70'in altını sessiz sayar.
-        var seviyeli = Varsayilanlar.TikTok();
+        var seviyeli = Varsayilanlar.TikTok0230();
         seviyeli.Ses.Seviye = 30;
         var olcSeviye = " " + string.Join(' ', ArgsBuilder.OlcumKomutu(seviyeli.Ses, "KAYNAK.mp4",
             ArgsBuilder.SesSec(seviyeli.Ses, Kaynak48(), "KAYNAK.mp4"), 10)) + " ";
@@ -888,10 +914,11 @@ internal static partial class BirimKontrol
             .Contains("Telafi 6 dB'ye kadar denendi, yükseklik daha fazla artmadı (sınırlayıcı doydu ya da ses kodlamada değişiyor): hedefe en yakın sonuç +2,3 dB telafiyle.",
                 StringComparison.Ordinal).ToString());
 
-        foreach (var (ad, a) in new[] { ("TikTok", Varsayilanlar.TikTok()), ("YouTube", Varsayilanlar.YouTube()) })
+        foreach (var (ad, a) in new[] { ("0.23.9 TikTok", Varsayilanlar.TikTok0230()), ("YouTube", Varsayilanlar.YouTube()) })
         {
             Kontrol(ad + ": eşitleme yönü", "YalnizcaYukselt", a.Ses.EsitlemeYonu.ToString());
         }
+        Kontrol("TikTok (0.24.0): eşitleme yönü iki yön (kısık yükselir, yüksek kısılır)", "IkiYon", Varsayilanlar.TikTok().Ses.EsitlemeYonu.ToString());
 
         // Karar (hedef -14, tavan -1): kısık ses her zaman bütünüyle aynı miktarda yükseltilir; tepe + kazanç tavanı
         // aşıyorsa tepeleri sınırlayıcı tutar. Ses aralığı (LRA) karara girmez.
@@ -1001,7 +1028,8 @@ internal static partial class BirimKontrol
             Olcekli(-40, 0, (0.88, 0, -39.85), (0.78, 0, -40.236), (0.84, 0, -39.9)));
         Kontrol("Aradeğerleme: aralık 0,01 dB'ye indi, daha yakın sonuç yok → dur", "dur", Olcekli(-40, 0, (0.81, 0, -40.2), (0.82, 0, -39.8)));
         Kontrol("Aradeğerleme: o telafi denendiyse aralığın ortası", "0.86", Olcekli(-40, 0, (0.90, 0, -39.0), (0.82, 0, -40.05)));
-        Kontrol("Kayıplı mı: TikTok sesi (FDK AAC 44,1 kHz)", "True", Esitleme.KayipliMi(Varsayilanlar.TikTok().Ses).ToString());
+        Kontrol("Kayıplı mı: TikTok sesi (FDK AAC 48 kHz)", "True", Esitleme.KayipliMi(Varsayilanlar.TikTok().Ses).ToString());
+        Kontrol("Kayıplı mı: 0.23.9 TikTok sesi (FDK AAC 44,1 kHz)", "True", Esitleme.KayipliMi(Varsayilanlar.TikTok0230().Ses).ToString());
         Kontrol("Kayıplı mı: TikTok NVENC ayarının sesi (WAV)", "False", Esitleme.KayipliMi(Varsayilanlar.TikTokNvenc().Ses).ToString());
         Kontrol("Kayıplı mı: YouTube sesi (FDK AAC)", "True", Esitleme.KayipliMi(Varsayilanlar.YouTube().Ses).ToString());
         Kontrol("Telafi tepeyi tavana çıkarırsa sınırlayıcı (tepe -12,1 + 11 + 0,2 > -1)", "True", (rd with { Telafi = 0.2 }).Sinirli.ToString());
@@ -1076,12 +1104,12 @@ internal static partial class BirimKontrol
         }
 
         // Komutlar: tepe koruması sınırlayıcıyı tavanın altına çeker ya da dokunulmayan sese koyar.
-        var tt = Varsayilanlar.TikTok();
-        Iceriyor("TikTok, dokunulmayan yüksek ses, sınırlayıcı zorla, pay 0,91: 192 kHz sınırlayıcı -1,91 dB, kazanç yok", Komut(tt, null, 0, 0.91, true),
+        var tt = Varsayilanlar.TikTok0230();
+        Iceriyor("0.23.9 TikTok, dokunulmayan yüksek ses, sınırlayıcı zorla, pay 0,91: 192 kHz sınırlayıcı -1,91 dB, kazanç yok", Komut(tt, null, 0, 0.91, true),
             " -af aresample=192000:resampler=soxr:precision=33,apad=pad_len=959,alimiter=limit=0.802602:attack=5:level=0,atrim=start_sample=959,asetpts=PTS-959,"
             + "aresample=44100:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac ");
-        Icermiyor("TikTok, dokunulmayan ses + sınırlayıcı: yükseklik değişmez (volume yok)", Komut(tt, null, 0, 0.91, true), "volume=");
-        Iceriyor("TikTok, düzeltme yok: ses zinciri değişmedi (sınırlayıcı yok)", Komut(tt),
+        Icermiyor("0.23.9 TikTok, dokunulmayan ses + sınırlayıcı: yükseklik değişmez (volume yok)", Komut(tt, null, 0, 0.91, true), "volume=");
+        Iceriyor("0.23.9 TikTok, düzeltme yok: ses zinciri değişmedi (sınırlayıcı yok)", Komut(tt),
             " -af aresample=44100:resampler=soxr:precision=33:dither_method=triangular -c:a libfdk_aac ");
         var tepeli = new SesOlcum(-21.37, -3.2, 6.4);
         Iceriyor("TikTok + eşitleme, telafi 0,16, pay 0,18: kazanç 7,53 dB, sınırlayıcı -1,18 dB", Komut(tt, tepeli, 0.16, 0.18),
@@ -1104,13 +1132,13 @@ internal static partial class BirimKontrol
             ",apad=pad_len=959,alimiter=limit=0.872971:attack=5:level=0,atrim=start_sample=959,asetpts=PTS-959,aresample=48000:");
 
         // Zincirde sınırlayıcı var mı (kodlama, denemeler ve rapor aynı kuralla).
-        var s = Varsayilanlar.TikTok().Ses;
+        var s = Varsayilanlar.TikTok0230().Ses;
         Kontrol("Sınırlayıcı: varsayılan, ölçüm yok", "False", ArgsBuilder.SinirlayiciVar(s, null).ToString());
         Kontrol("Sınırlayıcı: tepe koruması zorladı", "True", ArgsBuilder.SinirlayiciVar(s, null, sinirla: true).ToString());
         Kontrol("Sınırlayıcı: eşitleme tepeyi aşırıyor (-3,2 + 7,37)", "True", ArgsBuilder.SinirlayiciVar(s, tepeli).ToString());
         Kontrol("Sınırlayıcı: eşitleme, tepe -1,13 (aşmıyor)", "False", ArgsBuilder.SinirlayiciVar(s, sinirda).ToString());
         Kontrol("Sınırlayıcı: aynı ses, pay 0,3", "True", ArgsBuilder.SinirlayiciVar(s, sinirda, tasmaPayi: 0.3).ToString());
-        var kapali = Varsayilanlar.TikTok().Ses;
+        var kapali = Varsayilanlar.TikTok0230().Ses;
         kapali.Seviye = 6;
         Kontrol("Sınırlayıcı: elle +6 dB, kutu açık", "True", ArgsBuilder.SinirlayiciVar(kapali, null).ToString());
         kapali.Sinirlayici = false;
@@ -1119,7 +1147,7 @@ internal static partial class BirimKontrol
         Kontrol("Sınırlayıcı: kutu kapalı, eşitleme tepeyi aşırıyor (eskisi gibi tutulur)", "True", ArgsBuilder.SinirlayiciVar(kapali, tepeli).ToString());
 
         // Denemeler: dokunulmayan seste kazanç yok; WAV denemesinde kanal indirme zincirde (kodlamadaki -ac'nin aynısı).
-        var tts = Varsayilanlar.TikTok().Ses;
+        var tts = Varsayilanlar.TikTok0230().Ses;
         var ic = ArgsBuilder.SesSec(tts, Kaynak(), "KAYNAK.mp4");
         var aac = " " + string.Join(' ', ArgsBuilder.DenemeKodlamaKomutu(tts, "KAYNAK.mp4", ic, 10, null, 0, "DENEME.m4a", 0.91, true)) + " ";
         Iceriyor("AAC denemesi, dokunulmayan ses + sınırlayıcı: kodlamadaki zincir", aac,
@@ -1204,7 +1232,7 @@ internal static partial class BirimKontrol
         Kontrol("Kaynağın tepesi bilinmiyor: aşım kadar (-0,8 → pay 0,3)", "telafi 0.00 pay 0.30 sınırla / taşma 0.20", Adim(d0, 0, null, -0.8, null));
 
         // Rapor: satır, bilgi ve ipucu yazıları.
-        var ka = Varsayilanlar.TikTok().Ses;
+        var ka = Varsayilanlar.TikTok0230().Ses;
         var yuksek = Esitleme.KararVer(ka, new SesOlcum(-9.24, -0.1, 4)) with
         {
             TepeZorla = true, SinirlayiciCalisti = true, TasmaPayi = 0.91, Tasma = 0.81, Kayipli = true, IlkTepe = -0.19, SonucYukseklik = -9.46,
@@ -1260,13 +1288,13 @@ internal static partial class BirimKontrol
         var ses = ArgsBuilder.SesSec(tt.Ses, m, "YOK.mp4");
         // (34375 + 48000 × 16 × 2 / 1000) kb/s × 60 s = 269 332 500 bayt = 256,9 MB
         Kontrol("TikTok NVENC ayarı 60 sn (CBR 34375 + WAV 16 bit 48 kHz stereo)", "tahmini 269 MB", BoyutTahmini.Hesapla(tt, m, ses)?.Metin ?? "yok");
-        var ttVar = Varsayilanlar.TikTok();
+        var ttVar = Varsayilanlar.TikTok0230();
         // (8000 + 128 FDK AAC) × 60 = 487 680 kbit + tampon payı 12000 × 0,9 = 10 800 kbit → 498 480 kbit
         // = 62 310 000 bayt = 62,3 MB
-        Kontrol("TikTok varsayılanı 60 sn (CRF 24, en yüksek 8000, tampon 12000, AAC 128)", "en çok 62,3 MB",
+        Kontrol("0.23.9 TikTok varsayılanı 60 sn (CRF 24, en yüksek 8000, tampon 12000, AAC 128)", "en çok 62,3 MB",
             BoyutTahmini.Hesapla(ttVar, m, ArgsBuilder.SesSec(ttVar.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
         // 5 sn: (8000 + 128) × 5 + 10800 = 51 440 kbit = 6 430 000 bayt = 6,4 MB
-        Kontrol("TikTok varsayılanı 5 sn: tampon payı kısa videoda büyük", "en çok 6,4 MB",
+        Kontrol("0.23.9 TikTok varsayılanı 5 sn: tampon payı kısa videoda büyük", "en çok 6,4 MB",
             BoyutTahmini.Hesapla(ttVar, m with { DurationSeconds = 5 }, ArgsBuilder.SesSec(ttVar.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
         var tt014 = Varsayilanlar.TikTok0140();
         // 0.14.0–0.15.0: (6000 + 128) × 60 + 10 800 = 378 480 kbit = 47 310 000 bayt = 47,3 MB
@@ -1394,14 +1422,14 @@ internal static partial class BirimKontrol
 
         static string Komut(ProfilAyarlari a, MediaInfo m, SesSecimi ses, SesOlcum? olcum = null) =>
             " " + string.Join(' ', ArgsBuilder.Olustur(a, m, "KAYNAK.mp4", ses, "CIKTI.mov", "GECIS", olcum).Gecisler[0]) + " ";
-        var tt = Varsayilanlar.TikTok();
+        var tt = Varsayilanlar.TikTok0230();
         var k = Komut(tt, Video(6, 6), harici);
-        Iceriyor("TikTok + harici ses", k, " -i KAYNAK.mp4 -i SES.wav -map 0:V:0 -map 1:a:0 ");
-        Iceriyor("TikTok + harici ses: videonun süresine tam (kısaysa sessizlik, uzunsa kesilir)", k,
+        Iceriyor("0.23.9 TikTok + harici ses", k, " -i KAYNAK.mp4 -i SES.wav -map 0:V:0 -map 1:a:0 ");
+        Iceriyor("0.23.9 TikTok + harici ses: videonun süresine tam (kısaysa sessizlik, uzunsa kesilir)", k,
             " -af asetpts=PTS-STARTPTS,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
-        Icermiyor("TikTok + harici ses: süre belli, -shortest yok (son AAC karesini keserdi)", k, "-shortest");
+        Icermiyor("0.23.9 TikTok + harici ses: süre belli, -shortest yok (son AAC karesini keserdi)", k, "-shortest");
         var olcum = new SesOlcum(-21.37, -10, 6.4);
-        Iceriyor("TikTok + harici ses + eşitleme: kazanç, 44,1 kHz, sonra tam süre", Komut(tt, Video(6, 6), harici, olcum),
+        Iceriyor("0.23.9 TikTok + harici ses + eşitleme: kazanç, 44,1 kHz, sonra tam süre", Komut(tt, Video(6, 6), harici, olcum),
             " -af asetpts=PTS-STARTPTS,volume=7.37dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
         Iceriyor("Harici ses: video izinin süresiyle (25,042 sn)", Komut(tt, Video(25.5, 25.042), harici), ",apad,atrim=end=25.042 ");
         var bilinmez = Komut(tt, Video(0, 0), harici);
@@ -1494,6 +1522,7 @@ internal static partial class BirimKontrol
         const string YeniSes = "Wav Bit16 48000 EnYuksek Ucgen";
         const string YouTubeSes = "FdkAac Bit16 48000 EnYuksek Ucgen";
         const string TikTokSes = "FdkAac Bit16 44100 EnYuksek Ucgen";
+        const string TikTokSesYeni = "FdkAac Bit16 48000 EnYuksek Ucgen"; // 0.24.0'ın TikTok sesi
 
         var eskiYt = Varsayilanlar.YouTube();
         eskiYt.Surum = 4;
@@ -1519,14 +1548,16 @@ internal static partial class BirimKontrol
         Kontrol("YouTube sürüm", ProfilAyarlari.GuncelSurum.ToString(), yt.Surum.ToString());
         var tt = ayarlar.ProfilAyari(ExportProfileId.TikTok);
         Kontrol("TikTok 5 → 9: dosya biçimi", "Mov", tt.Video.Kap.ToString());
-        Kontrol("TikTok 5 → 12: değiştirilmemiş video yeni varsayılana geçer (x264)", "X264", tt.Video.Kodlayici.ToString());
+        Kontrol("TikTok 5 → 15: değiştirilmemiş video yeni varsayılana geçer (0.24.0: x265)", "X265", tt.Video.Kodlayici.ToString());
         Kontrol("TikTok 5 → 9: tampon boş (bit hızı kadar)", "boş", tt.Video.Nvenc.Tampon?.ToString() ?? "boş");
-        Kontrol("TikTok 5 → 12: ses FDK AAC 128 kb/s 44,1 kHz, en yüksek kalite, üçgen titreşim", TikTokSes + " 128",
+        Kontrol("TikTok 5 → 15: değiştirilmemiş ses FDK AAC 128 kb/s 48 kHz (0.24.0), en yüksek kalite, üçgen titreşim", TikTokSesYeni + " 128",
             SesOzeti(tt.Ses) + " " + tt.Ses.Fdk.BitHizi);
         Kontrol("YouTube 4 → 11: ses FDK AAC 128 kb/s, en yüksek kalite, üçgen titreşim", YouTubeSes + " 128",
             SesOzeti(yt.Ses) + " " + yt.Ses.Fdk.BitHizi);
-        Kontrol("TikTok varsayılanı: ses FDK AAC 128 kb/s CBR 44,1 kHz, afterburner açık", TikTokSes + " aac_low Cbr 128 True",
+        Kontrol("TikTok varsayılanı (0.24.0): ses FDK AAC 128 kb/s CBR 48 kHz, afterburner açık", TikTokSesYeni + " aac_low Cbr 128 True",
             SesOzeti(Varsayilanlar.TikTok().Ses) + " " + FdkOzeti(Varsayilanlar.TikTok().Ses.Fdk));
+        Kontrol("0.23.9 TikTok varsayılanı: ses FDK AAC 128 kb/s CBR 44,1 kHz, afterburner açık", TikTokSes + " aac_low Cbr 128 True",
+            SesOzeti(Varsayilanlar.TikTok0230().Ses) + " " + FdkOzeti(Varsayilanlar.TikTok0230().Ses.Fdk));
         Kontrol("YouTube varsayılanı: ses FDK AAC 128 kb/s CBR, afterburner açık", YouTubeSes + " aac_low Cbr 128 True",
             SesOzeti(Varsayilanlar.YouTube().Ses) + " " + FdkOzeti(Varsayilanlar.YouTube().Ses.Fdk));
 
@@ -1554,7 +1585,7 @@ internal static partial class BirimKontrol
         tt10.Surum = 10;
         var ayarTt10 = new AppSettings();
         ayarTt10.Profiller[ExportProfileId.TikTok] = tt10;
-        Kontrol("TikTok 10 → 12: 0.10.0'ın sesi (WAV 16 bit 48 kHz) FDK AAC 128 kb/s 44,1 kHz olur", TikTokSes,
+        Kontrol("TikTok 10 → 15: 0.10.0'ın sesi (WAV 16 bit 48 kHz) FDK AAC 128 kb/s 48 kHz olur (0.24.0; 0.11.0–0.23.9'da 44,1 kHz)", TikTokSesYeni,
             SesOzeti(ayarTt10.ProfilAyari(ExportProfileId.TikTok).Ses));
         var onYt10 = Varsayilanlar.YouTube();
         onYt10.Surum = 10;
@@ -1654,15 +1685,19 @@ internal static partial class BirimKontrol
         static string Json<T>(T x) => System.Text.Json.JsonSerializer.Serialize(x, AyarDosyasi.Secenekler);
         static string Bos(object? x) => x?.ToString() ?? "boş";
         var yeniTt = Varsayilanlar.TikTok();
-        var x264Tt = yeniTt.Video.X264;
-        Kontrol("TikTok varsayılanı: x264", "X264 Crf 24 veryslow high kaynak · ref 16 · önden bakış 250 · iş parçacığı 8",
-            $"{yeniTt.Video.Kodlayici} {x264Tt.Mod} {x264Tt.Crf} {x264Tt.OnAyar} {x264Tt.Profil} {x264Tt.Seviye} · ref {x264Tt.Ref} · önden bakış {x264Tt.IleriBakis} · iş parçacığı {x264Tt.IsParcacigi}");
-        Kontrol("TikTok varsayılanı: diğer x264 ayarları hız ayarının (B-kare, me, qpmax, 8x8 DCT, AQ, psy boş)", "boş boş boş boş boş boş",
+        // x264 değerleri 0.23.9'un TikTok varsayılanında (0.24.0'ın varsayılanında x264 bölümü aynısıdır: kullanıcı x264'e
+        // geçerse bu ayarla kodlar).
+        var eskiVar = Varsayilanlar.TikTok0230();
+        var x264Tt = eskiVar.Video.X264;
+        Kontrol("0.23.9 TikTok varsayılanı: x264", "X264 Crf 24 veryslow high kaynak · ref 16 · önden bakış 250 · iş parçacığı 8",
+            $"{eskiVar.Video.Kodlayici} {x264Tt.Mod} {x264Tt.Crf} {x264Tt.OnAyar} {x264Tt.Profil} {x264Tt.Seviye} · ref {x264Tt.Ref} · önden bakış {x264Tt.IleriBakis} · iş parçacığı {x264Tt.IsParcacigi}");
+        Kontrol("TikTok varsayılanı (0.24.0): x264 bölümü 0.23.9'unkiyle aynı", Json(eskiVar.Video.X264), Json(yeniTt.Video.X264));
+        Kontrol("0.23.9 TikTok varsayılanı: diğer x264 ayarları hız ayarının (B-kare, me, qpmax, 8x8 DCT, AQ, psy boş)", "boş boş boş boş boş boş",
             $"{Bos(x264Tt.BKare)} {Bos(x264Tt.Me)} {Bos(x264Tt.QpMax)} {Bos(x264Tt.Dct8x8)} {Bos(x264Tt.AqModu)} {Bos(x264Tt.PsyRd)}");
-        Kontrol("TikTok varsayılanı: en yüksek bit hızı 8000 kb/s, tampon 12000 kb, başlangıç doluluğu x264'ün (0.16.0)", "8000 12000 boş",
+        Kontrol("0.23.9 TikTok varsayılanı: en yüksek bit hızı 8000 kb/s, tampon 12000 kb, başlangıç doluluğu x264'ün (0.16.0)", "8000 12000 boş",
             $"{Bos(x264Tt.VbvMaks)} {Bos(x264Tt.VbvTampon)} {Bos(x264Tt.VbvBaslangic)}");
         var x264Eski = Varsayilanlar.TikTok0110().Video.X264;
-        Kontrol("0.11.0'ın TikTok varsayılanı: yalnızca bit hızı üst sınırı yok", "boş boş " + Json(yeniTt.Video.Nvenc),
+        Kontrol("0.11.0'ın TikTok varsayılanı: yalnızca bit hızı üst sınırı yok", "boş boş " + Json(eskiVar.Video.Nvenc),
             $"{Bos(x264Eski.VbvMaks)} {Bos(x264Eski.VbvTampon)} {Json(Varsayilanlar.TikTok0110().Video.Nvenc)}");
         Kontrol("TikTok varsayılanı: boyut ve kare hızı kaynakla aynı, MOV", "Kaynak Kaynak Mov",
             $"{yeniTt.Video.Cozunurluk} {yeniTt.Video.KareHiziModu} {yeniTt.Video.Kap}");
@@ -1678,9 +1713,9 @@ internal static partial class BirimKontrol
         var ayar11 = new AppSettings();
         ayar11.Profiller[ExportProfileId.TikTok] = tt11;
         var g11 = ayar11.ProfilAyari(ExportProfileId.TikTok);
-        Kontrol("TikTok 11 → 12: 0.10.0 varsayılanının videosu yeni varsayılan olur", Json(yeniTt.Video), Json(g11.Video));
+        Kontrol("TikTok 11 → 15: 0.10.0 varsayılanının videosu yeni varsayılan olur (0.24.0: x265)", Json(yeniTt.Video), Json(g11.Video));
         Kontrol("TikTok 11 → 12: anahtar kare yeni varsayılan olur", Json(yeniTt.AnahtarKare), Json(g11.AnahtarKare));
-        Kontrol("TikTok 11 → 12: ses FDK AAC 128 kb/s 44,1 kHz", TikTokSes + " aac_low Cbr 128 True", SesOzeti(g11.Ses) + " " + FdkOzeti(g11.Ses.Fdk));
+        Kontrol("TikTok 11 → 15: ses FDK AAC 128 kb/s 44,1 kHz (LUFS hedefi -16 değiştirilmiş: 0.24.0 sesine geçmez)", TikTokSes + " aac_low Cbr 128 True", SesOzeti(g11.Ses) + " " + FdkOzeti(g11.Ses.Fdk));
         Kontrol("TikTok 11 → 12: LUFS hedefi (-16) korunur", "-16", g11.Ses.EsitlemeHedef.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Kontrol("TikTok 11 → 12: sürüm", ProfilAyarlari.GuncelSurum.ToString(), g11.Surum.ToString());
 
@@ -1692,8 +1727,8 @@ internal static partial class BirimKontrol
         var ayarPc = new AppSettings();
         ayarPc.Profiller[ExportProfileId.TikTok] = ttPc;
         var gPc = ayarPc.ProfilAyari(ExportProfileId.TikTok);
-        Kontrol("TikTok 11 → 14 (elle kurulmuş x264 CRF 24): video yeni varsayılana geçer (en çok 8000 kb/s)", Json(yeniTt.Video), Json(gPc.Video));
-        Kontrol("TikTok 11 → 13 (elle kurulmuş x264 CRF 24): ses FDK AAC 44,1 kHz olur", TikTokSes, SesOzeti(gPc.Ses));
+        Kontrol("TikTok 11 → 15 (elle kurulmuş x264 CRF 24): video yeni varsayılana geçer (0.24.0: x265)", Json(yeniTt.Video), Json(gPc.Video));
+        Kontrol("TikTok 11 → 15 (elle kurulmuş x264 CRF 24): ses FDK AAC 48 kHz olur (0.24.0)", TikTokSesYeni, SesOzeti(gPc.Ses));
 
         // Sürüm 13: 0.11.0–0.13.1'in değiştirilmemiş TikTok videosu (CRF 24, üst sınır yok) şimdiki varsayılana geçer
         // (0.16.0'dan beri en çok 8000 kb/s); anahtar kare, ses, LUFS seçimi, kullanıcının değiştirdiği video ve ön
@@ -1705,12 +1740,12 @@ internal static partial class BirimKontrol
         var ayar12 = new AppSettings();
         ayar12.Profiller[ExportProfileId.TikTok] = tt12;
         var g12 = ayar12.ProfilAyari(ExportProfileId.TikTok);
-        Kontrol("TikTok 12 → 13: 0.11.0 varsayılanının videosu yeni varsayılan olur", Json(yeniTt.Video), Json(g12.Video));
-        Kontrol("TikTok 12 → 14: en yüksek 8000, tampon 12000", "8000 12000", $"{g12.Video.X264.VbvMaks} {g12.Video.X264.VbvTampon}");
+        Kontrol("TikTok 12 → 15: 0.11.0 varsayılanının videosu yeni varsayılan olur (0.24.0: x265)", Json(yeniTt.Video), Json(g12.Video));
+        Kontrol("TikTok 12 → 15: x264 bölümü en yüksek 8000, tampon 12000", "8000 12000", $"{g12.Video.X264.VbvMaks} {g12.Video.X264.VbvTampon}");
         Kontrol("TikTok 12 → 13: kendi anahtar karesi (5 sn) korunur", "Saniye 5", $"{g12.AnahtarKare.Birim} {g12.AnahtarKare.EnBuyuk}");
         Kontrol("TikTok 12 → 13: LUFS hedefi (-16) korunur", "-16", g12.Ses.EsitlemeHedef.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Kontrol("TikTok 12 → 13: ses olduğu gibi", SesOzeti(Varsayilanlar.TikTok0110().Ses), SesOzeti(g12.Ses));
-        Kontrol("TikTok 12 → 14: sürüm", "14", g12.Surum.ToString());
+        Kontrol("TikTok 12 → 15: ses olduğu gibi (LUFS hedefi -16 değiştirilmiş)", SesOzeti(Varsayilanlar.TikTok0110().Ses), SesOzeti(g12.Ses));
+        Kontrol("TikTok 12 → 15: sürüm", ProfilAyarlari.GuncelSurum.ToString(), g12.Surum.ToString());
 
         var tt12Kendi = Varsayilanlar.TikTok0110();
         tt12Kendi.Surum = 12;
@@ -1752,12 +1787,12 @@ internal static partial class BirimKontrol
         var ayar13 = new AppSettings();
         ayar13.Profiller[ExportProfileId.TikTok] = tt13;
         var g13 = ayar13.ProfilAyari(ExportProfileId.TikTok);
-        Kontrol("TikTok 13 → 14: 0.14.0 varsayılanının videosu yeni varsayılan olur", Json(yeniTt.Video), Json(g13.Video));
-        Kontrol("TikTok 13 → 14: en yüksek 8000, tampon 12000", "8000 12000", $"{g13.Video.X264.VbvMaks} {g13.Video.X264.VbvTampon}");
+        Kontrol("TikTok 13 → 15: 0.14.0 varsayılanının videosu yeni varsayılan olur (0.24.0: x265)", Json(yeniTt.Video), Json(g13.Video));
+        Kontrol("TikTok 13 → 15: x264 bölümü en yüksek 8000, tampon 12000", "8000 12000", $"{g13.Video.X264.VbvMaks} {g13.Video.X264.VbvTampon}");
         Kontrol("TikTok 13 → 14: kendi anahtar karesi (5 sn) korunur", "Saniye 5", $"{g13.AnahtarKare.Birim} {g13.AnahtarKare.EnBuyuk}");
         Kontrol("TikTok 13 → 14: LUFS hedefi (-16) korunur", "-16", g13.Ses.EsitlemeHedef.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Kontrol("TikTok 13 → 14: ses olduğu gibi", SesOzeti(Varsayilanlar.TikTok0140().Ses), SesOzeti(g13.Ses));
-        Kontrol("TikTok 13 → 14: sürüm", "14", g13.Surum.ToString());
+        Kontrol("TikTok 13 → 15: ses olduğu gibi (LUFS hedefi -16 değiştirilmiş)", SesOzeti(Varsayilanlar.TikTok0140().Ses), SesOzeti(g13.Ses));
+        Kontrol("TikTok 13 → 15: sürüm", ProfilAyarlari.GuncelSurum.ToString(), g13.Surum.ToString());
 
         var tt13Kendi = Varsayilanlar.TikTok0140();
         tt13Kendi.Surum = 13;
@@ -2001,14 +2036,14 @@ internal static partial class BirimKontrol
         kaynakKanal.Ses.Fdk.Profil = "aac_he_v2";
         kaynakKanal.Ses.Fdk.BitHizi = 48;
         Iceriyor("Mono kaynak, kanal kaynakla aynı + HE-AAC v2: HE-AAC", Komut(kaynakKanal, Kaynak(48000, 1, "mono")), " -profile:a aac_he -b:a 48k ");
-        var mono = Varsayilanlar.TikTok();
+        var mono = Varsayilanlar.TikTok0230();
         mono.Ses.Kanal = KanalModu.Mono;
         mono.Ses.Fdk.Profil = "aac_he_v2";
         mono.Ses.Fdk.BitHizi = 40;
         Iceriyor("Kanal mono + HE-AAC v2: HE-AAC", Komut(mono, Kaynak(48000, 2, "stereo")), " -profile:a aac_he -b:a 40k -ar 44100 -ac 1 ");
-        var ust = Varsayilanlar.TikTok();
+        var ust = Varsayilanlar.TikTok0230();
         ust.Ses.Fdk.BitHizi = 800;
-        Iceriyor("TikTok, 800 kb/s: komutta FDK'nin gerçek bit hızı (44,1 kHz stereo: 529)", Komut(ust, Kaynak(48000, 2, "stereo")), " -b:a 529k ");
+        Iceriyor("0.23.9 TikTok, 800 kb/s: komutta FDK'nin gerçek bit hızı (44,1 kHz stereo: 529)", Komut(ust, Kaynak(48000, 2, "stereo")), " -b:a 529k ");
         Kontrol("Tahmini boyutta da gerçek bit hızı (529 kb/s)", "529",
             BoyutTahmini.SesBitHizi(ust.Ses, ArgsBuilder.SesSec(ust.Ses, Kaynak(48000, 2, "stereo"), "KAYNAK.mov")).ToString("0"));
         var notlu = Exporter.Describe(Kaynak(48000, 2, "stereo"), ust, ArgsBuilder.SesSec(ust.Ses, Kaynak(48000, 2, "stereo"), "KAYNAK.mov"));
@@ -2036,7 +2071,7 @@ internal static partial class BirimKontrol
 
         static string Params(Action<X264Ayarlari> d)
         {
-            var a = Varsayilanlar.TikTok();
+            var a = Varsayilanlar.TikTok0230();
             d(a.Video.X264);
             var komut = string.Join(' ', ArgsBuilder.Olustur(a, M(), "KAYNAK.mp4", SesSecimi.Yok, "CIKTI.mov", "GECIS").Gecisler[0]);
             var i = komut.IndexOf("-x264-params ", StringComparison.Ordinal);
@@ -2076,7 +2111,7 @@ internal static partial class BirimKontrol
         Iceriyor("High 4:4:4 + QP 0: kayıpsız kalır", p, ":qp=0:");
         p = Params(x => { x.Profil = string.Empty; x.Mod = X264Modu.Crf; x.Crf = 0; });
         Iceriyor("Profil otomatik + CRF 0: kayıpsız kalır", p, ":crf=0:");
-        var a = Varsayilanlar.TikTok();
+        var a = Varsayilanlar.TikTok0230();
         a.Video.X264.Profil = "main";
         a.Video.X264.Mod = X264Modu.SabitQp;
         a.Video.X264.Qp = 0;
@@ -2142,7 +2177,7 @@ internal static partial class BirimKontrol
         var ses = ArgsBuilder.SesSec(a.Ses, M(), "KAYNAK.mov");
         var olc = " " + string.Join(' ', ArgsBuilder.OlcumKomutu(a.Ses, "KAYNAK.mov", ses, 6)) + " ";
         Iceriyor("Ölçüm de aynı uzunlukla", olc, " -af adelay=250:all=1,apad,atrim=end=6,ebur128=");
-        var tt = Varsayilanlar.TikTok();
+        var tt = Varsayilanlar.TikTok0230();
         tt.Ses.Gecikme = -60000;
         var deneme = " " + string.Join(' ', ArgsBuilder.DenemeKodlamaKomutu(tt.Ses, "KAYNAK.mov", ArgsBuilder.SesSec(tt.Ses, M(), "KAYNAK.mov"), 6,
             new SesOlcum(-30, -12, 4), 0, "DENEME.m4a")) + " ";
@@ -2675,7 +2710,7 @@ internal static partial class BirimKontrol
         drc.Kodlayici = SesKodlayici.Wav;
         Kontrol("DRC: WAV'da yok", "False", Esitleme.DrcVar(drc).ToString());
 
-        var tts = Varsayilanlar.TikTok().Ses;
+        var tts = Varsayilanlar.TikTok0230().Ses;
         // AAC (DRC) ve sınırlayıcısız deneme: kazanç çıktıdaki hâlinden.
         var r = Esitleme.KararVer(tts, new SesOlcum(-34.8, -14.2, 20), kararYukseklik: -34.8) with { KaynakYukseklik = -21.7 };
         Kontrol("Karar çıktıdaki hâliyle (-34,8): yükseltilir", "Dogrusal", r.Karar.ToString());
@@ -2729,7 +2764,7 @@ internal static partial class BirimKontrol
 
         static ProfilAyarlari Gecmeli(string profil, int w = 1080, int h = 1350)
         {
-            var a = Varsayilanlar.TikTok();
+            var a = Varsayilanlar.TikTok0230();
             a.Video.Cozunurluk = CozunurlukModu.Hedef;
             a.Video.Genislik = w;
             a.Video.Yukseklik = h;
@@ -2776,7 +2811,7 @@ internal static partial class BirimKontrol
         Kontrol("Ön ölçek: Spline, ikisi de büyüyor: gerekmez", "yok", On(320, 180, 8192, 8192, "spline"));
         Kontrol("Ön ölçek: Bicubic (çalışıyor): gerekmez", "yok", On(480, 270, 16, 8192, "bicubic"));
         Kontrol("Ön ölçek: Lanczos 1920×1080 → 1080×1920 (yatay küçülür, dikey büyür): önce 1080×1080", "1080x1080", On(1920, 1080, 1080, 1920, "lanczos"));
-        var dar = Varsayilanlar.TikTok();
+        var dar = Varsayilanlar.TikTok0230();
         dar.Video.Cozunurluk = CozunurlukModu.Hedef;
         dar.Video.Genislik = 16;
         dar.Video.Yukseklik = 8192;
@@ -2787,7 +2822,7 @@ internal static partial class BirimKontrol
         Iceriyor("Spline 16×8192 (esnet): önce 16×270, renk dönüşümsüz", dk, $"scale=16:270:flags=spline{hassasEk},scale=16:8192:flags=spline{hassasEk}:in_color_matrix=");
         dar.Video.Olcekleme = "bicubic";
         Icermiyor("Bicubic 16×8192: tek adım", Komut(dar, V(480, 270)), "scale=16:270:");
-        var kirpDar = Varsayilanlar.TikTok();
+        var kirpDar = Varsayilanlar.TikTok0230();
         kirpDar.Video.Cozunurluk = CozunurlukModu.Hedef;
         kirpDar.Video.Genislik = 16;
         kirpDar.Video.Yukseklik = 8192;
@@ -2886,7 +2921,7 @@ internal static partial class BirimKontrol
         var tk = Komut(tabanGecmeli, hd);
         Iceriyor("Baseline (geçmeli yok) + kısıtlı intra: açık kalır", tk, ":constrained-intra=1:");
         Iceriyor("Baseline (geçmeli yok): arama aralığı 4 kalır", tk, ":merange=4:");
-        var ilerleyenKisitli = Varsayilanlar.TikTok();
+        var ilerleyenKisitli = Varsayilanlar.TikTok0230();
         ilerleyenKisitli.Video.X264.KisitliIntra = true;
         Iceriyor("İlerleyen + kısıtlı intra: açık", Komut(ilerleyenKisitli, hd), ":constrained-intra=1:");
         Kontrol("İlerleyen: not yok", "yok", ArgsBuilder.KisitliIntraNotu(ilerleyenKisitli, hd) ?? "yok");
@@ -2940,18 +2975,18 @@ internal static partial class BirimKontrol
         Kontrol("Bellek: önden bakış 40 (60'tan kısa): sonra iş parçacığı 16 → 8", "Bellek yetmedi (x264 41 MB daha ayıramadı): iş parçacığı 16 → 8",
             ArgsBuilder.X264Duzelt(Bellek, cok, islemci: 16) ?? "yok");
         Kontrol("Bellek: önden bakış değişmedi", "40", cok.Video.X264.IleriBakis?.ToString() ?? "yok");
-        var tt = Varsayilanlar.TikTok();
-        Kontrol("Bellek, TikTok varsayılanı (8 iş parçacığı, 16 işlemci): önce önden bakış 250 → 125",
+        var tt = Varsayilanlar.TikTok0230();
+        Kontrol("Bellek, 0.23.9 TikTok varsayılanı (8 iş parçacığı, 16 işlemci): önce önden bakış 250 → 125",
             "Bellek yetmedi (x264 301 MB daha ayıramadı): önden bakış 250 → 125 kare",
             ArgsBuilder.X264Duzelt("x264 [error]: malloc of size 315187200 failed", tt, islemci: 16) ?? "yok");
-        Kontrol("Bellek, TikTok: 125 → 60 (en az 60)", "Bellek yetmedi: önden bakış 125 → 60 kare",
+        Kontrol("Bellek, 0.23.9 TikTok: 125 → 60 (en az 60)", "Bellek yetmedi: önden bakış 125 → 60 kare",
             ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
-        Kontrol("Bellek, TikTok: sonra iş parçacığı 8 → 4", "Bellek yetmedi: iş parçacığı 8 → 4", ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
-        Kontrol("Bellek, TikTok: 4 → 2", "Bellek yetmedi: iş parçacığı 4 → 2", ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
-        Kontrol("Bellek, TikTok: 2 → 1", "Bellek yetmedi: iş parçacığı 2 → 1", ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
-        Kontrol("Bellek, TikTok: sonra önden bakış 60 → 30", "Bellek yetmedi: önden bakış 60 → 30 kare", ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
-        var tt4 = Varsayilanlar.TikTok();
-        Kontrol("Bellek, TikTok, 4 işlemci (x264'ün kendi seçtiği 6): önce iş parçacığı 8 → 4", "Bellek yetmedi: iş parçacığı 8 → 4",
+        Kontrol("Bellek, 0.23.9 TikTok: sonra iş parçacığı 8 → 4", "Bellek yetmedi: iş parçacığı 8 → 4", ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
+        Kontrol("Bellek, 0.23.9 TikTok: 4 → 2", "Bellek yetmedi: iş parçacığı 4 → 2", ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
+        Kontrol("Bellek, 0.23.9 TikTok: 2 → 1", "Bellek yetmedi: iş parçacığı 2 → 1", ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
+        Kontrol("Bellek, 0.23.9 TikTok: sonra önden bakış 60 → 30", "Bellek yetmedi: önden bakış 60 → 30 kare", ArgsBuilder.X264Duzelt("Cannot allocate memory", tt, islemci: 16) ?? "yok");
+        var tt4 = Varsayilanlar.TikTok0230();
+        Kontrol("Bellek, 0.23.9 TikTok, 4 işlemci (x264'ün kendi seçtiği 6): önce iş parçacığı 8 → 4", "Bellek yetmedi: iş parçacığı 8 → 4",
             ArgsBuilder.X264Duzelt("Cannot allocate memory", tt4, islemci: 4) ?? "yok");
         var oto = Varsayilanlar.YouTube();
         oto.Video.X264.IsParcacigi = null;

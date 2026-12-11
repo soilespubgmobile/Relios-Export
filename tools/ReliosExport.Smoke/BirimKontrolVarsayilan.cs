@@ -68,7 +68,7 @@ internal static partial class BirimKontrol
 
     private static void KodlayiciSinirlari()
     {
-        var a = Varsayilanlar.TikTok();
+        var a = Varsayilanlar.TikTok0230();
         a.Video.Kodlayici = VideoKodlayici.X264;
         var x = a.Video.X264;
         x.Mod = X264Modu.Crf;
@@ -163,7 +163,7 @@ internal static partial class BirimKontrol
         var kopya = AyarDosyasi.Kopyala(eskiHevc);
         Kontrol("HEVC donanım ayarları bağımsız saklanır", "28 False 19 True p7",
             $"{kopya.X265.Kalite} {kopya.X265.OnBit} {kopya.HevcNvenc.Kalite} {kopya.HevcNvenc.OnBit} {kopya.HevcNvenc.OnAyar}");
-        var ornek = Varsayilanlar.TikTok();
+        var ornek = Varsayilanlar.TikTok0230();
         ornek.Video.X264.PsyRd = null;
         ornek.Video.X264.PsyTrellis = 0.21;
         ornek.Video.X264.Ayar = "animation";
@@ -255,7 +255,7 @@ internal static partial class BirimKontrol
             BoyutTahmini.Hesapla(ig, m, ArgsBuilder.SesSec(ig.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
 
         // Ayar sürümü değişmedi (Instagram yeni bir profil; geçiş yok): kayıtlı TikTok / YouTube ayarı olduğu gibi okunur.
-        Kontrol("Ayar sürümü 14 (0.17.0'da geçiş yok)", "14", ProfilAyarlari.GuncelSurum.ToString());
+        Kontrol("Ayar sürümü 15 (0.24.0: TikTok x265 geçişi)", "15", ProfilAyarlari.GuncelSurum.ToString());
         var ilk = new AppSettings().ProfilAyari(ExportProfileId.Instagram);
         Kontrol("Kaydı olmayan Instagram: fabrika ayarı", AyarDosyasi.Yaz(Varsayilanlar.Instagram()), AyarDosyasi.Yaz(ilk));
     }

@@ -13,6 +13,8 @@
   <ItemGroup>
     <Using Remove="System.Net.Http" />
     <Compile Include="..\..\app\ReliosExport\Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- 0.23.9'un fabrika ayarları (bağımsız referans, 0.24.0 birim kontrolü): gömülü kaynak, yayımlanan klasöre bağlı değil. -->
+    <EmbeddedResource Include="Referans0239\*.json" LogicalName="Referans0239.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

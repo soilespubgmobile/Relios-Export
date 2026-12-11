@@ -195,7 +195,7 @@ internal static partial class BirimKontrol
         var plan = new HdrPlani(@"C:\T\h", tepe, true);
         string Vf(MediaInfo mi, ProfilAyarlari? a = null)
         {
-            var komut = ArgsBuilder.Olustur(a ?? Varsayilanlar.TikTok(), mi, "KAYNAK.mov", SesSecimi.Yok, "CIKTI.mov", "GECIS").Gecisler[0].ToList();
+            var komut = ArgsBuilder.Olustur(a ?? Varsayilanlar.TikTok0230(), mi, "KAYNAK.mov", SesSecimi.Yok, "CIKTI.mov", "GECIS").Gecisler[0].ToList();
             return komut[komut.IndexOf("-vf") + 1];
         }
 
@@ -236,7 +236,7 @@ internal static partial class BirimKontrol
         var tam = Vf(HdrKaynak("smpte2084", aralik: "pc") with { HdrPlani = plan });
         Iceriyor("PQ tam aralık", tam, "scale=in_color_matrix=bt2020:in_range=pc:");
 
-        var kirpma = Varsayilanlar.TikTok();
+        var kirpma = Varsayilanlar.TikTok0230();
         kirpma.Video.Cozunurluk = CozunurlukModu.Hedef;
         kirpma.Video.Genislik = 1080;
         kirpma.Video.Yukseklik = 1920;
@@ -246,7 +246,7 @@ internal static partial class BirimKontrol
         Iceriyor("Ortadan kırpma: HDR'den sonra ölçek", kirpVf,
             "setparams=color_primaries=bt709:color_trc=bt709,scale=1080:1920:flags=lanczos:");
 
-        var kenar = Varsayilanlar.TikTok();
+        var kenar = Varsayilanlar.TikTok0230();
         kenar.Video.Cozunurluk = CozunurlukModu.Hedef;
         kenar.Video.Genislik = 1080;
         kenar.Video.Yukseklik = 1920;
@@ -254,13 +254,13 @@ internal static partial class BirimKontrol
         Iceriyor("Siyah kenar: önce HDR, sonra ölçek + kenar", Vf(HdrKaynak("smpte2084") with { HdrPlani = plan }, kenar),
             "setparams=color_primaries=bt709:color_trc=bt709,scale=1080:1920:force_original_aspect_ratio=decrease");
 
-        var sabit = Varsayilanlar.TikTok();
+        var sabit = Varsayilanlar.TikTok0230();
         sabit.Video.KareHiziModu = KareHiziModu.Sabit;
         sabit.Video.KareHizi = "30000/1001";
         Iceriyor("Sabit kare hızı: önce fps, sonra HDR", Vf(HdrKaynak("smpte2084") with { HdrPlani = plan }, sabit),
             "fps=30000/1001," + silme);
 
-        var nvdec = Varsayilanlar.TikTok();
+        var nvdec = Varsayilanlar.TikTok0230();
         nvdec.Video.Kodlayici = VideoKodlayici.Nvenc;
         nvdec.Video.Nvenc.GpuCozme = true;
         Iceriyor("NVDEC: önce kaynağın piksel biçimi, sonra HDR", Vf(HdrKaynak("arib-std-b67") with { HdrPlani = plan }, nvdec),
@@ -282,15 +282,15 @@ internal static partial class BirimKontrol
         var rgbKaynak = new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "gbr", "bt709", "pc") { PikselBicimi = "gbrp" };
         ProfilAyarlari X264Profil(string profil)
         {
-            var profilAyari = Varsayilanlar.TikTok();
+            var profilAyari = Varsayilanlar.TikTok0230();
             profilAyari.Video.X264.Profil = profil;
             return profilAyari;
         }
 
-        var nvenc444 = Varsayilanlar.TikTok();
+        var nvenc444 = Varsayilanlar.TikTok0230();
         nvenc444.Video.Kodlayici = VideoKodlayici.Nvenc;
         nvenc444.Video.Nvenc.Profil = "high444p";
-        var nvenc420 = Varsayilanlar.TikTok();
+        var nvenc420 = Varsayilanlar.TikTok0230();
         nvenc420.Video.Kodlayici = VideoKodlayici.Nvenc;
         const string Tam = "+accurate_rnd+full_chroma_int";
         foreach (var (ad, kaynak, ayar, beklenen) in new (string, MediaInfo, ProfilAyarlari?, string)[]
@@ -323,7 +323,7 @@ internal static partial class BirimKontrol
             "scale=640:480:flags=lanczos:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709",
             Vf(sd));
 
-        var hassas = Varsayilanlar.TikTok();
+        var hassas = Varsayilanlar.TikTok0230();
         hassas.Video.HassasYuvarlama = true;
         Iceriyor("Hassas yuvarlama açıkken her kaynakta",
             Vf(new MediaInfo(1920, 1080, 1, 1, 0, 10, true, 30, "bt709", "bt709", "tv") { PikselBicimi = "yuv420p" }, hassas),
@@ -344,13 +344,13 @@ internal static partial class BirimKontrol
 
         Kontrol("HDR kaynak dönüşüm hazırlanmadan kodlanmaz", "InvalidOperationException", hata);
 
-        var cikis = string.Join(' ', ArgsBuilder.Olustur(Varsayilanlar.TikTok(), HdrKaynak("smpte2084") with { HdrPlani = plan },
+        var cikis = string.Join(' ', ArgsBuilder.Olustur(Varsayilanlar.TikTok0230(), HdrKaynak("smpte2084") with { HdrPlani = plan },
             "KAYNAK.mov", SesSecimi.Yok, "CIKTI.mov", "GECIS").Gecisler[0]);
         Iceriyor("HDR çıktısı BT.709 etiketli", cikis, " -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 ");
 
         Console.WriteLine();
         Console.WriteLine("--- HDR: en parlak yerin ölçümü");
-        var olcumKomutu = string.Join(' ', Hdr.OlcumKomutu(Varsayilanlar.TikTok(), HdrKaynak("smpte2084"), "KAYNAK.mov", @"C:\T\h"));
+        var olcumKomutu = string.Join(' ', Hdr.OlcumKomutu(Varsayilanlar.TikTok0230(), HdrKaynak("smpte2084"), "KAYNAK.mov", @"C:\T\h"));
         Iceriyor("Ölçüm komutu: yalnızca görüntü", olcumKomutu, " -i KAYNAK.mov -map 0:V:0 -an -sn -dn -vf ");
         Iceriyor("Ölçüm komutu: doğrusal ışık",
             olcumKomutu,
@@ -434,10 +434,10 @@ internal static partial class BirimKontrol
         Console.WriteLine();
         Console.WriteLine("--- HDR: satırdaki ve ipucundaki yazılar");
         var pqMedya = HdrKaynak("smpte2084") with { HdrPlani = plan };
-        Iceriyor("Satır", Exporter.Describe(pqMedya, Varsayilanlar.TikTok(), SesSecimi.Yok), "1920×1080 · 60 fps · HDR (PQ) → SDR · ");
-        Iceriyor("Satır: Dolby Vision 5", Exporter.Describe(dv5, Varsayilanlar.TikTok(), SesSecimi.Yok), " · Dolby Vision 5. profil: ");
+        Iceriyor("Satır", Exporter.Describe(pqMedya, Varsayilanlar.TikTok0230(), SesSecimi.Yok), "1920×1080 · 60 fps · HDR (PQ) → SDR · ");
+        Iceriyor("Satır: Dolby Vision 5", Exporter.Describe(dv5, Varsayilanlar.TikTok0230(), SesSecimi.Yok), " · Dolby Vision 5. profil: ");
         Kontrol("Ayarlanan notu: Dolby Vision 5", "True",
-            Exporter.Notlar(dv5, Varsayilanlar.TikTok(), SesSecimi.Yok).Contains(Hdr.DolbyVisionNotu(dv5)!).ToString());
+            Exporter.Notlar(dv5, Varsayilanlar.TikTok0230(), SesSecimi.Yok).Contains(Hdr.DolbyVisionNotu(dv5)!).ToString());
         Kontrol("İpucu: ton eşleme",
             "HDR (PQ) kaynak SDR'ye (BT.709) çevrildi: en parlak yer 1.000 nit; referans beyazın (203 nit) üstündeki parlak yerler yumuşakça sıkıştırıldı (ton eşleme)",
             Hdr.Aciklama(pqMedya, plan));

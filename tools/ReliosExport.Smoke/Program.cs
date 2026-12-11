@@ -3,7 +3,7 @@ using ReliosExport.Core;
 using ReliosExport.Core.Ayarlar;
 
 // Relios Export'un kodlama kodunu (app/ReliosExport/Core) arayüz olmadan çalıştıran deneme aracı.
-// Kullanım: ReliosExport.Smoke.exe <kaynak video> <çıktı klasörü> [--profil tiktok|tiktok-nvenc|tiktok-916|instagram|youtube|onerilen-<anahtar>] [--ayar ayar.json]
+// Kullanım: ReliosExport.Smoke.exe <kaynak video> <çıktı klasörü> [--profil tiktok|tiktok-0239|tiktok-nvenc|tiktok-916|instagram|youtube|onerilen-<anahtar>] [--ayar ayar.json]
 //           [--ayarla Yol=Deger ...] [--sadece-komut]
 //           ReliosExport.Smoke.exe --birim-kontrol   (video gerektirmeyen kontroller)
 //   --ayar          profil ayarlarını JSON dosyasından alır (yoksa profilin fabrika ayarları)
@@ -60,6 +60,12 @@ for (var i = 2; i < args.Length; i++)
             {
                 // Hazır ön ayar: dikey 9:16 (x264, 1216x2160, 29,97 fps) — doğrulama bunu kullanır.
                 ayarlar = Varsayilanlar.Dikey916();
+            }
+            else if (ad == "tiktok-0239")
+            {
+                // 0.16.0–0.23.9'un TikTok varsayılanı (x264 veryslow CRF 24, 8000 / 12000, FDK AAC 44,1 kHz, yalnızca kısık sesi
+                // yükselt): 0.24.0'dan beri "TikTok x264 (önceki)" ön ayarı; x264'e bağlı eski doğrulamalar bunu kullanır.
+                ayarlar = Varsayilanlar.TikTok0230();
             }
             else if (ad == "tiktok-nvenc")
             {
