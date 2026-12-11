@@ -16,6 +16,7 @@
             <a:ListeDisi x:Key="ListeDisi"/>
             <a:Sayi x:Key="Sayi"/>
             <a:Degil x:Key="Degil"/>
+            <a:YanlisDegil x:Key="YanlisDegil"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

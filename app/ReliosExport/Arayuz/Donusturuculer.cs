@@ -84,6 +84,18 @@ public sealed class Degil : IValueConverter
 }
 
 /// <summary>
+/// bool? false değilse true (ör. üst seçim kapalıyken alt seçimi kapatmak için IsEnabled: SAO kapalıyken limit-sao).
+/// null (hız ayarının / kodlayıcının değeri) ve true açık sayılır.
+/// </summary>
+public sealed class YanlisDegil : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not false;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+}
+
+/// <summary>
 /// Sayı kutuları: virgül de nokta da ondalık ayırıcı sayılır (binlik ayırıcı yok), ekranda Türkçe virgül görünür.
 /// Boş kutu: değer yok (ön ayar / otomatik). Hatalı yazım kaynağa yazılmaz; kutudan çıkınca eski değer geri gelir.
 /// </summary>

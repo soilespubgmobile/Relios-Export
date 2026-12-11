@@ -157,6 +157,8 @@ internal static class HevcSecenekleri
                 else if (x.Deblock == true) Param("deblock", "true");
             }
             Param("sao", x.Sao);
+            // limit-sao yalnızca SAO kapalı değilken anlamlı: kapalıyken yazılmaz (seçim ayarda saklanır).
+            if (x.Sao != false) Param("limit-sao", x.LimitSao);
             Param("cutree", x.CuTree);
             Param("wpp", x.Wpp);
             Param("frame-threads", x.IsParcacigi);

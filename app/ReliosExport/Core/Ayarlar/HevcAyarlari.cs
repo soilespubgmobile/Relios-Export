@@ -117,6 +117,16 @@ public sealed class X265Ayarlari : HevcAyarlari
     private bool? _sao;
     public bool? Sao { get => _sao; set => Set(ref _sao, value); }
 
+    /// <summary>
+    /// x265 limit-sao (0.24.0): SAO kararını kareler arası tahmine, CTU'nun uzamsal ilişkisine ve parlaklık / renk
+    /// ilişkisine göre erken bitirir. null: x265'in kendi değeri (kapalı). SAO kapalıyken (<see cref="Sao"/> false)
+    /// komuta yazılmaz; seçim saklanır, SAO yeniden açılınca geri gelir. Boşken ayar dosyasına yazılmaz: 0.23.9'un
+    /// yazdığı biçim değişmez (eski sürüm bilmediği alanı zaten okumaz).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LimitSao { get => _limitSao; set => Set(ref _limitSao, value); }
+    private bool? _limitSao;
+
     private bool? _cuTree;
     public bool? CuTree { get => _cuTree; set => Set(ref _cuTree, value); }
 

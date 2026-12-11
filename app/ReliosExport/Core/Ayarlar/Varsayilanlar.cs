@@ -9,13 +9,52 @@ namespace ReliosExport.Core.Ayarlar;
 public static class Varsayilanlar
 {
     /// <summary>
-    /// TikTok (0.16.0: en yüksek bit hızı 8000 kb/s, tampon 12000 kb, kullanıcı seçti — "ömürlük için"; 0.14.0'da 6000 /
+    /// TikTok (0.24.0; 11 Aralık 2026, kullanıcının seçimi: "en iyi kalite en düşük dosya boyutu", üst sınır 6000 / 12000,
+    /// limit-sao, ses 48 kHz, eşitleme iki yön): x265 slow, CRF 24, en yüksek bit hızı 6000 kb/s (tampon 12000 kb, 2 sn),
+    /// SAO açık (x265'in kendi değeri) + limit-sao, 8 bit Main, seviye x265'in (1080p60'ta 4.1), kare iş parçacığı x265'in
+    /// (işlemciye göre), MOV (hvc1). Anahtar kare en çok 10 saniyede bir (0.16.0'daki gibi). Ses FDK AAC-LC 128 kb/s 48 kHz
+    /// stereo (<see cref="TikTokSesi"/>), LUFS -14 iki yönde (kısık ses yükseltilir, yüksek ses kısılır), tepe -1 dB.
+    /// Kodlayıcı x264'e çevrilirse 0.16.0–0.23.9'un x264 ayarları (veryslow, CRF 24, 8000 / 12000), NVENC'e çevrilirse
+    /// 0.10.0'ın NVENC ayarları kullanılır (alt bloklar <see cref="TikTok0230"/>'unki).
+    /// Neden (tools/tiktok_calisma.py, tiktok-calisma.yml; 9 Xiph oyun klibi, 480 kare, x265 4.3 programın motoruyla; VMAF,
+    /// VMAF NEG, telefon VMAF'ı, PSNR, SSIM, CAMBI; TikTok'un yeniden kodlamasının benzetimi S1 1080p60 x265 2300k ve S2
+    /// 720p30): x264 varsayılanına göre BD-rate (VMAF NEG) slow −%12 (hız ×1,4), slower −%15 (×0,3), veryslow −%21 (×0,16).
+    /// Üst sınır 6000 / 12000 ve CRF 24'te toplam boyut ×0,78; SAO açık / limit-sao / SAO kapalı aynı boyut ve hızda,
+    /// "hiçbir ölçüde x264'ten kötü değil" ölçütünü 18 karşılaştırmanın 8 / 8 / 4'ünde karşılıyor; limit-sao her ölçüde
+    /// en iyiye yakın (dosya VMAF NEG ortalama / en zor klip +1,02 / −0,80, TikTok benzetimi sonrası +0,45 / −0,32).
+    /// </summary>
+    public static ProfilAyarlari TikTok()
+    {
+        var a = TikTok0230();
+        var v = a.Video;
+        v.Kodlayici = VideoKodlayici.X265;
+        var x = v.X265;
+        x.Mod = HevcModu.Kalite;
+        x.OnAyar = "slow";
+        x.Kalite = 24;
+        x.MaksBitHizi = 6000;
+        x.Tampon = 12000;
+        x.Sao = null;
+        x.LimitSao = true;
+        x.IsParcacigi = null;
+
+        TikTokSesi(a.Ses);
+        a.Ses.Esitleme = true;
+        a.Ses.EsitlemeYonu = EsitlemeYonu.IkiYon;
+        return a;
+    }
+
+    /// <summary>
+    /// 0.16.0–0.23.9'un TikTok varsayılanı (dondurulmuş: DEĞİŞTİRME). 0.24.0'dan beri tarihsel ayar geçişlerinin (sürüm 12–15)
+    /// hedefi ve ölçütü, önerilen ayarların ve Instagram'ın tabanı (onlar 0.23.9'daki gibi kalsın), "TikTok x264 (önceki)"
+    /// ön ayarının içeriği. Ses FDK AAC-LC 128 kb/s 44,1 kHz (<see cref="TikTokSesi0110"/>), LUFS yalnızca kısık sesi yükseltir.
+    /// 0.16.0'daki açıklaması: TikTok (0.16.0: en yüksek bit hızı 8000 kb/s, tampon 12000 kb, kullanıcı seçti — "ömürlük için"; 0.14.0'da 6000 /
     /// 12000, kullanıcının isteği: "daha küçük dosya önceliğimiz", "x264 ile devam", "stabil olmalı"): x264
     /// veryslow, CRF 24, en yüksek bit hızı 8000 kb/s (tampon 12000 kb, 1,5 saniye), High profil, seviye kaynakla aynı
     /// (16 referans kare yetmezse yükselir: 1080p'de 5.1). Diğer x264 ayarları hız ayarının (8 B-kare, piramit,
     /// uyarlamalı B-kare 2, umh, subme 10, trellis 2, 8x8 DCT); 16 referans kare, önden bakış 250. Anahtar kare en çok
     /// 10 saniyede bir (en az: x264'ün kendisi), sahne değişiminde x264'ün eşiği (40). Çözünürlük ve kare hızı kaynakla
-    /// aynı (60 fps korunur); MOV. Ses FDK AAC-LC 128 kb/s 44,1 kHz (bkz. <see cref="TikTokSesi"/>), LUFS eşitleme açık.
+    /// aynı (60 fps korunur); MOV. Ses FDK AAC-LC 128 kb/s 44,1 kHz (bkz. <see cref="TikTokSesi0110"/>), LUFS eşitleme açık.
     /// NVENC'e geçilirse 0.10.0'ın NVENC ayarları (CBR 34375 kb/s) kullanılır.
     /// Neden (18 Kasım ölçümü; tools/tiktok_calisma.py, tiktok-calisma.yml): TikTok yüklenen videoyu kendisi yeniden
     /// kodlar (1080p60'ı H.265 ile ~2,3 Mb/s). Yedi 1080p60 oyun videosu ve kullanıcının PUBG kaydı bu dönüşümün
@@ -31,7 +70,7 @@ public static class Varsayilanlar
     /// 8000 / 12000 22,1 MB 0,9513 / 0,8719; 6000 / 12000 17,2 MB 0,9374 / 0,8692. 8000 / 12000 TikTok sonrası 8000 /
     /// 16000 ile aynı (fark ölçümün altında), dosya %2 küçük; tampon 0.14.0'daki gibi 12000 kaldı.
     /// </summary>
-    public static ProfilAyarlari TikTok()
+    public static ProfilAyarlari TikTok0230()
     {
         var a = TikTokNvenc();
         var v = a.Video;
@@ -57,30 +96,30 @@ public static class Varsayilanlar
         k.EnKucuk = null;
         k.SahneDegisimi = null;
 
-        TikTokSesi(a.Ses);
+        TikTokSesi0110(a.Ses);
         a.Ses.Esitleme = true;
         return a;
     }
 
     /// <summary>
-    /// 0.11.0–0.13.1'in TikTok varsayılanı: <see cref="TikTok"/> ile aynı, yalnızca bit hızı üst sınırı yok (x264 CRF 24).
+    /// 0.11.0–0.13.1'in TikTok varsayılanı: <see cref="TikTok0230"/> ile aynı, yalnızca bit hızı üst sınırı yok (x264 CRF 24).
     /// Ayar geçişi (sürüm 13) ve denemeler için.
     /// </summary>
     public static ProfilAyarlari TikTok0110()
     {
-        var a = TikTok();
+        var a = TikTok0230();
         a.Video.X264.VbvMaks = null;
         a.Video.X264.VbvTampon = null;
         return a;
     }
 
     /// <summary>
-    /// 0.14.0–0.15.0'ın TikTok varsayılanı: <see cref="TikTok"/> ile aynı, yalnızca en yüksek bit hızı 6000 kb/s (tampon
+    /// 0.14.0–0.15.0'ın TikTok varsayılanı: <see cref="TikTok0230"/> ile aynı, yalnızca en yüksek bit hızı 6000 kb/s (tampon
     /// 12000 kb). Ayar geçişi (sürüm 14) ve denemeler için.
     /// </summary>
     public static ProfilAyarlari TikTok0140()
     {
-        var a = TikTok();
+        var a = TikTok0230();
         a.Video.X264.VbvMaks = 6000;
         a.Video.X264.VbvTampon = 12000;
         return a;
@@ -153,11 +192,17 @@ public static class Varsayilanlar
     public static void YouTubeSesi(SesAyarlari s) => FdkAac128(s, 48000);
 
     /// <summary>
-    /// TikTok sesinin biçimi (kullanıcının isteği, sürüm 12): FDK AAC-LC 128 kb/s CBR, 44,1 kHz, stereo; afterburner
-    /// açık. Dönüşüm en yüksek kalitede (soxr 33 bit), 16 bite üçgen titreşimle; WAV seçilirse 16 bit. LUFS eşitlemeye
-    /// dokunmaz (ayar geçişinde kullanıcının seçimi kalsın; varsayılan <see cref="TikTok"/>'ta açık).
+    /// TikTok sesinin biçimi (0.24.0, kullanıcının isteği: "ses kalite kısmı 48000 hz olsun"): FDK AAC-LC 128 kb/s CBR,
+    /// 48 kHz, stereo; afterburner açık. Dönüşüm en yüksek kalitede (soxr 33 bit), 16 bite üçgen titreşimle; WAV seçilirse
+    /// 16 bit. LUFS eşitlemeye ve yönüne dokunmaz (varsayılan <see cref="TikTok"/>'ta açık, iki yön).
     /// </summary>
-    public static void TikTokSesi(SesAyarlari s) => FdkAac128(s, 44100);
+    public static void TikTokSesi(SesAyarlari s) => FdkAac128(s, 48000);
+
+    /// <summary>
+    /// 0.11.0–0.23.9'un TikTok sesi (dondurulmuş: DEĞİŞTİRME; sürüm 12 geçişi ve <see cref="TikTok0230"/>): FDK AAC-LC
+    /// 128 kb/s CBR, 44,1 kHz, stereo; afterburner açık; dönüşüm en yüksek kalitede, üçgen titreşim; WAV seçilirse 16 bit.
+    /// </summary>
+    public static void TikTokSesi0110(SesAyarlari s) => FdkAac128(s, 44100);
 
     private static void FdkAac128(SesAyarlari s, int ornekHizi)
     {
@@ -407,7 +452,7 @@ public static class Varsayilanlar
     /// </summary>
     public static ProfilAyarlari OnerilenHerPlatform(bool yuksek)
     {
-        var a = TikTok();
+        var a = TikTok0230();
         var enCok = yuksek ? 25000 : 12000;
         a.Video.Kap = KapBicimi.Mp4;
         a.Video.Kodlayici = VideoKodlayici.Nvenc;
@@ -479,7 +524,7 @@ public static class Varsayilanlar
     /// </summary>
     public static ProfilAyarlari OnerilenCapCut()
     {
-        var a = TikTok();
+        var a = TikTok0230();
         a.Video.Kodlayici = VideoKodlayici.Nvenc;
         a.Video.Nvenc = new NvencAyarlari
         {
@@ -553,7 +598,7 @@ public static class Varsayilanlar
     /// </summary>
     public static ProfilAyarlari OnerilenMobil()
     {
-        var a = TikTok();
+        var a = TikTok0230();
         a.Video.Kodlayici = VideoKodlayici.Nvenc;
         a.Video.Nvenc = new NvencAyarlari
         {
@@ -626,7 +671,7 @@ public static class Varsayilanlar
     /// </summary>
     public static ProfilAyarlari OnerilenAfterEffects()
     {
-        var a = TikTok();
+        var a = TikTok0230();
         a.Video.Kap = KapBicimi.Mp4;
         a.Video.Kodlayici = VideoKodlayici.Nvenc;
         a.Video.Nvenc = new NvencAyarlari

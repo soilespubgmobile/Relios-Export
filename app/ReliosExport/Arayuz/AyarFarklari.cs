@@ -77,6 +77,7 @@ public static class AyarFarklari
             ["Video.X265.PsyRdoq"] = new("x265 · Psy-RDOQ"),
             ["Video.X265.Rdoq"] = new("x265 · RDOQ seviyesi"),
             ["Video.X265.Sao"] = new("x265 · Örnek uyarlamalı ofset (SAO)"),
+            ["Video.X265.LimitSao"] = new("x265 · SAO'yu sınırla (limit-sao)"),
             ["Video.X265.CuTree"] = new("x265 · CU-tree"),
             ["Video.X265.Wpp"] = new("x265 · Wavefront paralelleştirme"),
             ["Video.X265.IsParcacigi"] = new("x265 · Kare iş parçacığı"),

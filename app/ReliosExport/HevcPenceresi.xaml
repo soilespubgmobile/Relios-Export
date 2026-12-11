@@ -195,6 +195,7 @@
                             <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Rdoq, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa hız ayarı kullanılır. 0–2"/>
                         </DockPanel>
                         <CheckBox Margin="220,3,0,6" Content="Örnek uyarlamalı ofset (SAO)" IsChecked="{Binding Sao}" IsThreeState="True" ToolTip="Çizgi seçili hız ayarını kullanır."/>
+                        <CheckBox Margin="220,3,0,6" Content="SAO'yu sınırla (limit-sao)" IsChecked="{Binding LimitSao}" IsThreeState="True" IsEnabled="{Binding Sao, Converter={StaticResource YanlisDegil}}" ToolTipService.ShowOnDisabled="True" ToolTip="SAO kararını kareler arası tahmine göre erken bitirir (x265 limit-sao). SAO kapalıyken kullanılmaz; seçim saklanır. Çizgi x265'in kendi değerini kullanır (kapalı)."/>
                         <CheckBox Margin="220,3,0,6" Content="CU-tree" IsChecked="{Binding CuTree}" IsThreeState="True" ToolTip="Çizgi seçili hız ayarını kullanır."/>
                         <CheckBox Margin="220,3,0,6" Content="Wavefront paralelleştirme" IsChecked="{Binding Wpp}" IsThreeState="True" ToolTip="Çizgi seçili hız ayarını kullanır."/>
                         <DockPanel Style="{StaticResource FormSatiri}">

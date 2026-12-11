@@ -26,7 +26,8 @@ CPU = {
     'PsyRd': ('null 1.5', ':psy-rd'), 'PsyRdoq': ('null 2', ':psy-rdoq', 'Rdoq=2'),
     'Rdoq': ('null 2', ':rdoq-level'), 'Deblock': (BOS_BOOL, ':deblock'),
     'DeblockTc': ('null -2', ':deblock/tc'), 'DeblockBeta': ('null 2', ':deblock/beta'),
-    'Sao': (BOS_BOOL, ':sao'), 'CuTree': (BOS_BOOL, ':cutree'), 'Wpp': (BOS_BOOL, ':wpp'),
+    'Sao': (BOS_BOOL, ':sao'), 'LimitSao': (BOS_BOOL, ':limit-sao'),
+    'CuTree': (BOS_BOOL, ':cutree'), 'Wpp': (BOS_BOOL, ':wpp'),
     'IsParcacigi': ('null 2', ':frame-threads'), 'Ctu': ('null 16 32 64', ':ctu'),
 }
 GPU = {
@@ -207,6 +208,22 @@ def dene(args):
                             lambda opt, _: komutu_dogrula(opt, codec, ad, deger, anahtar), ret)
                     except Exception as ex:
                         raise RuntimeError(f'{yol}={deger}: {ex}') from ex
+
+        # limit-sao yalnızca SAO kapalı değilken yazılır: SAO kapalıyken x265'te anlamı yok; seçim ayarda saklanır.
+        def x265_parametreleri(opt):
+            return dict(p.split('=', 1) for p in (secenek(opt, '-x265-params') or '').split(':') if '=' in p)
+        for limit in ('true', 'false'):
+            def sao_kapali(opt, a, limit=limit):
+                params = x265_parametreleri(opt)
+                kontrol(params.get('sao') == '0' and 'limit-sao' not in params, 'SAO kapalıyken limit-sao yazıldı')
+                kontrol(a['Video']['X265'].get('LimitSao') is (limit == 'true'), 'SAO kapalıyken limit-sao seçimi saklanmadı')
+            bir('X265', 'limit-sao-sao-kapali', limit, ['Video.Kodlayici=X265', 'Video.X265.OnAyar=fast',
+                'Video.X265.Sao=false', 'Video.X265.LimitSao=' + limit], sao_kapali)
+        def sao_acik(opt, a):
+            params = x265_parametreleri(opt)
+            kontrol(params.get('sao') == '1' and params.get('limit-sao') == '1', 'SAO açık + limit-sao')
+        bir('X265', 'limit-sao-sao-acik', 'true', ['Video.Kodlayici=X265', 'Video.X265.OnAyar=fast',
+            'Video.X265.Sao=true', 'Video.X265.LimitSao=true'], sao_acik)
 
         for codec in ('X264','Nvenc','X265','HevcNvenc','Kopyala'):
             temel = ['Video.Kodlayici='+codec]

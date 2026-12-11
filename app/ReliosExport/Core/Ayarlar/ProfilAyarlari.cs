@@ -84,8 +84,11 @@ public sealed class ProfilAyarlari : Gozlenebilir
     ///     0.11.0 TikTok videosu yenisine geçer; anahtar kare, ses ve ön ayarlar olduğu gibi kalır.
     /// 14: TikTok varsayılanında en yüksek bit hızı 8000 kb/s (tampon 12000 kalır). Değiştirilmemiş 0.14.0–0.15.0
     ///     TikTok videosu yenisine geçer; anahtar kare, ses ve ön ayarlar olduğu gibi kalır.
+    /// 15 (0.24.0): TikTok varsayılanı x265 slow CRF 24, en yüksek bit hızı 6000 kb/s (tampon 12000 kb), limit-sao; ses
+    ///     FDK AAC 128 kb/s 48 kHz, LUFS iki yön. 0.16.0–0.23.9'un değiştirilmemiş TikTok videosu ve sesi (ayrı ayrı)
+    ///     yenisine geçer; anahtar kare, ön ayarlar, kendi varsayılan ve kayıtlı fabrika ayarı olduğu gibi kalır.
     /// </summary>
-    public const int GuncelSurum = 14;
+    public const int GuncelSurum = 15;
 
     public VideoAyarlari Video { get => _video; set => Bagla(ref _video, value); }
 

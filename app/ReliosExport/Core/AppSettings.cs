@@ -294,8 +294,9 @@ public sealed partial class AppSettings
                 // 48 kHz): değiştirilmemiş kısımlar yeni varsayılana geçer (x264 veryslow CRF 24, en çok 10 saniyede bir
                 // anahtar kare, FDK AAC 128 kb/s 44,1 kHz). Kullanıcının değiştirdiği kısım, LUFS eşitleme seçimi ve ön
                 // ayarlar olduğu gibi kalır.
+                // Hedef 0.11.0–0.23.9'un varsayılanı (dondurulmuş); 0.24.0'ın değişikliği aşağıdaki sürüm 15 adımında.
                 var eski = Varsayilanlar.TikTokNvenc();
-                var yeni = Varsayilanlar.TikTok();
+                var yeni = Varsayilanlar.TikTok0230();
                 if (AyniAyar(a.Video, eski.Video))
                 {
                     a.Video = yeni.Video;
@@ -312,7 +313,7 @@ public sealed partial class AppSettings
                         Kalite: DonusumKalitesi.EnYuksek, Titresim: Titresim.Ucgen,
                     })
                 {
-                    Varsayilanlar.TikTokSesi(a.Ses);
+                    Varsayilanlar.TikTokSesi0110(a.Ses);
                 }
             }
 
@@ -320,9 +321,9 @@ public sealed partial class AppSettings
                 && AyniAyar(a.Video, Varsayilanlar.TikTok0110().Video))
             {
                 // 0.11.0–0.13.1'in değiştirilmemiş TikTok videosu (x264 CRF 24, bit hızı üst sınırı yok): artık şimdiki
-                // varsayılan (0.16.0'dan beri en çok 8000 kb/s, tampon 12000 kb). Kullanıcının değiştirdiği video,
-                // anahtar kare, ses ve ön ayarlar olduğu gibi kalır.
-                a.Video = Varsayilanlar.TikTok().Video;
+                // varsayılan (0.16.0–0.23.9: en çok 8000 kb/s, tampon 12000 kb; 0.24.0'ın değişikliği sürüm 15 adımında).
+                // Kullanıcının değiştirdiği video, anahtar kare, ses ve ön ayarlar olduğu gibi kalır.
+                a.Video = Varsayilanlar.TikTok0230().Video;
             }
 
             if (!onAyar && id == ExportProfileId.TikTok && a.Surum < 14
@@ -331,7 +332,27 @@ public sealed partial class AppSettings
                 // 0.14.0–0.15.0'ın değiştirilmemiş TikTok videosu (CRF 24, en çok 6000 kb/s, tampon 12000 kb): artık en
                 // çok 8000 kb/s (tampon 12000 kalır). Kullanıcının değiştirdiği video, anahtar kare, ses ve ön ayarlar
                 // olduğu gibi kalır.
-                a.Video = Varsayilanlar.TikTok().Video;
+                a.Video = Varsayilanlar.TikTok0230().Video;
+            }
+
+            if (!onAyar && id == ExportProfileId.TikTok && a.Surum < 15)
+            {
+                // 0.16.0–0.23.9'un değiştirilmemiş TikTok videosu (x264 veryslow CRF 24, en çok 8000 kb/s, tampon 12000 kb)
+                // ve sesi (FDK AAC 128 kb/s 44,1 kHz, LUFS yalnızca kısık sesi yükseltir): artık 0.24.0'ın varsayılanı
+                // (x265 slow CRF 24, en çok 6000 kb/s, tampon 12000 kb, limit-sao; FDK AAC 128 kb/s 48 kHz, LUFS iki yön).
+                // Görüntü ve ses ayrı ayrı: kullanıcının değiştirdiği blok (ör. kendi CRF'si, kendi ses yönü), anahtar
+                // kare, ön ayarlar, kendi varsayılan, kayıtlı fabrika ayarı ve kişisel profiller olduğu gibi kalır.
+                var eski = Varsayilanlar.TikTok0230();
+                var yeni = Varsayilanlar.TikTok();
+                if (AyniAyar(a.Video, eski.Video))
+                {
+                    a.Video = yeni.Video;
+                }
+
+                if (AyniAyar(a.Ses, eski.Ses))
+                {
+                    a.Ses = yeni.Ses;
+                }
             }
         }
 
