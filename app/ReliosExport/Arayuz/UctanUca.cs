@@ -246,7 +246,7 @@ internal static class UctanUca
             string.Join(", ", new[] { "ses_var.mp4", "sessiz.mov", "harici.mp4", Tr + ".mp4" }.Select(a => Satir(a)?.State.ToString())));
 
         // ------------------------------------------------------------------ 6. TikTok: varsayılan x265 (0.24.0); NVENC seçilince ekran kartı yok
-        Bolum("6. TikTok'a geç: satırlar sıfırlanır; varsayılan x265 slow CRF 24 (en çok 6000 kb/s, limit-sao) + FDK AAC 48 kHz, iki yön; NVENC seçilince (ekran kartı yok) anlaşılır hata + günlük");
+        Bolum("6. TikTok'a geç: satırlar sıfırlanır; varsayılan x265 slow CRF 24 (en çok 6000 kb/s, ileri bakış 60, limit-sao) + FDK AAC 48 kHz, iki yön; NVENC seçilince (ekran kartı yok) anlaşılır hata + günlük");
         w.RbTikTok.IsChecked = true;
         await Task.Delay(300);
         Esit("Platform değişince satırlar bekliyor", "Waiting, Waiting, Waiting, Waiting, Waiting",
@@ -255,8 +255,8 @@ internal static class UctanUca
             Durum("ses_var.mp4").StartsWith("Bekliyor", StringComparison.Ordinal));
         var ttAyar = w.KontrolAyarlari;
         Esit("TikTok kodlayıcısı (varsayılan, 0.24.0)", VideoKodlayici.X265, ttAyar.Video.Kodlayici);
-        Esit("TikTok x265 (varsayılan)", "Kalite slow 24 False · en yüksek 6000 · tampon 12000 · SAO hız ayarının · limit-sao True · kare iş parçacığı hız ayarının",
-            $"{ttAyar.Video.X265.Mod} {ttAyar.Video.X265.OnAyar} {ttAyar.Video.X265.Kalite} {ttAyar.Video.X265.OnBit} · en yüksek {ttAyar.Video.X265.MaksBitHizi} · tampon {ttAyar.Video.X265.Tampon} · SAO {ttAyar.Video.X265.Sao?.ToString() ?? "hız ayarının"} · limit-sao {ttAyar.Video.X265.LimitSao} · kare iş parçacığı {ttAyar.Video.X265.IsParcacigi?.ToString() ?? "hız ayarının"}");
+        Esit("TikTok x265 (varsayılan)", "Kalite slow 24 False · en yüksek 6000 · tampon 12000 · ileri bakış 60 · SAO hız ayarının · limit-sao True · kare iş parçacığı hız ayarının",
+            $"{ttAyar.Video.X265.Mod} {ttAyar.Video.X265.OnAyar} {ttAyar.Video.X265.Kalite} {ttAyar.Video.X265.OnBit} · en yüksek {ttAyar.Video.X265.MaksBitHizi} · tampon {ttAyar.Video.X265.Tampon} · ileri bakış {ttAyar.Video.X265.IleriBakis} · SAO {ttAyar.Video.X265.Sao?.ToString() ?? "hız ayarının"} · limit-sao {ttAyar.Video.X265.LimitSao} · kare iş parçacığı {ttAyar.Video.X265.IsParcacigi?.ToString() ?? "hız ayarının"}");
         Esit("TikTok x264 bölümü 0.23.9'unki (x264'e geçilirse)", "Crf 24 veryslow high kaynak · ref 16 · önden bakış 250 · en yüksek 8000 · tampon 12000",
             $"{ttAyar.Video.X264.Mod} {ttAyar.Video.X264.Crf} {ttAyar.Video.X264.OnAyar} {ttAyar.Video.X264.Profil} {ttAyar.Video.X264.Seviye} · ref {ttAyar.Video.X264.Ref} · önden bakış {ttAyar.Video.X264.IleriBakis} · en yüksek {ttAyar.Video.X264.VbvMaks} · tampon {ttAyar.Video.X264.VbvTampon}");
         Esit("TikTok anahtar kare (varsayılan)", "Saniye 10", $"{ttAyar.AnahtarKare.Birim} {ttAyar.AnahtarKare.EnBuyuk}");
@@ -285,7 +285,7 @@ internal static class UctanUca
         Esit("Yarım dosya kalmadı (.part)", 0, Parcalar().Length);
 
         // ------------------------------------------------------------------ 6b. TikTok varsayılanıyla kodlama (0.24.0: x265, HEVC motoru)
-        Bolum("6b. TikTok varsayılanı (x265 slow CRF 24, en çok 6000 kb/s, limit-sao, FDK AAC 128 kb/s 48 kHz) ile kodlama");
+        Bolum("6b. TikTok varsayılanı (x265 slow CRF 24, en çok 6000 kb/s, ileri bakış 60, limit-sao, FDK AAC 128 kb/s 48 kHz) ile kodlama");
         ttAyar.Video.Kodlayici = VideoKodlayici.X265;
         await Task.Delay(300);
         if (await Tikla(w.BtnClear, "Temizle"))

@@ -22,6 +22,10 @@ public static class Varsayilanlar
     /// Üst sınır 6000 / 12000 ve CRF 24'te toplam boyut ×0,78; SAO açık / limit-sao / SAO kapalı aynı boyut ve hızda,
     /// "hiçbir ölçüde x264'ten kötü değil" ölçütünü 18 karşılaştırmanın 8 / 8 / 4'ünde karşılıyor; limit-sao her ölçüde
     /// en iyiye yakın (dosya VMAF NEG ortalama / en zor klip +1,02 / −0,80, TikTok benzetimi sonrası +0,45 / −0,32).
+    /// İleri bakış (rc-lookahead) 60 (12 Aralık 2026, kullanıcının seçimi; slow'un kendi değeri 25, 60 x265'in placebo
+    /// değeri): 6000 / 12000 turunda (tiktok-calisma koşusu 48884790450, 9 klip) aynı boyutta karelerin en kötü %5'inin
+    /// VMAF NEG'i +1,31 (en zor klipte de +0,13), ortalama +0,20; 120 / 250 ölçü gürültüsü içinde aynı ama daha çok bellek
+    /// ister (1080p'de 250 kare ~2,2 GB). CRF 23 / 25 / 26, tampon 16000 / 20000 ve slower bu ölçütte daha kötü.
     /// </summary>
     public static ProfilAyarlari TikTok()
     {
@@ -34,6 +38,7 @@ public static class Varsayilanlar
         x.Kalite = 24;
         x.MaksBitHizi = 6000;
         x.Tampon = 12000;
+        x.IleriBakis = 60;
         x.Sao = null;
         x.LimitSao = true;
         x.IsParcacigi = null;

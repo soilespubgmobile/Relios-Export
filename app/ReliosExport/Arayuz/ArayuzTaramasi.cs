@@ -458,7 +458,7 @@ internal static class ArayuzTaramasi
                 a.Video.Kodlayici = VideoKodlayici.X265;
                 return a;
             }),
-            ("TikTok · x265 slow CRF 24 (en çok 6000 kb/s) · limit-sao · FDK AAC 48 kHz · iki yön (varsayılan, 0.24.0)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTok())),
+            ("TikTok · x265 slow CRF 24 (en çok 6000 kb/s) · ileri bakış 60 · limit-sao · FDK AAC 48 kHz · iki yön (varsayılan, 0.24.0)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTok())),
             ("TikTok · NVENC sabit kalite", ExportProfileId.TikTok, () =>
             {
                 var a = Ozel(Varsayilanlar.TikTokNvenc());

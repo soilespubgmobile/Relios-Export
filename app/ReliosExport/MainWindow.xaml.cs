@@ -655,7 +655,7 @@ public partial class MainWindow : Window
         ExportProfileId.Instagram =>
             "Instagram fabrika ayarı: x264 CRF 23, en yüksek bit hızı 12000 kb/s (tampon 24000 kb), veryslow, High profil, 4 referans kare, 2 B-kare (diğer x264 ayarları hız ayarının); boyut, kare hızı ve seviye kaynakla aynı; anahtar kare 30 fps'e göre 15 karede bir (kare hızının yarısı; kapalı GOP); ses FDK AAC 192 kb/s 48 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim); MOV.",
         _ =>
-            "TikTok fabrika ayarı: x265 (HEVC) CRF 24, en yüksek bit hızı 6000 kb/s (tampon 12000 kb), slow, 8 bit Main, SAO açık ve sınırlı (limit-sao), diğer x265 ayarları hız ayarının; boyut ve kare hızı kaynakla aynı; anahtar kare en çok 10 saniyede bir; ses FDK AAC 128 kb/s 48 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim), LUFS -14: kısık ses yükseltilir, yüksek ses kısılır; MOV.",
+            "TikTok fabrika ayarı: x265 (HEVC) CRF 24, en yüksek bit hızı 6000 kb/s (tampon 12000 kb), slow, 8 bit Main, ileri bakış 60 kare, SAO açık ve sınırlı (limit-sao), diğer x265 ayarları hız ayarının; boyut ve kare hızı kaynakla aynı; anahtar kare en çok 10 saniyede bir; ses FDK AAC 128 kb/s 48 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim), LUFS -14: kısık ses yükseltilir, yüksek ses kısılır; MOV.",
     };
 
     private void OnVarsayilanaDon(object sender, RoutedEventArgs e)

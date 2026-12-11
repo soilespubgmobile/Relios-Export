@@ -4,7 +4,7 @@ using ReliosExport.Core;
 using ReliosExport.Core.Ayarlar;
 
 /// <summary>
-/// 0.24.0: TikTok fabrika ayarı x265 (slow, CRF 24, en yüksek 6000 kb/s, tampon 12000 kb, limit-sao) + FDK AAC 128 kb/s
+/// 0.24.0: TikTok fabrika ayarı x265 (slow, CRF 24, en yüksek 6000 kb/s, tampon 12000 kb, ileri bakış 60, limit-sao) + FDK AAC 128 kb/s
 /// 48 kHz, LUFS iki yön; 0.23.9'un TikTok ayarı dondurulmuş (<see cref="Varsayilanlar.TikTok0230"/>); ayar sürümü 15 geçişi;
 /// limit-sao alanı; x265'te boyut tahmini ("tahmini"); 0.23.9'un fabrika ayarlarıyla bayt karşılaştırması (Referans0239/:
 /// 0.23.9'un kendi AyarDosyasi.Yaz çıktısı, gömülü kaynak).
@@ -37,9 +37,9 @@ internal static partial class BirimKontrol
         Kontrol("TikTok: kodlayıcı x265 (HEVC)", "X265 True", $"{tt.Video.Kodlayici} {tt.Video.Hevc}");
         var beklenenX265 = new X265Ayarlari
         {
-            Mod = HevcModu.Kalite, OnAyar = "slow", Kalite = 24, MaksBitHizi = 6000, Tampon = 12000, LimitSao = true,
+            Mod = HevcModu.Kalite, OnAyar = "slow", Kalite = 24, MaksBitHizi = 6000, Tampon = 12000, IleriBakis = 60, LimitSao = true,
         };
-        Kontrol("TikTok: x265 slow, CRF 24, en yüksek 6000 kb/s, tampon 12000 kb, limit-sao; gerisi x265'in (SAO açık, 8 bit Main, kare iş parçacığı işlemciye göre)",
+        Kontrol("TikTok: x265 slow, CRF 24, en yüksek 6000 kb/s, tampon 12000 kb, ileri bakış 60, limit-sao; gerisi x265'in (SAO açık, 8 bit Main, B-kare, kare iş parçacığı işlemciye göre)",
             Json(beklenenX265), Json(tt.Video.X265));
         Kontrol("TikTok: SAO boş (x265'in: açık), limit-sao açık, kare iş parçacığı boş, 8 bit, ince ayar yok", "boş True boş False ",
             $"{Bos(tt.Video.X265.Sao)} {Bos(tt.Video.X265.LimitSao)} {Bos(tt.Video.X265.IsParcacigi)} {tt.Video.X265.OnBit} {tt.Video.X265.Ayar}");
@@ -72,11 +72,11 @@ internal static partial class BirimKontrol
         var h60 = Hevc(tt, 60);
         Iceriyor("TikTok x265 komutu (60 fps)", h60,
             " -c:v libx265 -preset slow -profile:v main -pix_fmt yuv420p -crf 24 -maxrate 6000k -bufsize 12000k -g 600 ");
-        Iceriyor("TikTok x265 parametreleri: yalnızca limit-sao ve kapalı GOP", h60, " -x265-params limit-sao=1:open-gop=0 ");
+        Iceriyor("TikTok x265 parametreleri: yalnızca ileri bakış 60, limit-sao ve kapalı GOP", h60, " -x265-params rc-lookahead=60:limit-sao=1:open-gop=0 ");
         Iceriyor("TikTok x265: renk etiketleri BT.709 sınırlı aralık", h60, " -colorspace bt709 -color_range tv -color_primaries bt709 -color_trc bt709 ");
         Icermiyor("TikTok x265: SAO x265'in (sao= yazılmaz)", h60, "params sao=");
         Icermiyor("TikTok x265: SAO x265'in (:sao= yazılmaz)", h60, ":sao=");
-        foreach (var yok in new[] { "frame-threads", "bframes", "rc-lookahead", "-keyint_min", "-tune", "scenecut", "pools", "main10" })
+        foreach (var yok in new[] { "frame-threads", "bframes", "-keyint_min", "-tune", "scenecut", "pools", "main10" })
         {
             Icermiyor("TikTok x265: yazılmaz: " + yok, h60, yok);
         }
@@ -85,18 +85,18 @@ internal static partial class BirimKontrol
         var saoKapali = Varsayilanlar.TikTok();
         saoKapali.Video.X265.Sao = false;
         var hk = Hevc(saoKapali, 60);
-        Iceriyor("SAO kapalı + limit-sao seçili: yalnızca sao=0", hk, " -x265-params sao=0:open-gop=0 ");
+        Iceriyor("SAO kapalı + limit-sao seçili: yalnızca sao=0", hk, " -x265-params rc-lookahead=60:sao=0:open-gop=0 ");
         Icermiyor("SAO kapalı: limit-sao komuta yazılmaz", hk, "limit-sao");
         Kontrol("SAO kapalı: limit-sao seçimi ayarda kalır (SAO açılınca geri gelir)", "True", Bos(saoKapali.Video.X265.LimitSao));
         var saoAcik = Varsayilanlar.TikTok();
         saoAcik.Video.X265.Sao = true;
-        Iceriyor("SAO açık + limit-sao", Hevc(saoAcik, 60), " -x265-params sao=1:limit-sao=1:open-gop=0 ");
+        Iceriyor("SAO açık + limit-sao", Hevc(saoAcik, 60), " -x265-params rc-lookahead=60:sao=1:limit-sao=1:open-gop=0 ");
         var limitYok = Varsayilanlar.TikTok();
         limitYok.Video.X265.LimitSao = null;
         Icermiyor("limit-sao boş: yazılmaz (x265'in: kapalı)", Hevc(limitYok, 60), "limit-sao");
         var limitKapali = Varsayilanlar.TikTok();
         limitKapali.Video.X265.LimitSao = false;
-        Iceriyor("limit-sao kapalı: limit-sao=0", Hevc(limitKapali, 60), " -x265-params limit-sao=0:open-gop=0 ");
+        Iceriyor("limit-sao kapalı: limit-sao=0", Hevc(limitKapali, 60), " -x265-params rc-lookahead=60:limit-sao=0:open-gop=0 ");
         var nvencHevc = Varsayilanlar.TikTok();
         nvencHevc.Video.Kodlayici = VideoKodlayici.HevcNvenc;
         Icermiyor("HEVC NVENC: limit-sao yok (x265'in ayarı)", Hevc(nvencHevc, 60), "limit-sao");
