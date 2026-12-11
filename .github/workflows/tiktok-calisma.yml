@@ -1,8 +1,11 @@
 name: TikTok sikistirma calismasi
 
-# TikTok'a yuklenecek x264 dosyasi icin ayar ve CRF karsilastirmasi (tools/tiktok_calisma.py): her ayar ve CRF ile
-# kodlanan dosya TikTok'un yeniden kodlamasinin benzetiminden gecirilir, kalite kaynaga gore olculur (VMAF, PSNR,
-# SSIM, CAMBI). Kaynaklar herkese acik deneme videolari (Xiph). Programin parcasi degildir.
+# TikTok'a yuklenecek dosya icin ayar ve CRF karsilastirmasi (tools/tiktok_calisma.py): her ayar ve CRF ile
+# kodlanan dosya TikTok'un yeniden kodlamasinin benzetiminden gecirilir, kalite kaynaga gore olculur (VMAF, VMAF NEG,
+# PSNR, SSIM, CAMBI). x265 varyantlarinin parametrelerini programin kendisi uretir (Smoke), kodlamayi programin HEVC
+# motorunun Linux karsiligi yapar (tools/tiktok_hevc_linux.sh: FFmpeg n9.0.3 + x265 4.3). Kaynaklar herkese acik
+# deneme videolari (Xiph); adi _dikey ile biten kaynak ortadan 608x1080 kirpilip 1080x1920'ye buyutulur (dikey video).
+# Programin parcasi degildir.
 on:
   workflow_dispatch:
     inputs:
@@ -80,6 +83,41 @@ jobs:
           print(json.dumps(k), json.dumps(g))
           EOF
 
+  motor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Onbellek (HEVC motoru)
+        id: on
+        uses: actions/cache@v5
+        with:
+          path: motor/hevc
+          key: tiktok-hevc-linux-${{ hashFiles('tools/tiktok_hevc_linux.sh') }}
+      - name: HEVC motoru (FFmpeg n9.0.3 + x265 4.3; programinkiyle ayni kaynaklar ve ayarlar)
+        if: steps.on.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq nasm ninja-build > /dev/null
+          bash tools/tiktok_hevc_linux.sh "$RUNNER_TEMP/hevc" motor
+      - name: Motorun surumu
+        run: motor/hevc -hide_banner -version | head -3; motor/hevc -hide_banner -h encoder=libx265 | head -2
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: 'ga'
+      - name: Smoke (programin cekirdegi; parametre dizisi icin)
+        run: |
+          set -euo pipefail
+          dotnet publish tools/ReliosExport.Smoke/ReliosExport.Smoke.csproj -c Release -r linux-x64 --self-contained \
+            -p:PublishSingleFile=false -o motor/smoke -v q -nologo
+          ls motor/smoke | head -5
+      - uses: actions/upload-artifact@v7
+        with:
+          name: motor
+          path: motor
+          retention-days: 3
+
   kaynak:
     needs: hazirla
     if: needs.hazirla.outputs.klipler != '[]'
@@ -129,7 +167,10 @@ jobs:
           echo "baslik $L bayt, aralik $ARALIK"
           { head -c "$L" bas.bin; curl -sSL --retry 3 -r "$ARALIK" "$URL"; } > kaynak.y4m
           ls -la kaynak.y4m
-          ff/bin/ffmpeg -hide_banner -nostdin -v error -y -i kaynak.y4m -an -vf "format=yuv420p" \
+          vf="format=yuv420p"
+          case "${{ matrix.klip.ad }}" in *_dikey) vf="crop=608:1080,scale=1080:1920:flags=lanczos+accurate_rnd,format=yuv420p";; esac
+          echo "suzgec: $vf"
+          ff/bin/ffmpeg -hide_banner -nostdin -v error -y -i kaynak.y4m -an -vf "$vf" \
             -c:v ffv1 -level 3 -slices 24 -slicecrc 0 -g 1 -threads 4 "ref/${{ matrix.klip.ad }}.mkv"
           rm -f kaynak.y4m
           ff/bin/ffprobe -v error -count_frames -show_entries stream=width,height,r_frame_rate,pix_fmt,nb_read_frames -of compact "ref/${{ matrix.klip.ad }}.mkv"
@@ -151,7 +192,7 @@ jobs:
           retention-days: 7
 
   olc:
-    needs: [hazirla, kaynak]
+    needs: [hazirla, motor, kaynak]
     if: needs.hazirla.outputs.klipler != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 300
@@ -173,6 +214,19 @@ jobs:
         with:
           name: ref-${{ matrix.klip.ad }}
           path: ref
+      - uses: actions/download-artifact@v8
+        with:
+          name: motor
+          path: motor
+      - name: Programin motoru ve parametreleri
+        run: |
+          set -euo pipefail
+          chmod +x motor/hevc motor/smoke/ReliosExport.Smoke
+          mkdir -p motor/smoke/ffmpeg
+          ln -sf "$PWD/ff/bin/ffmpeg" motor/smoke/ffmpeg/ffmpeg.exe
+          ln -sf "$PWD/ff/bin/ffprobe" motor/smoke/ffmpeg/ffprobe.exe
+          ln -sf "$PWD/motor/hevc" motor/smoke/ffmpeg/hevc.exe
+          motor/hevc -hide_banner -version | head -1
       - name: Olc
         env:
           CRFLER: ${{ inputs.crfler }}
@@ -183,6 +237,7 @@ jobs:
           case "$SPEC" in *"#"*) crf="${SPEC#*#}"; is="${SPEC%%#*}";; esac
           if [[ "$is" =~ ^[A-Z]$ ]]; then sec=(--grup "$is"); else sec=(--varyant "$is"); fi
           echo "is: $is  crf: $crf"
+          SMOKE="$PWD/motor/smoke/ReliosExport.Smoke" HEVC="$PWD/motor/hevc" \
           FFMPEG=ff/bin/ffmpeg FFPROBE=ff/bin/ffprobe ISP=4 python3 -X utf8 -I tools/tiktok_calisma.py olc \
             --kaynak "ref/${{ matrix.klip.ad }}.mkv" --ad "${{ matrix.klip.ad }}" "${sec[@]}" \
             --crf "$crf" | tee "sonuc-${{ matrix.klip.ad }}-${{ matrix.grup.ad }}.txt"

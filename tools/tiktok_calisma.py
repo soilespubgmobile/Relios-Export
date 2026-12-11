@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""TikTok'a yüklenecek x264 dosyası için sıkıştırma çalışması. Programın parçası değildir.
+"""TikTok'a yüklenecek x264 / x265 dosyası için sıkıştırma çalışması. Programın parçası değildir.
 
 Her ayar (varyant) ve CRF için:
-  1. Kayıpsız kaynak kesiti programın TikTok komutuyla x264'e kodlanır (yükleme dosyası; ses yok).
+  1. Kayıpsız kaynak kesiti programın TikTok komutuyla x264'e (varyant adı H ile başlıyorsa programın HEVC yolundaki
+     gibi x265'e: -preset, -profile:v main / main10, -crf, -x265-params; 0.24.0 çalışması) kodlanır (ses yok).
   2. Yükleme dosyası TikTok'un yeniden kodlamasının benzetiminden geçirilir:
        S1: 1080p60 HEVC, x265 medium, 2300 kb/s (TikTok'un 1080p60 sürümü H.265 ~2,2-2,4 Mb/s ölçüldü)
        S2: 720p30 HEVC, x265 medium, 1200 kb/s (yaklaşık)
@@ -63,6 +64,21 @@ VARYANTLAR: dict[str, tuple[str, str | None, str | None, str, str]] = {
     "MR48": ("E", None, None, "merange=48", "arama aralığı 48"),
 }
 
+# x265 varyantları (0.24.0 çalışması). Parametre dizisi elle yazılmaz: programın kendisi üretir (Smoke --kodlayici-kontrol,
+# HevcSecenekleri; TikTok profili + Video.Kodlayici=X265 + aşağıdaki ayarlar), kodlamayı programın motoru yapar (FFmpeg
+# n9.0.3 + x265 4.3, tools/tiktok_hevc_linux.sh; programdaki gibi NUT ham görüntüden). x265'in çıktısı frame-threads'e
+# bağlı (kendiliğinden işlemciye göre seçilir): X265_TEMEL'de sabit (programda da sabitlenecek); lookahead-slices hız
+# ayarına bağlı, işlemciye değil. ad: (grup, Smoke ayarları, açıklama). "AD@Alan=Değer,Alan=Değer": ek Smoke ayarları
+# (ör. HSLOW@Video.X265.AqModu=3 ya da HSLOW@Video.X265.MaksBitHizi=8000,Video.X265.Tampon=12000).
+X265_TEMEL = ["Video.Kodlayici=X265", "Video.X265.IsParcacigi=4"]
+X265_VARYANTLAR: dict[str, tuple[str, list[str], str]] = {
+    "HMED": ("H", ["Video.X265.OnAyar=medium"], "x265 medium"),
+    "HSLOW": ("H", ["Video.X265.OnAyar=slow"], "x265 slow"),
+    "HSLOWER": ("H", ["Video.X265.OnAyar=slower"], "x265 slower"),
+    "HVSLOW": ("H", ["Video.X265.OnAyar=veryslow"], "x265 veryslow"),
+    "HM10": ("H", ["Video.X265.OnAyar=slow", "Video.X265.OnBit=True"], "x265 slow, 10 bit (Main 10)"),
+}
+
 # TikTok benzetimleri: ad, kısa kenar (None: aynı), kare hızı (None: aynı), x265 bit hızı (kb/s)
 BENZETIMLER = [("S1", None, None, 2300), ("S2", 720, 30, 1200)]
 
@@ -116,6 +132,7 @@ def olc_vmaf(bozuk: Path, kaynak: Path, kaynak_fps: float, hedef_fps: float | No
     log = gecici / f"{ad}.json"
     if vmaf_var():
         modeller = ("version=vmaf_v0.6.1\\\\:name=vmaf|"
+                    "version=vmaf_v0.6.1neg\\\\:name=vmaf_neg|"
                     "version=vmaf_v0.6.1\\\\:name=vmaf_phone\\\\:enable_transform=true")
         g = (d + r + f"[d][r]libvmaf=model={modeller}:feature=name=psnr|name=float_ssim:"
              f"n_threads={ISP}:log_fmt=json:log_path={log}")
@@ -124,7 +141,7 @@ def olc_vmaf(bozuk: Path, kaynak: Path, kaynak_fps: float, hedef_fps: float | No
         j = json.loads(log.read_text())
         kareler = j["frames"]
         sonuc["kare"] = len(kareler)
-        for anahtar, yeni in (("vmaf", "vmaf"), ("vmaf_phone", "vmaf_tel"), ("psnr_y", "psnr_y"),
+        for anahtar, yeni in (("vmaf", "vmaf"), ("vmaf_neg", "vmaf_neg"), ("vmaf_phone", "vmaf_tel"), ("psnr_y", "psnr_y"),
                               ("psnr_cb", "psnr_u"), ("psnr_cr", "psnr_v"), ("float_ssim", "ssim")):
             v = [k["metrics"][anahtar] for k in kareler if anahtar in k["metrics"]]
             if v:
@@ -225,6 +242,56 @@ def x264_komutu(kaynak: Path, cikti: Path, varyant: str, crf: float, keyint: int
     return args
 
 
+SMOKE = os.environ.get("SMOKE", "")
+HEVC = os.environ.get("HEVC", "")
+
+
+def x265_secenekleri(kaynak: Path, varyant: str, crf: float, gecici: Path) -> list[str]:
+    """Programın x265 parametre dizisi (HevcSecenekleri) bu varyant ve CRF için."""
+    ad, _, ek = varyant.partition("@")
+    _, ayarlar, _ = X265_VARYANTLAR[ad]
+    args = [SMOKE, str(kaynak), str(gecici / "smoke"), "--sadece-komut", "--kodlayici-kontrol"]
+    for a in X265_TEMEL + ayarlar + [f"Video.X265.Kalite={int(crf)}"] + [x for x in ek.split(",") if x]:
+        args += ["--ayarla", a]
+    r = subprocess.run(args, capture_output=True, text=True, timeout=600)
+    satir = next((x for x in r.stdout.splitlines() if x.startswith("KODLAYICI_JSON=")), None)
+    if satir is None:
+        raise RuntimeError("Smoke parametre dizisi vermedi:\n" + r.stdout[-2000:] + r.stderr[-2000:])
+    return json.loads(satir.split("=", 1)[1])
+
+
+def x265_kodla(kaynak: Path, cikti: Path, secenekler: list[str]) -> None:
+    """Programdaki gibi (VideoCiktisi.HevcYaz): kaynak NUT ham görüntü olarak programın HEVC motoruna verilir."""
+    p1 = subprocess.Popen([FF, "-hide_banner", "-nostdin", "-v", "error", "-i", str(kaynak), "-map", "0:v:0", "-an",
+                           "-c:v", "rawvideo", "-f", "nut", "pipe:1"], stdout=subprocess.PIPE)
+    try:
+        r = subprocess.run([HEVC, "-hide_banner", "-nostdin", "-v", "error", "-y", "-f", "nut",
+                            "-colorspace", "bt709", "-color_range", "tv", "-color_primaries", "bt709",
+                            "-color_trc", "bt709", "-i", "pipe:0", "-map", "0:v:0", "-an", "-map_metadata", "-1",
+                            "-map_chapters", "-1", "-fps_mode", "passthrough", "-enc_time_base", "demux",
+                            *secenekler, "-tag:v", "hvc1", str(cikti)], stdin=p1.stdout, capture_output=True, text=True)
+    finally:
+        p1.stdout.close()
+        p1.wait()
+    if r.returncode or p1.returncode:
+        raise RuntimeError(f"x265 kodlaması başarısız ({r.returncode}/{p1.returncode}): {r.stderr[-2000:]}")
+
+
+def profil_seviye(yol: Path) -> str:
+    j = json.loads(subprocess.check_output([FP, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                            "stream=profile,level,pix_fmt", "-of", "json", str(yol)]))
+    s0 = j["streams"][0]
+    return f"{s0.get('profile')}@{s0.get('level')} {s0.get('pix_fmt')}"
+
+
+def kodlayici_surumu(yol: Path) -> str:
+    # x265'in bilgi SEI'si MP4'te hvcC kutusunda (moov dosyanın sonunda): baştan ve sondan bakılır.
+    tum = yol.read_bytes()
+    veri = tum[:1000000] + tum[-1000000:]
+    m = re.search(rb"x264 - core [^\x00]{0,60}", veri) or re.search(rb"x265 \(build [^\x00]{0,60}|HEVC encoder version [^\x00]{0,40}", veri)
+    return m.group(0).decode("ascii", "replace").split(" - H.264")[0] if m else "?"
+
+
 def yaz(onek: str, d: dict) -> None:
     print(f"{onek}|{json.dumps(d, ensure_ascii=False, separators=(',', ':'))}", flush=True)
 
@@ -254,22 +321,30 @@ def cmd_olc(a: argparse.Namespace) -> None:
     if a.varyant:
         varyantlar = [v for v in a.varyant.split(";") if v]
     else:
-        varyantlar = [v for v, t in VARYANTLAR.items() if t[0] in a.grup.split(",")]
+        gruplar = a.grup.split(",")
+        varyantlar = ([v for v, t in VARYANTLAR.items() if t[0] in gruplar]
+                      + [v for v, t in X265_VARYANTLAR.items() if t[0] in gruplar])
     sure = kb["kare"] / kb["fps"]
     surum_yazildi = False
     for v in varyantlar:
         for crf in crfler:
             with tempfile.TemporaryDirectory(dir=a.gecici) as g:
                 gecici = Path(g)
-                yukleme = gecici / f"{v}_{crf:g}.mkv"
+                x265 = v.partition("@")[0] in X265_VARYANTLAR
+                yukleme = gecici / f"{v.replace('@', '_').replace(':', '_').replace('=', '-')}_{crf:g}.{'mp4' if x265 else 'mkv'}"
+                secenekler = x265_secenekleri(kaynak, v, crf, gecici) if x265 else None
                 t0 = time.time()
-                komut(x264_komutu(kaynak, yukleme, v, crf, keyint))
+                if x265:
+                    x265_kodla(kaynak, yukleme, secenekler)
+                else:
+                    komut(x264_komutu(kaynak, yukleme, v, crf, keyint))
                 kod_sure = time.time() - t0
                 if not surum_yazildi:
-                    print(f"X264|{x264_surumu(yukleme)}", flush=True)
+                    print(f"KODLAYICI|{kodlayici_surumu(yukleme)}", flush=True)
                     surum_yazildi = True
                 bayt = akis_bayt(yukleme)
-                d = {"klip": a.ad, "varyant": v, "crf": crf, "bayt": bayt,
+                d = {"klip": a.ad, "varyant": v, "kod": "x265" if x265 else "x264", "crf": crf, "bayt": bayt,
+                     "profil": profil_seviye(yukleme), "secenekler": " ".join(secenekler) if secenekler else None,
                      "kbps": round(bayt * 8 / sure / 1000, 1), "kod_sure": round(kod_sure, 1),
                      "kod_fps": round(kb["kare"] / kod_sure, 2)}
                 d["dogrudan"] = olc_vmaf(yukleme, kaynak, kb["fps"], None, None, "yukleme", gecici, cambi=True)
