@@ -134,10 +134,17 @@ internal static class VideoCiktisi
     private static async Task HevcGecisi(ProfilAyarlari a, MediaInfo m, string input, List<string> args,
         string motor, IProgress<double>? progress, CancellationToken ct)
     {
-        // Filtre ve kaynak çözücü onaylı motorda. NUT borusu kare zamanlarını ve 10 bit örnekleri taşır.
+        // Filtre ve kaynak çözücü onaylı motorda. NUT borusu kare zamanlarını ve 10 bit örnekleri taşır. Kare zamanları
+        // H.264'teki kuralla (0.23.9, KareIzgarasi): kaynak kare hızında kaynağın zamanları ızgaraya oturmuyorsa korunur
+        // (filtrenin zaman tabanı); oturuyorsa ızgara NUT'tan önce bir kez seçilir ("vfr": zaman tabanı 1/kare hızı; filtre
+        // tabanı kalsaydı Matroska'nın milisaniyelik zamanları 16 / 17 ms olarak HEVC'ye geçerdi). Sabit kare hızında fps
+        // süzgecinin çıktısı zaten ızgarada (filtrenin tabanı 1/kare hızı).
+        var zaman = a.Video.KareHiziModu == KareHiziModu.Kaynak && !m.KaynakZamaniKorunur
+            ? new[] { "-fps_mode", "vfr" }
+            : new[] { "-fps_mode", "passthrough", "-enc_time_base", "filter" };
         string[] komut = ["-hide_banner", "-nostdin", "-loglevel", "error", "-i", input, "-map", "0:V:0", "-an",
             "-vf", string.Join(',', ArgsBuilder.VideoFiltreleri(a, m)), "-c:v", "rawvideo", "-threads:v", "1",
-            "-fps_mode", "passthrough", "-enc_time_base", "filter", "-f", "nut", "pipe:1"];
+            .. zaman, "-f", "nut", "pipe:1"];
         await HevcBorusundaKodla(komut, args, motor, m.DurationSeconds, Exporter.ToplamKare(m, a), progress, ct);
     }
 
@@ -175,20 +182,27 @@ internal static class VideoCiktisi
         string? codec = kopya ? kaynak.VideoCodec : a.Video.Hevc ? "hevc" : "h264";
         var (w, h) = kopya ? (kaynak.Width, kaynak.Height) : ArgsBuilder.CiktiBoyutu(a, kaynak);
         bool sesVar = ses.Tur != SesSecimTuru.Yok;
+        var tr = CultureInfo.GetCultureInfo("tr-TR");
         var sorun = new List<string>();
-        if (m.VideoCodec != codec) sorun.Add($"video {m.VideoCodec}, beklenen {codec}");
+        if (m.VideoCodec != codec) sorun.Add($"görüntü {m.VideoCodec ?? "yok"}, beklenen {codec}");
         if ((m.Width, m.Height) != (w, h)) sorun.Add($"boyut {m.Width}×{m.Height}, beklenen {w}×{h}");
-        if (m.HasAudio != sesVar || m.SesAkislari.Count != (sesVar ? 1 : 0)) sorun.Add("ses izi sayısı");
+        if (m.HasAudio != sesVar || m.SesAkislari.Count != (sesVar ? 1 : 0))
+            sorun.Add($"ses izi {m.SesAkislari.Count}, beklenen {(sesVar ? 1 : 0)}");
         if (sesVar && m.SesAkislari.FirstOrDefault() is { } audio &&
-            (a.Ses.Kodlayici == SesKodlayici.FdkAac ? audio.Codec != "aac" : !audio.Codec.StartsWith("pcm_"))) sorun.Add("ses biçimi");
-        if (a.Video.Hevc && m.PikselBicimi != (a.Video.Hevc10Bit ? "yuv420p10le" : "yuv420p")) sorun.Add("HEVC bit derinliği");
+            (a.Ses.Kodlayici == SesKodlayici.FdkAac ? audio.Codec != "aac" : !audio.Codec.StartsWith("pcm_")))
+            sorun.Add($"ses {audio.Codec}, beklenen {(a.Ses.Kodlayici == SesKodlayici.FdkAac ? "aac" : "pcm")}");
+        if (a.Video.Hevc && m.PikselBicimi != (a.Video.Hevc10Bit ? "yuv420p10le" : "yuv420p"))
+            sorun.Add($"HEVC piksel biçimi {m.PikselBicimi}, beklenen {(a.Video.Hevc10Bit ? "yuv420p10le" : "yuv420p")}");
         if (a.Video.Hevc && (m.ColorSpace != "bt709" || m.ColorPrimaries != "bt709" || m.ColorTransfer != "bt709" || m.ColorRange != "tv"))
-            sorun.Add("SDR BT.709 renk etiketleri");
+            sorun.Add($"renk etiketleri {m.ColorSpace}/{m.ColorPrimaries}/{m.ColorTransfer}/{m.ColorRange}, beklenen SDR BT.709 (bt709/bt709/bt709/tv)");
         var fps = ArgsBuilder.CiktiKareHizi(a, kaynak);
-        if (!kopya && a.Video.KareHiziModu == KareHiziModu.Sabit && Math.Abs(m.FrameRate - fps) > Math.Max(.02, fps * .002)) sorun.Add("kare hızı");
+        if (!kopya && a.Video.KareHiziModu == KareHiziModu.Sabit && Math.Abs(m.FrameRate - fps) > Math.Max(.02, fps * .002))
+            sorun.Add(string.Create(tr, $"kare hızı {m.FrameRate:0.###}, beklenen {fps:0.###}"));
         if (m.DurationSeconds <= 0 || size <= 0) sorun.Add("boş çıktı");
-        if (kaynak.VideoSuresi > 0 && m.VideoSuresi > 0 && Math.Abs(kaynak.VideoSuresi - m.VideoSuresi) > Math.Max(.35, 2 / Math.Max(1, fps))) sorun.Add("video süresi");
-        if (sorun.Count > 0) throw new InvalidDataException("Çıktı doğrulanamadı: " + string.Join(", ", sorun));
+        var izin = Math.Max(.35, 2 / Math.Max(1, fps));
+        if (kaynak.VideoSuresi > 0 && m.VideoSuresi > 0 && Math.Abs(kaynak.VideoSuresi - m.VideoSuresi) > izin)
+            sorun.Add(string.Create(tr, $"görüntü süresi {m.VideoSuresi:0.000} sn, beklenen {kaynak.VideoSuresi:0.000} sn (en çok ±{izin:0.00} sn)"));
+        if (sorun.Count > 0) throw new InvalidDataException("Çıktı doğrulanamadı: " + string.Join("; ", sorun) + ".");
         return $"Doğrulandı · {m.VideoCodec} · {m.Width}×{m.Height} · {m.FrameRate:0.##} fps · {m.PikselBicimi} · {(m.HasAudio ? m.SesAkislari[0].Ozet : "sessiz")} · {size / 1e6:0.##} MB";
     }
 }

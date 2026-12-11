@@ -290,6 +290,14 @@ public static class ArgsBuilder
         return new KomutPlani(gecisler, Uzanti(a, ses));
     }
 
+    /// <summary>
+    /// Dışa aktarma kaynağın zaman çizgisini okumalı mı (<see cref="MediaProbe.KaynakZamaniniOku"/>): kaynak kare hızında
+    /// görüntü kodlanırken (x264, NVENC, HEVC) kareler ya kaynağın kare hızı ızgarasına oturur ya da kaynağın zamanları
+    /// korunur (<see cref="KareIzgarasi"/>). Görüntü kopyalanırken ve sabit kare hızında (fps süzgeci) gerekmez.
+    /// </summary>
+    public static bool KareIzgarasiGerekli(ProfilAyarlari a) =>
+        a.Video.KareHiziModu == KareHiziModu.Kaynak && a.Video.Kodlayici != VideoKodlayici.Kopyala;
+
     /// <summary>Çıktı uzantısı: MOV seçiliyse ya da ses WAV ise .mov (MP4'e PCM ses girmez), değilse .mp4.</summary>
     public static string Uzanti(ProfilAyarlari a, SesSecimi? ses = null) =>
         ses?.Tur == SesSecimTuru.Yok && a.Video.Kap == KapBicimi.Mp4 ? ".mp4" : a.Uzanti;
@@ -312,7 +320,6 @@ public static class ArgsBuilder
         var sesVar = sonGecis && ses.Tur != SesSecimTuru.Yok;
         var harici = sesVar && ses.Tur == SesSecimTuru.HariciDosya;
 
-        var cokGecisli = gecis != 0;
         var args = new List<string> { "-hide_banner", "-nostdin", "-y" };
         if (v.Kodlayici == VideoKodlayici.Nvenc && v.Nvenc.GpuCozme)
         {
@@ -343,16 +350,22 @@ public static class ArgsBuilder
             "-map_chapters", "-1",
         ]);
 
-        if (v.Kodlayici is VideoKodlayici.X264 or VideoKodlayici.Nvenc && v.KareHiziModu == KareHiziModu.Kaynak)
+        if (v.Kodlayici is VideoKodlayici.X264 or VideoKodlayici.Nvenc)
         {
-            // İlk, ara ve son geçiş aynı filtre zaman tabanını kullanmalı. Varsayılan
-            // 1/fps tabanı, VFR kaynaktaki birbirine yakın gösterim zamanlarını yuvarlar.
-            args.AddRange(["-fps_mode:v", "passthrough", "-enc_time_base:v", "filter"]);
-        }
-        else if (cokGecisli)
-        {
-            // Sabit hız istendiğinde null ve MP4/MOV geçişleri aynı kareleri yazmalı.
-            args.AddRange(["-fps_mode", "cfr"]);
+            // Kare zamanları (0.23.9; KareIzgarasi): kaynak kare hızında kaynağın zamanları ızgaraya oturmuyorsa olduğu gibi
+            // korunur (passthrough; zaman tabanı filtreninki: 1/fps tabanı birbirine yakın kareleri yuvarlardı, 0.23.5).
+            // Değilse ve sabit kare hızında (fps süzgeci) FFmpeg'in "vfr" kipi: her kare kendi yuvasında, kare atılmaz,
+            // çoğaltılmaz (geç başlayan görüntünün başı doldurulmaz); 0.17.1'in tek geçişteki seçeneksiz kipi (FFmpeg 9'da
+            // MOV / MP4'te seçeneksiz kip vfr; "-f null" ilk geçişte passthrough olurdu, 0.17.1 çok geçişte cfr veriyordu:
+            // geç başlayan görüntüde baş çoğalıyordu). Bütün geçişlerde açıkça yazılır: geçişler aynı kareleri kodlar.
+            if (v.KareHiziModu == KareHiziModu.Kaynak && media.KaynakZamaniKorunur)
+            {
+                args.AddRange(["-fps_mode:v", "passthrough", "-enc_time_base:v", "filter"]);
+            }
+            else
+            {
+                args.AddRange(["-fps_mode:v", "vfr"]);
+            }
         }
 
         if (v.Hevc || v.Kodlayici == VideoKodlayici.Kopyala)
@@ -907,15 +920,17 @@ public static class ArgsBuilder
         {
             foreach (var ek in x.EkParametreler.Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
+                // x264'ün ayar adları küçük harflidir ve büyük / küçük harfe duyarlıdır: "CRF=20" x264'te tanınmaz (FFmpeg
+                // yalnızca uyarır, ayar sessizce düşer). Ad küçük harfe çevrilir, değer olduğu gibi kalır.
                 var kv = ek.Split('=', 2, StringSplitOptions.TrimEntries);
                 string ad = kv[0].Replace('_', '-').ToLowerInvariant();
                 // FFmpeg aynı sözlük anahtarını yerinde günceller. Hız kontrolünü
                 // tek kez yazarak son qp/crf/bitrate tercihinin sırasını koru.
-                if (kv.Length == 2 && kv[0] is ("qp" or "crf" or "bitrate"))
+                if (kv.Length == 2 && ad is "qp" or "crf" or "bitrate")
                     continue;
                 if (kayipsiz && ad is ("vbv-maxrate" or "vbv-bufsize" or "vbv-init" or "nal-hrd" or "filler" or "fast-pskip" or "no-fast-pskip"))
                     continue;
-                p.Add(ek);
+                p.Add(kv.Length == 2 ? kv[0].ToLowerInvariant() + "=" + kv[1] : kv[0].ToLowerInvariant());
             }
             if (ekHiz is { } hiz) p.Add(hiz.Ad + "=" + hiz.Deger);
         }
@@ -1156,9 +1171,11 @@ public static class ArgsBuilder
         (string, string)? son = null;
         foreach (var ek in x.EkParametreler.Split(':', StringSplitOptions.RemoveEmptyEntries))
         {
+            // Ad küçük harfe çevrilir (X264Parametreleri gibi): "CRF=20" de hız kontrolüdür.
             var kv = ek.Split('=', 2, StringSplitOptions.TrimEntries);
-            if (kv.Length == 2 && kv[0] is "qp" or "crf" or "bitrate")
-                son = (kv[0], kv[1]);
+            var ad = kv[0].ToLowerInvariant();
+            if (kv.Length == 2 && ad is "qp" or "crf" or "bitrate")
+                son = (ad, kv[1]);
         }
         return son;
     }
@@ -1371,10 +1388,16 @@ public static class ArgsBuilder
 
         // DPB, referans kare sayısı kadar verilir (NvencDpb; B-kare varsa en az 2 ya da 3); boşsa seviyeye göre
         // seçildiği için B-karenin gerektirdiği kadar yeter.
-        if (a.Video.KareHiziModu == KareHiziModu.Kaynak && media.DegiskenKareHizi)
-            return string.Empty; // VFR için ortalama FPS sürücünün kullandığı anlık hızı temsil etmez.
+        // Kaynağın zamanları korunuyorsa (değişken kare hızı, ızgaraya oturmayan kareler) ortalama hız kartın gördüğü anlık
+        // hızı temsil etmez: seviyeyi kart seçer. Izgarada kart ızgaranın kare hızını görür (FFmpeg'in kodlayıcıya verdiği;
+        // ortalamadan en çok %0,5 farklı): büyüğü sayılır.
+        if (a.Video.KareHiziModu == KareHiziModu.Kaynak && media.KaynakZamaniKorunur)
+            return string.Empty;
+        var fps = CiktiKareHizi(a, media);
+        if (a.Video.KareHiziModu == KareHiziModu.Kaynak && media.KaynakZamani is { KareHizi: > 0 } izgara)
+            fps = Math.Max(fps, izgara.KareHizi);
         var gerekli = H264Seviye.EnAz(
-            w, h, CiktiKareHizi(a, media), NvencBitHizi(n), NvencTampon(n),
+            w, h, fps, NvencBitHizi(n), NvencTampon(n),
             Math.Max(n.Ref ?? 1, NvencEnAzDpb(n, profil)),
             high: profil.StartsWith("high", StringComparison.Ordinal));
         return H264Seviye.EnYuksek(seviye, gerekli);

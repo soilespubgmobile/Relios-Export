@@ -42,6 +42,31 @@ public static class BoyutTahmini
         return new BoyutTahmin((long)Math.Round(kbit * 1000.0 / 8), video.Tur);
     }
 
+    /// <summary>
+    /// Çıktının kesin alt sınırı (bayt; ön kontrol boş alan bundan azsa dışa aktarmayı başlatmaz): yalnızca boyutu ayardan
+    /// kesin bilinen parçalar, %5 payla. WAV ses (örnek hızı × bit × kanal × süre) ve x264'ün sabit bit hızı (CBR:
+    /// nal-hrd=cbr ve dolgu verisi; x264 boşluğu dolgu verisiyle doldurur). Diğerleri (CRF, ortalama / değişken bit hızı,
+    /// hedef boyut, AAC, NVENC, HEVC, kopya) sıfır sayılır: boyutları görüntüye bağlı, tahminden çok küçük çıkabilir
+    /// (onlarda yetersiz alan yalnızca uyarıdır: yanlışlıkla reddedilmesin).
+    /// </summary>
+    public static long EnAz(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
+    {
+        double kbit = 0;
+        var x = a.Video.X264;
+        if (a.Video.Kodlayici == VideoKodlayici.X264 && a.Video.HedefMb == 0 && x.Mod == X264Modu.Cbr
+            && ArgsBuilder.X264EkHizKontrolu(x) is null && !ArgsBuilder.X264KayipsizMi(a, m))
+        {
+            kbit += x.BitHizi * VideoSuresi(m);
+        }
+
+        if (a.Ses.Kodlayici == SesKodlayici.Wav && ses.Tur != SesSecimTuru.Yok)
+        {
+            kbit += SesBitHizi(a.Ses, ses) * SesSuresi(a, m, ses);
+        }
+
+        return (long)Math.Max(0, kbit * 1000 / 8 * 0.95);
+    }
+
     internal static double VideoSuresi(MediaInfo m) => m.VideoSuresi > 0 ? m.VideoSuresi : m.DurationSeconds;
 
     internal static double SesSuresi(ProfilAyarlari a, MediaInfo m, SesSecimi ses)

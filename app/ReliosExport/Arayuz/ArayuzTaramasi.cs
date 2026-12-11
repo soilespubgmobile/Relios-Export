@@ -104,7 +104,9 @@ internal static class ArayuzTaramasi
         var gecis = Path.Combine(cikti, GecisAdi);
         rapor.AppendLine("Arayüz taraması · deneme videosu: " + kaynak);
         var media = await MediaProbe.ProbeAsync(Tools.Ffprobe, kaynak, CancellationToken.None);
-        rapor.AppendLine($"Kaynak: {media.Width}×{media.Height} · {media.FrameRate:0.###} fps · {media.DurationSeconds:0.##} sn · ses izi {media.SesAkislari.Count}");
+        // Dışa aktarmadaki gibi kaynak kare hızının zaman çizgisi de okunur (KareIzgarasi): komutlar aynı kararla yazılır.
+        media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, kaynak, media, CancellationToken.None);
+        rapor.AppendLine($"Kaynak: {media.Width}×{media.Height} · {media.FrameRate:0.###} fps · {media.DurationSeconds:0.##} sn · ses izi {media.SesAkislari.Count} · {media.KaynakZamani?.Satir}");
 
         string CiktiYolu(ProfilAyarlari a) => Path.Combine(cikti, "tarama" + ArgsBuilder.Uzanti(a));
 

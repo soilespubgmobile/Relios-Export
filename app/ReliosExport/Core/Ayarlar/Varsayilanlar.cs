@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ReliosExport.Core.Ayarlar;
 
@@ -700,6 +701,33 @@ public static class AyarDosyasi
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new JsonStringEnumConverter() },
     };
+
+    /// <summary>
+    /// Katı okuma (profil yedeği, yarım kalan liste): boş bırakılamayan alanda null, eksik zorunlu alan (ayarların sürümü,
+    /// görüntü, ses, anahtar kare; kendi varsayılanın bütün alanları; kayıtların kurucu değerleri), aynı adın iki kez
+    /// geçmesi ve sayıyla yazılmış seçenek okunmaz (JsonException). Programın yazdığı dosya her zaman okunur.
+    /// </summary>
+    public static readonly JsonSerializerOptions KatiSecenekler = KatiSecenekleri();
+
+    private static JsonSerializerOptions KatiSecenekleri()
+    {
+        var tipler = new DefaultJsonTypeInfoResolver();
+        tipler.Modifiers.Add(tip =>
+        {
+            foreach (var alan in tip.Properties)
+                if (tip.Type == typeof(KendiVarsayilan) ||
+                    (tip.Type == typeof(ProfilAyarlari) && alan.Name is "Surum" or "Video" or "Ses" or "AnahtarKare"))
+                    alan.IsRequired = true;
+        });
+        var secenekler = new JsonSerializerOptions(Secenekler)
+        {
+            RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true,
+            AllowDuplicateProperties = false, TypeInfoResolver = tipler,
+        };
+        secenekler.Converters.Clear();
+        secenekler.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        return secenekler;
+    }
 
     public static string Yaz(ProfilAyarlari a) => JsonSerializer.Serialize(a, Secenekler);
 

@@ -365,7 +365,9 @@ public sealed partial class AppSettings
     {
         try
         {
-            return JsonSerializer.Deserialize<AppSettings>(json, AyarDosyasi.Secenekler) ?? new AppSettings();
+            var ayarlar = JsonSerializer.Deserialize<AppSettings>(json, AyarDosyasi.Secenekler) ?? new AppSettings();
+            ayarlar.OzelProfilAdlariniDuzelt();
+            return ayarlar;
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException or InvalidOperationException)
         {
@@ -396,7 +398,14 @@ public sealed partial class AppSettings
         {
             Directory.CreateDirectory(AppPaths.VeriKlasoru);
             var temp = FilePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(this, AyarDosyasi.Secenekler));
+            // Geçici dosya diske yazılıp (Flush(true): işletim sisteminin önbelleğinde kalmaz) sonra eski dosyanın yerine
+            // taşınır: elektrik kesilse de ya eski ya yeni dosya tam kalır.
+            using (var akis = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(akis, this, AyarDosyasi.Secenekler);
+                akis.Flush(flushToDisk: true);
+            }
+
             File.Move(temp, FilePath, overwrite: true);
             return true;
         }

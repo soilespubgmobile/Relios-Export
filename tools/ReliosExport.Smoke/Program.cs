@@ -117,6 +117,10 @@ if (!Tools.Available)
 }
 
 var media = await MediaProbe.ProbeAsync(Tools.Ffprobe, input, CancellationToken.None);
+// Kaynak kare hızında kare zamanları (0.23.9, KareIzgarasi): dışa aktarma da okur; komutlar bu kararla yazılır. Doğrulama
+// satırı tools/kare_izgarasi.py'nin satırıyla karşılaştırır.
+media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, input, media, CancellationToken.None);
+Console.WriteLine(media.KaynakZamani!.Satir);
 var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, ayarlar.Ses, media, input, CancellationToken.None, hariciSes);
 Console.WriteLine($"Profil: {profil.DisplayName}");
 Console.WriteLine($"Kaynak: {Exporter.Describe(media, ayarlar, ses)}");

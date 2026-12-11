@@ -269,6 +269,62 @@ public static class Exporter
     }
 
     /// <summary>
+    /// Doğrulamayı geçemeyen çıktının saklandığı yol: "&lt;çıktı&gt;.dogrulanamadi&lt;uzantı&gt;" ya da
+    /// "&lt;çıktı&gt;.hedef-asildi&lt;uzantı&gt;"; <paramref name="sira"/> 2'den başlayarak "_2", "_3" … (ad alınmışsa). Ad
+    /// 255 karakteri aşmaz (gövde kısaltılır).
+    /// </summary>
+    public static string SaklamaYolu(string output, string ek, string uzanti, int sira)
+    {
+        var govde = Path.GetFileNameWithoutExtension(output);
+        var son = ek + (sira > 1 ? "_" + sira.ToString(CultureInfo.InvariantCulture) : string.Empty) + uzanti;
+        var uzunluk = Math.Clamp(255 - son.Length, 0, govde.Length);
+        if (uzunluk < govde.Length && uzunluk > 0 && char.IsHighSurrogate(govde[uzunluk - 1])) uzunluk--;
+        return Path.Combine(Path.GetDirectoryName(output) ?? string.Empty, govde[..uzunluk] + son);
+    }
+
+    /// <summary>
+    /// Doğrulamayı geçemeyen çıktıyı (<see cref="VideoCiktisi.Dogrula"/>) ayrı adla saklar (<see cref="SaklamaYolu"/>) ve
+    /// satırda gösterilecek hatayı döndürür: ilk satırda neden ve saklanan dosyanın adı, günlükte beklenen / ölçülen
+    /// değerler ve dosyanın tam yolu. Dosya taşınamazsa (izin, disk) hata yine döner, dosya silinir.
+    /// </summary>
+    internal static FfmpegHatasi DogrulanamayaniSakla(Exception neden, ProfilAyarlari a, string temp, string output, string uzanti)
+    {
+        var ek = neden is BoyutAsildi ? ".hedef-asildi" : ".dogrulanamadi";
+        var sira = 1;
+        string Sonraki()
+        {
+            string yol;
+            do
+            {
+                yol = SaklamaYolu(output, ek, uzanti, ++sira);
+            }
+            while (File.Exists(yol) && sira < 10000);
+            return yol;
+        }
+
+        string? saklanan = null;
+        try
+        {
+            var ilk = SaklamaYolu(output, ek, uzanti, 1);
+            saklanan = Yerlestir(temp, File.Exists(ilk) ? Sonraki() : ilk, Sonraki);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // Saklanamadı: dosya silinir (finally), hata yine gösterilir.
+        }
+
+        var tr = CultureInfo.GetCultureInfo("tr-TR");
+        var aciklama = neden is BoyutAsildi b
+            ? string.Create(tr, $"Çıktı hedef boyutu ikinci kodlamada da aştı: {BoyutTahmini.Yaz(b.Bayt)} ({b.Bayt:N0} bayt), hedef en çok {a.Video.HedefMb} MB.")
+            : neden.Message;
+        var yer = saklanan is null
+            ? " Dosya saklanamadı."
+            : " Dosya ayrı adla saklandı: " + Path.GetFileName(saklanan);
+        return new FfmpegHatasi(aciklama + yer,
+            "Doğrulama: " + aciklama + Environment.NewLine + (saklanan is null ? "Dosya saklanamadı (taşınamadı)." : "Saklanan dosya: " + saklanan));
+    }
+
+    /// <summary>
     /// Tanı için (programın kendisi kullanmaz; deneme aracı yazar): sesin her denemesinin ayarı ve ölçümü, ölçümün
     /// yinelenmesi.
     /// </summary>
@@ -331,6 +387,14 @@ public static class Exporter
             media = await MediaProbe.ProbeAsync(Tools.Ffprobe, input, ct);
             if (a.Video.KareHiziModu == KareHiziModu.Kaynak || a.Video.Kodlayici == VideoKodlayici.Kopyala)
                 media = await MediaProbe.SonKareyiOku(Tools.Ffprobe, input, media, ct);
+            if (ArgsBuilder.KareIzgarasiGerekli(a))
+            {
+                // Kaynak kare hızında kareler kaynağın kare hızı ızgarasına mı oturur, kaynağın zamanları mı korunur
+                // (KareIzgarasi): görüntünün bütün paketlerinin zamanları okunur (çözme yok).
+                onInfo?.Invoke("Kare zamanları okunuyor");
+                media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, input, media, ct);
+                DenemeIzi?.Invoke(media.KaynakZamani?.Satir ?? KareIzgarasi.Okunamadi.Satir);
+            }
         }
         catch (FfmpegHatasi ex)
         {
@@ -834,7 +898,21 @@ public static class Exporter
                 }
             }
 
-            var dogrulama = await VideoCiktisi.Dogrula(temp, a, media, ses, ct);
+            string dogrulama;
+            try
+            {
+                dogrulama = await VideoCiktisi.Dogrula(temp, a, media, ses, ct);
+            }
+            catch (Exception ex) when (ex is InvalidDataException || (ex is BoyutAsildi && butcePayi < 1))
+            {
+                // Tam yazılmış, okunabilen ama doğrulamayı geçemeyen çıktı (ya da hedef boyutu ikinci kodlamada da aşan)
+                // silinmez: ayrı adla saklanır, satır hatalı olur, günlükte beklenen / ölçülen değerler ve dosyanın yeri yazar.
+                // Yarım kalan ya da iptal edilen dosya yine silinir (finally). İlk kodlamada aşılan boyut: daha düşük bit
+                // hızıyla yeniden kodlanır (ExportAsync).
+                ct.ThrowIfCancellationRequested();
+                throw DogrulanamayaniSakla(ex, a, temp, output, uzanti);
+            }
+
             ct.ThrowIfCancellationRequested();
             onNot?.Invoke(dogrulama);
             output = Yerlestir(temp, output, () => OutputPathFor(input, outputFolder, profile, uzanti));

@@ -29,27 +29,101 @@ public sealed partial class AppSettings
         get => OzelProfiller.Count == 0 ? null : OzelProfiller;
         set
         {
+            // Okunamayan kayıt atlanır: kimlik, ayarlar ve fabrika ayarı olmalı, temel profil bu sürümün tanıdığı.
+            // Bozuk kendi varsayılan (ayarsız) düşer: varsayılan fabrika ayarı olur. Ad ve dosya eki AppSettings.Oku'dan
+            // sonra denetlenir (OzelProfilAdlariniDuzelt): ön ayarlar o sırada okunmuş olur.
             foreach (var (key, p) in value ?? [])
-                if (Guid.TryParseExact(key, "N", out _) && p?.Fabrika?.Ayarlar != null && p.Ayarlar != null && !string.IsNullOrWhiteSpace(p.Ad))
-                    OzelProfiller[key] = p;
+            {
+                if (!Guid.TryParseExact(key, "N", out _) || p?.Fabrika?.Ayarlar is null || p.Ayarlar is null
+                    || string.IsNullOrWhiteSpace(p.Ad) || !Enum.IsDefined(p.Temel))
+                {
+                    continue;
+                }
+
+                if (p.Varsayilan is { Ayarlar: null }) p.Varsayilan = null;
+                OzelProfiller[key] = p;
+            }
         }
     }
 
     public IEnumerable<ExportProfile> TumProfiller() => Profiles.All.Concat(OzelProfiller.Select(k => Tanim(k.Key, k.Value)));
 
-    private static ExportProfile Tanim(string key, OzelProfil p)
+    private static ExportProfile Tanim(string key, OzelProfil p) => new(p.Temel, p.Ad, DosyaEki(p.Ad)) { OzelId = key };
+
+    /// <summary>Profilin çıktı adına eklenen dosya eki: "_" + ad (dosya adında olamayan karakterler "_", sondaki boşluk / nokta yok).</summary>
+    internal static string DosyaEki(string ad) =>
+        "_" + new string(ad.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).TrimEnd(' ', '.');
+
+    /// <summary>
+    /// Ad kişisel profil adı olabilir mi: 1–40 karakter, kontrol karakteri yok; başka bir profilin (hazır profiller dahil)
+    /// adıyla da dosya ekiyle de aynı değil (Windows'ta büyük / küçük harf ayrımı yok). 0.23.8'e kadar yalnızca ad
+    /// denetleniyordu: "A?" ile "A*" aynı eki ("_A_") alıp çıktıları aynı adla yarışıyordu. Uygunsa null, değilse neden.
+    /// </summary>
+    private string? ProfilAdiSorunu(string ad, string? kendiId)
     {
-        string sonEk = new string(p.Ad.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).TrimEnd(' ', '.');
-        return new ExportProfile(p.Temel, p.Ad, "_" + sonEk) { OzelId = key };
+        if (ad.Length is < 1 or > 40 || ad.Any(char.IsControl)) return "Profil adını 1–40 karakter olarak yaz.";
+        if (TumProfiller().Any(x => x.Kimlik != kendiId && string.Equals(x.DisplayName, ad, StringComparison.CurrentCultureIgnoreCase)))
+            return "Bu adla bir profil var. Başka bir ad yaz.";
+        var ek = DosyaEki(ad);
+        if (TumProfiller().FirstOrDefault(x => x.Kimlik != kendiId && string.Equals(x.FileSuffix, ek, StringComparison.OrdinalIgnoreCase)) is { } cakisan)
+            return $"Bu ad “{cakisan.DisplayName}” profiliyle aynı dosya adı ekini ({ek}) veriyor. Başka bir ad yaz.";
+        return null;
     }
 
     private string ProfilAdiniDogrula(string ad, string? kendiId = null)
     {
         ad = ad.Trim();
-        if (ad.Length is < 1 or > 40 || ad.Any(char.IsControl)) throw new ArgumentException("Profil adını 1–40 karakter olarak yaz.");
-        if (TumProfiller().Any(x => x.Kimlik != kendiId && string.Equals(x.DisplayName, ad, StringComparison.CurrentCultureIgnoreCase)))
-            throw new ArgumentException("Bu adla bir profil var. Başka bir ad yaz.");
-        return ad;
+        return ProfilAdiSorunu(ad, kendiId) is { } sorun ? throw new ArgumentException(sorun) : ad;
+    }
+
+    /// <summary>
+    /// <paramref name="ad"/>'dan kişisel profil adı olabilecek ilk ad (<see cref="ProfilAdiSorunu"/>): uygunsa kendisi, değilse
+    /// "Ad (2)", "Ad (3)" … (kontrol karakterleri çıkarılır, ad en çok 40 karakter).
+    /// </summary>
+    internal string BosProfilAdi(string ad, string? kendiId = null)
+    {
+        var temiz = new string(ad.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        if (temiz.Length == 0) temiz = "Profil";
+        if (temiz.Length > 40) temiz = temiz[..40].TrimEnd();
+        for (var i = 1; i < 1000; i++)
+        {
+            var aday = i == 1 ? temiz : temiz[..Math.Min(34, temiz.Length)].TrimEnd() + $" ({i})";
+            if (ProfilAdiSorunu(aday, kendiId) is null) return aday;
+        }
+
+        return "Profil " + Guid.NewGuid().ToString("N")[..8];
+    }
+
+    /// <summary>
+    /// Ayar dosyası okunduktan sonra: adı ya da dosya eki başka bir profilinkiyle çakışan (0.23.8'e kadar "A?" / "A*" gibi
+    /// adlarla oluşabiliyordu) ya da geçersiz adlı kişisel profil, sırayla ilk boş ada geçer ("Ad (2)"); ona bağlı ön ayarlar
+    /// yeni adı alır. Profil ve ayarları korunur.
+    /// </summary>
+    internal void OzelProfilAdlariniDuzelt()
+    {
+        // Sırayla: her profil yalnızca kendinden öncekilerle (ve hazır profillerle) karşılaştırılır, önce gelen adını korur.
+        var sirali = OzelProfiller.ToList();
+        OzelProfiller.Clear();
+        foreach (var (key, p) in sirali)
+        {
+            var eski = p.Ad;
+            var ad = eski.Trim();
+            if (ProfilAdiSorunu(ad, key) is not null)
+            {
+                // Adla bağlı (kimliksiz) ön ayar, ad öncekilerden birinde kaldıysa onundur.
+                var adOncekinde = OzelProfiller.Values.Any(x => string.Equals(x.Ad, ad, StringComparison.CurrentCultureIgnoreCase));
+                ad = BosProfilAdi(eski, key);
+                foreach (var o in OnAyarlar.Where(o => o.OzelProfilId == key
+                             || (!adOncekinde && o.OzelProfilId == null && o.OzelProfilAdi == eski && o.Profil == p.Temel)))
+                {
+                    o.OzelProfilId = key;
+                    o.OzelProfilAdi = ad;
+                }
+            }
+
+            p.Ad = ad;
+            OzelProfiller[key] = p;
+        }
     }
 
     public ExportProfile ProfilAdiniDegistir(ExportProfile profil, string ad)

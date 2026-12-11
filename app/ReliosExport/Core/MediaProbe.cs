@@ -80,6 +80,26 @@ public sealed record MediaInfo(
     public bool DegiskenKareHizi { get; init; }
     internal double? SonKareZamani { get; init; }
 
+    /// <summary>Matroska / WebM "DURATION" etiketinin kendisi (sn; <see cref="EtikettenSure"/>); yoksa 0.</summary>
+    internal double EtiketSuresi { get; init; }
+
+    /// <summary>Görüntü izinin başlangıcı (ffprobe'un akış start_time'ı, dosyanın başı çıkarılmadan; sn).</summary>
+    internal double AkisBaslangici { get; init; }
+
+    /// <summary>
+    /// Kaynak kare hızında görüntünün zaman çizgisi (<see cref="KareIzgarasi"/>; dışa aktarmada
+    /// <see cref="MediaProbe.KaynakZamaniniOku"/> okur); okunmadıysa null.
+    /// </summary>
+    public KaynakZamani? KaynakZamani { get; init; }
+
+    /// <summary>
+    /// Kaynak kare hızında kaynağın zamanları korunur mu (passthrough; değilse kareler kaynağın kare hızı ızgarasına oturur):
+    /// değişken kare hızı (ortalama ≠ r) ya da zaman çizgisinde ızgaraya oturmayan kareler. Dışa aktarma zaman çizgisini her
+    /// zaman okur (okunamazsa korunur: <see cref="KareIzgarasi.Okunamadi"/>); okunmadığı yerde (satırdaki tahmin, komut
+    /// önizlemesi) yalnızca değişken kare hızı sayılır (0.23.8'deki gibi).
+    /// </summary>
+    public bool KaynakZamaniKorunur => DegiskenKareHizi || KaynakZamani is { Korunur: true };
+
     /// <summary>Kaynaktaki ses akışları (ilki çıktıda "videonun sesi" olarak kullanılır).</summary>
     public IReadOnlyList<SesAkisi> SesAkislari { get; init; } = [];
 
@@ -132,6 +152,11 @@ public static class MediaProbe
         YerelYol.Denetle(inputPath);
         var info = Parse(await RunProbeAsync(ffprobePath, ProbeArgumanlari(inputPath), ct));
         if (info.IzKimligi != 0) info = Mp4Sunumu.Oku(inputPath, info);
+        if (info.EtikettenSure && Math.Abs(info.AkisBaslangici) > 0.0005)
+        {
+            info = await EtiketSuresiniCoz(ffprobePath, inputPath, info, ct);
+        }
+
         if (info.KaredenPikselOrani || KareRengiGerekir(info))
         {
             // Akış HDR demiyor ama 10 bit / BT.2020: aktarım kareden okunur (H.265'in ATC SEI'si yalnızca karelerde).
@@ -295,8 +320,9 @@ public static class MediaProbe
         var fps = ReadFrameRate(v);
         root.TryGetProperty("format", out var format);
         double dosyaBas = format.ValueKind == JsonValueKind.Object ? Sayi(format, "start_time") : 0;
-        double bas = Math.Max(0, Sayi(v, "start_time") - dosyaBas);
-        double sure = ReadStreamDuration(v, out var etiketten);
+        double akisBas = Sayi(v, "start_time");
+        double bas = Math.Max(0, akisBas - dosyaBas);
+        double sure = ReadStreamDuration(v, out var etiketten, out var etiket);
         var nominal = Oran(ReadString(v, "r_frame_rate"));
         var kimlik = ReadString(v, "id");
         uint iz = 0;
@@ -326,6 +352,8 @@ public static class MediaProbe
             DosyaBaslangici = dosyaBas,
             IzKimligi = iz,
             EtikettenSure = etiketten,
+            EtiketSuresi = etiket,
+            AkisBaslangici = akisBas,
             VideoSunumSonu = sure > 0 ? bas + sure : 0,
             DegiskenKareHizi = nominal > 0 && fps > 0 && Math.Abs(nominal - fps) > fps * 0.005,
             VideoSeviye = v.TryGetProperty("level", out var lv) && lv.ValueKind == JsonValueKind.Number && lv.TryGetInt32(out var l) && l > 0
@@ -493,25 +521,116 @@ public static class MediaProbe
     {
         if (!(m.EtikettenSure || m.DegiskenKareHizi || m.IzSonuFarkli) || m.VideoSunumSonu <= 0) return m;
         var bas = Math.Max(m.DosyaBaslangici, m.DosyaBaslangici + m.VideoSunumSonu - 2);
+        if (await SonPaketZamani(ffprobe, yol, bas, m.DosyaBaslangici + m.VideoSunumSonu + 2, ct) is { } son)
+        {
+            double sn = son - m.DosyaBaslangici;
+            if (sn >= 0 && sn < m.VideoSunumSonu) return m with { SonKareZamani = sn };
+        }
+
+        return m;
+    }
+
+    /// <summary>
+    /// Matroska / WebM "DURATION" etiketi geç (ya da erken) başlayan görüntü izinde iki türlü yazılır: FFmpeg izin zaman
+    /// çizgisindeki bitişini, mkvmerge izin uzunluğunu yazar (11 Aralık 2026, Fable). Son karenin başlangıcı (paketlerden)
+    /// bitişten önce olmalı: FFmpeg'in yorumu buna uyuyorsa o (0.23.8'deki gibi), uymuyor ama mkvmerge'ünkü uyuyorsa o;
+    /// ikisi de uymuyorsa ya da son kare okunamazsa değişmez. Yalnızca süreyi düzeltir (son karenin zamanı
+    /// <see cref="SonKareyiOku"/>'nun işi).
+    /// </summary>
+    private static async Task<MediaInfo> EtiketSuresiniCoz(string ffprobe, string yol, MediaInfo m, CancellationToken ct)
+    {
+        var (mutlak, goreli) = EtiketBitisleri(m);
+        return EtiketSuresiniSec(m, await SonPaketZamani(ffprobe, yol, m.DosyaBaslangici + Math.Min(mutlak, goreli) - 2,
+            m.DosyaBaslangici + Math.Max(mutlak, goreli) + 2, ct));
+    }
+
+    /// <summary>"DURATION"ın iki yorumunda izin bitişi (sn, dosyanın başından): FFmpeg'inki (mutlak) ve mkvmerge'ünkü (göreli).</summary>
+    private static (double Mutlak, double Goreli) EtiketBitisleri(MediaInfo m) =>
+        (m.EtiketSuresi - m.DosyaBaslangici, m.AkisBaslangici - m.DosyaBaslangici + m.EtiketSuresi);
+
+    /// <summary>
+    /// <see cref="EtiketSuresiniCoz"/>'un kararı: <paramref name="sonPaket"/> en geç paketin gösterim zamanı (sn, dosyanın
+    /// zaman çizgisinde; okunamadıysa null).
+    /// </summary>
+    internal static MediaInfo EtiketSuresiniSec(MediaInfo m, double? sonPaket)
+    {
+        if (sonPaket is not { } son || !m.EtikettenSure)
+        {
+            return m;
+        }
+
+        var (mutlak, goreli) = EtiketBitisleri(m);
+        var sn = son - m.DosyaBaslangici;
+        if (sn < mutlak - 0.0005 || sn >= goreli - 0.0005)
+        {
+            return m;
+        }
+
+        return m with { VideoSuresi = m.EtiketSuresi, VideoSunumSonu = m.VideoBaslangici + m.EtiketSuresi };
+    }
+
+    /// <summary>
+    /// Görüntü izinin verilen aralıktaki (sn, dosyanın zaman çizgisinde) en geç paketinin gösterim zamanı (sn); okunamazsa
+    /// null. Yalnızca paketler okunur (çözme yok).
+    /// </summary>
+    private static async Task<double?> SonPaketZamani(string ffprobe, string yol, double bas, double son, CancellationToken ct)
+    {
         try
         {
             var json = await RunProbeAsync(ffprobe, ["-v", "error", "-select_streams", "V:0", "-read_intervals",
-                FormattableString.Invariant($"{bas:R}%{m.DosyaBaslangici + m.VideoSunumSonu + 2:R}"), "-show_entries", "packet=pts:stream=time_base", "-of", "json", yol], ct);
+                bas.ToString("0.######", CultureInfo.InvariantCulture) + "%" + son.ToString("0.######", CultureInfo.InvariantCulture),
+                "-show_entries", "packet=pts:stream=time_base", "-of", "json", yol], ct);
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            if (!root.TryGetProperty("packets", out var paketler) || !root.TryGetProperty("streams", out var izler) || izler.GetArrayLength() == 0) return m;
-            double taban = Oran(ReadString(izler[0], "time_base"));
-            long? son = null;
-            foreach (var p in paketler.EnumerateArray())
-                if (p.TryGetProperty("pts", out var pts) && pts.TryGetInt64(out var t) && (!son.HasValue || t > son)) son = t;
-            if (son.HasValue && taban > 0)
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("packets", out var paketler)
+                || paketler.ValueKind != JsonValueKind.Array || !root.TryGetProperty("streams", out var izler)
+                || izler.ValueKind != JsonValueKind.Array || izler.GetArrayLength() == 0 || izler[0].ValueKind != JsonValueKind.Object)
             {
-                double sn = son.Value * taban - m.DosyaBaslangici;
-                if (sn >= 0 && sn < m.VideoSunumSonu) return m with { SonKareZamani = sn };
+                return null;
             }
+
+            double taban = Oran(ReadString(izler[0], "time_base"));
+            long? enGec = null;
+            foreach (var p in paketler.EnumerateArray())
+            {
+                if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("pts", out var pts) && pts.ValueKind == JsonValueKind.Number
+                    && pts.TryGetInt64(out var t) && (!enGec.HasValue || t > enGec))
+                {
+                    enGec = t;
+                }
+            }
+
+            return enGec.HasValue && taban > 0 ? enGec.Value * taban : null;
         }
-        catch (Exception ex) when (ex is FfmpegHatasi or JsonException) { }
-        return m;
+        catch (Exception ex) when (ex is FfmpegHatasi or JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Kaynak kare hızında görüntünün zaman çizgisi (<see cref="KareIzgarasi"/>): görüntü izinin bütün paketlerinin zamanları
+    /// okunur (çözme yok; büyük dosyada birkaç saniye). Değişken kare hızlı kaynakta (ortalama ≠ r) okunmaz: zamanları zaten
+    /// korunur. Okunamazsa kaynağın zamanları korunur.
+    /// </summary>
+    public static async Task<MediaInfo> KaynakZamaniniOku(string ffprobe, string yol, MediaInfo m, CancellationToken ct)
+    {
+        if (m.DegiskenKareHizi)
+        {
+            return m with { KaynakZamani = new KaynakZamani(true, "değişken kare hızı") };
+        }
+
+        KaynakZamani karar;
+        try
+        {
+            karar = KareIzgarasi.Karar(await RunProbeAsync(ffprobe, KareIzgarasi.Argumanlar(yol), ct));
+        }
+        catch (FfmpegHatasi)
+        {
+            karar = KareIzgarasi.Okunamadi;
+        }
+
+        return m with { KaynakZamani = karar };
     }
 
     private static double ReadFrameRate(JsonElement v)
@@ -550,9 +669,12 @@ public static class MediaProbe
     /// Akışın kendi süresi (sn): "duration" alanı (MP4, MOV, AVI…) ya da Matroska / WebM'in "DURATION" etiketi
     /// ("00:00:25.042000000"); ikisi de yoksa 0.
     /// </summary>
-    private static double ReadStreamDuration(JsonElement s, out bool etiketten)
+    private static double ReadStreamDuration(JsonElement s, out bool etiketten) => ReadStreamDuration(s, out etiketten, out _);
+
+    private static double ReadStreamDuration(JsonElement s, out bool etiketten, out double etiket)
     {
         etiketten = false;
+        etiket = 0;
         if (s.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.String
             && double.TryParse(d.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var sn)
             && double.IsFinite(sn) && sn > 0)
@@ -581,8 +703,10 @@ public static class MediaProbe
             var toplam = (saat * 3600.0) + (dakika * 60.0) + saniye;
             if (double.IsFinite(toplam) && toplam > 0)
             {
-                // Matroska DURATION zaman çizgisindeki bitiştir.
+                // FFmpeg'in yazdığı Matroska DURATION zaman çizgisindeki bitiştir; mkvmerge'ün yazdığı izin uzunluğu
+                // (geç başlayan izde ikisi ayrışır: MediaProbe.EtiketSuresiniCoz son karenin zamanıyla karar verir).
                 etiketten = true;
+                etiket = toplam;
                 return Math.Max(0, toplam - Sayi(s, "start_time"));
             }
         }

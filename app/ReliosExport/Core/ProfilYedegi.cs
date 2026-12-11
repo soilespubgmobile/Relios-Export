@@ -1,7 +1,5 @@
 using System.IO;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using ReliosExport.Core.Ayarlar;
 
 namespace ReliosExport.Core;
@@ -10,27 +8,9 @@ internal sealed record ProfilYedegi(int Surum, string Ad, ExportProfileId Temel,
     KendiVarsayilan Fabrika, KendiVarsayilan? Varsayilan)
 {
     internal const string Uzanti = ".reliosprofil";
-    private static readonly JsonSerializerOptions Secenekler = YedekSecenekleri();
-
-    private static JsonSerializerOptions YedekSecenekleri()
-    {
-        var tipler = new DefaultJsonTypeInfoResolver();
-        tipler.Modifiers.Add(tip =>
-        {
-            foreach (var alan in tip.Properties)
-                if (tip.Type == typeof(KendiVarsayilan) ||
-                    (tip.Type == typeof(ProfilAyarlari) && alan.Name is "Surum" or "Video" or "Ses" or "AnahtarKare"))
-                    alan.IsRequired = true;
-        });
-        var secenekler = new JsonSerializerOptions(AyarDosyasi.Secenekler)
-        {
-            RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true,
-            AllowDuplicateProperties = false, TypeInfoResolver = tipler
-        };
-        secenekler.Converters.Clear();
-        secenekler.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
-        return secenekler;
-    }
+    // Katı okuma: boş bırakılamayan alanda null, eksik zorunlu alan, aynı adın iki kez geçmesi, sayıyla yazılmış seçenek
+    // okunmaz (yarım kalan liste de aynı seçeneklerle okunur).
+    private static readonly JsonSerializerOptions Secenekler = AyarDosyasi.KatiSecenekler;
 
     internal static ProfilYedegi Oku(string yol)
     {

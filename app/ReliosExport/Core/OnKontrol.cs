@@ -37,18 +37,31 @@ public sealed class OnKontrol
             throw new InvalidDataException("Harici dosyada okunabilir ses izi bulunamadı: " + yol);
         var deneme = a.Video.HedefMb > 0 ? a.Kopya() : a;
         var hedefKbps = VideoCiktisi.Butce(deneme, m, ses);
-        if (BoyutTahmini.Hesapla(a, m, ses) is { } tahmin)
+        long? bos = null;
+        try
         {
-            try
+            bos = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(klasor))!).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+
+        if (bos is { } alan)
+        {
+            // Kesin sığmayacak çıktı (boyutu ayardan kesin bilinen parçalar bile boş alandan büyük: WAV ses, x264 CBR)
+            // başlamadan durur: uzun bir kodlama sonunda "disk dolu" ile boşa gitmesin. Tahmin (yaklaşık / en çok / hedef)
+            // boş alandan büyükse yalnızca uyarı: çıktı tahminden küçük olabilir.
+            var enAz = BoyutTahmini.EnAz(deneme, m, ses);
+            if (enAz > alan)
             {
-                var disk = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(klasor))!);
-                if (disk.AvailableFreeSpace < tahmin.Bayt)
-                {
-                    string mesaj = $"Boş alan {BoyutTahmini.Yaz(disk.AvailableFreeSpace)} · çıktı tahmini {tahmin.Metin}";
-                    bilgi?.Invoke(mesaj); not?.Invoke(mesaj);
-                }
+                throw new IOException(
+                    $"Boş alan {BoyutTahmini.Yaz(alan)}, bu çıktı en az {BoyutTahmini.Yaz(enAz)} (WAV ses / sabit bit hızı).",
+                    unchecked((int)0x80070070));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+
+            if (BoyutTahmini.Hesapla(a, m, ses) is { } tahmin && alan < tahmin.Bayt)
+            {
+                string mesaj = $"Boş alan {BoyutTahmini.Yaz(alan)} · çıktı tahmini {tahmin.Metin}";
+                bilgi?.Invoke(mesaj); not?.Invoke(mesaj);
+            }
         }
 
         var v = deneme.Video;

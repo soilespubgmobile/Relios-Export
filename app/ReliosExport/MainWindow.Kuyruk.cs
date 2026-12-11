@@ -54,14 +54,19 @@ public partial class MainWindow
             _bekleyenKuyruk = KuyrukKaydi.Oku(_kuyrukYolu);
             if (_bekleyenKuyruk == null) return;
             KuyrukMesaji.Text = $"{_bekleyenKuyruk.Dosyalar.Count} video yarım kaldı";
+            // Geri yükle / sil kararı verilene kadar yeni liste kaydedilmez (kaydedilen liste ezilmesin).
+            _kuyrukKarariBekliyor = true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException or NotSupportedException)
         {
-            KuyrukMesaji.Text = "Kaydedilmiş liste okunamadı.";
+            // Okunamayan liste geri yüklenemez: kopyası saklanır (yarim-liste.okunamayan.json), yeni liste kaydı beklemez,
+            // bildirim yalnızca bilgi verir (0.23.8'e kadar bildirim kapanana kadar liste kaydedilmiyordu).
+            _bekleyenKuyruk = null;
+            var saklandi = KuyrukKaydi.OkunamayaniSakla(_kuyrukYolu);
+            KuyrukMesaji.Text = saklandi ? "Kaydedilmiş liste okunamadı (kopyası saklandı)." : "Kaydedilmiş liste okunamadı.";
             KuyrukMesaji.ToolTip = ex.Message;
             KuyrukGeriYukle.Visibility = Visibility.Collapsed;
         }
-        _kuyrukKarariBekliyor = true;
         KuyrukBildirimi.Visibility = Visibility.Visible;
     }
 
@@ -86,12 +91,14 @@ public partial class MainWindow
 
     private void KaydiSil()
     {
+        // Kullanıcının kararı her durumda uygulanır: liste silinemese de bekleyen karar kalkar (sonraki kayıt onun yerine
+        // yazar; 0.23.8'e kadar silinemeyen liste yeni listenin kaydını süresiz durduruyordu).
+        _bekleyenKuyruk = null;
+        _kuyrukKarariBekliyor = false;
+        KuyrukBildirimi.Visibility = Visibility.Collapsed;
         try
         {
             if (_kuyrukYolu != null) KuyrukKaydi.Sil(_kuyrukYolu);
-            _bekleyenKuyruk = null;
-            _kuyrukKarariBekliyor = false;
-            KuyrukBildirimi.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { StatusText.Text = "Kaydedilmiş liste silinemedi. " + ex.Message; }
@@ -105,56 +112,71 @@ public partial class MainWindow
         _kuyrukYukleniyor = true;
         try
         {
-            var profiller = _settings.TumProfiller().ToList();
-            bool silinmis = _settings.SilinenKuyrukProfili == k.ProfilKimligi;
-            var p = silinmis ? Profiles.Get(k.Temel) : profiller.FirstOrDefault(t => t.Kimlik == k.ProfilKimligi);
-            RadioButton sekme;
-            if (p == null)
-            {
-                string ad = k.ProfilAdi;
-                for (int i = 2; profiller.Any(t => string.Equals(t.DisplayName, ad, StringComparison.CurrentCultureIgnoreCase)); i++)
-                    ad = k.ProfilAdi[..Math.Min(30, k.ProfilAdi.Length)] + $" ({i})";
-                p = _settings.ProfilEkle(ad, Profiles.Get(k.Temel));
-                sekme = SekmeEkle(p);
-            }
-            else if (p.OzelId != null)
-                sekme = ProfilSekmeleri.Children.OfType<RadioButton>().First(t => t.Tag is ExportProfile profil && profil.Kimlik == p.Kimlik);
-            else
-                sekme = HazirSekme(p.Id);
-            sekme.IsChecked = true;
-            if (!silinmis) _settings.OnAyariYukle(p, k.Ayarlar);
-            AyarlariBagla();
-            _islenenKuyrukAyari = null;
-            _settings.OutputFolder = _outputFolder = k.CiktiKlasoru;
-            OutputFolderBox.Text = _outputFolder;
-            var yollar = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var d in k.Dosyalar)
-            {
-                if (!yollar.Add(d.Yol)) continue;
-                var item = new FileItem(d.Yol) { ElleSes = d.ElleSes };
-                item.SesAdaylariniOku();
-                _files.Add(item);
-                if (File.Exists(d.Yol) && (!HariciKullanilir(item) || d.ElleSes == null || File.Exists(d.ElleSes)))
-                {
-                    BekliyorYaz(item);
-                    _ = InceleAsync(item);
-                }
-                else
-                {
-                    item.SesSorunu = File.Exists(d.Yol);
-                    item.KaynakSorunu = true;
-                    item.State = ItemState.Failed;
-                    item.Status = File.Exists(d.Yol) ? "Seçilen ses dosyası bulunamadı" : "Kaynak video bulunamadı";
-                    item.Detail = File.Exists(d.Yol) ? d.ElleSes : d.Yol;
-                }
-            }
+            KuyruguUygula(k);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException
+                                       or KeyNotFoundException or JsonException or NotSupportedException)
+        {
+            // Liste yüklenemedi (ör. profil eklenemedi): program açık kalır, bildirim nedeni gösterir. Yüklenebilen videolar
+            // listede kalır; liste yeniden yüklenmez (iki kez eklenmesin), kaydı "Sil" ile kaldırılır.
+            KuyrukMesaji.Text = "Yarım kalan liste yüklenemedi.";
+            KuyrukMesaji.ToolTip = ex.Message;
+            KuyrukGeriYukle.Visibility = Visibility.Collapsed;
             _bekleyenKuyruk = null;
-            _kuyrukKarariBekliyor = false;
-            KuyrukBildirimi.Visibility = Visibility.Collapsed;
+            OnListChanged();
+            return false;
         }
         finally { _kuyrukYukleniyor = false; }
         OnListChanged();
         KaydetHemen();
         return true;
+    }
+
+    private void KuyruguUygula(KuyrukKaydi k)
+    {
+        var profiller = _settings.TumProfiller().ToList();
+        bool silinmis = _settings.SilinenKuyrukProfili == k.ProfilKimligi;
+        var p = silinmis ? Profiles.Get(k.Temel) : profiller.FirstOrDefault(t => t.Kimlik == k.ProfilKimligi);
+        RadioButton sekme;
+        if (p == null)
+        {
+            // Ad ve dosya eki başka bir profilinkiyle çakışmasın (AppSettings.BosProfilAdi).
+            p = _settings.ProfilEkle(_settings.BosProfilAdi(k.ProfilAdi), Profiles.Get(k.Temel));
+            sekme = SekmeEkle(p);
+        }
+        else if (p.OzelId != null)
+            sekme = ProfilSekmeleri.Children.OfType<RadioButton>().First(t => t.Tag is ExportProfile profil && profil.Kimlik == p.Kimlik);
+        else
+            sekme = HazirSekme(p.Id);
+        sekme.IsChecked = true;
+        if (!silinmis) _settings.OnAyariYukle(p, k.Ayarlar);
+        AyarlariBagla();
+        _islenenKuyrukAyari = null;
+        _settings.OutputFolder = _outputFolder = k.CiktiKlasoru;
+        OutputFolderBox.Text = _outputFolder;
+        var yollar = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in k.Dosyalar)
+        {
+            if (!yollar.Add(d.Yol)) continue;
+            var item = new FileItem(d.Yol) { ElleSes = d.ElleSes };
+            item.SesAdaylariniOku();
+            _files.Add(item);
+            if (File.Exists(d.Yol) && (!HariciKullanilir(item) || d.ElleSes == null || File.Exists(d.ElleSes)))
+            {
+                BekliyorYaz(item);
+                _ = InceleAsync(item);
+            }
+            else
+            {
+                item.SesSorunu = File.Exists(d.Yol);
+                item.KaynakSorunu = true;
+                item.State = ItemState.Failed;
+                item.Status = File.Exists(d.Yol) ? "Seçilen ses dosyası bulunamadı" : "Kaynak video bulunamadı";
+                item.Detail = File.Exists(d.Yol) ? d.ElleSes : d.Yol;
+            }
+        }
+        _bekleyenKuyruk = null;
+        _kuyrukKarariBekliyor = false;
+        KuyrukBildirimi.Visibility = Visibility.Collapsed;
     }
 }

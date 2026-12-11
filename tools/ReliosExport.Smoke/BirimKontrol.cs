@@ -40,6 +40,7 @@ internal static partial class BirimKontrol
         Instagram();
         KendiVarsayilanlari();
         AyarDosyasiUyumu();
+        KareZamani();
         Console.WriteLine();
         Console.WriteLine($"Birim kontrol: {_ok + _fark} kontrol, {_fark} fark.");
         return _fark == 0 ? 0 : 1;

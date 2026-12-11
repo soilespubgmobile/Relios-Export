@@ -15,7 +15,10 @@ internal sealed record KuyrukKaydi(int Surum, string ProfilKimligi, string Profi
         try
         {
             using var akis = File.OpenRead(yol);
-            var k = JsonSerializer.Deserialize<KuyrukKaydi>(akis, AyarDosyasi.Secenekler);
+            if (akis.Length > 16 * 1024 * 1024) throw new InvalidDataException("Yarım kalan liste çok büyük.");
+            // Katı okuma: eksik ya da boş (null) alan, bilinmeyen seçenek değeri liste geri yüklenmeden reddedilir
+            // (0.23.8'e kadar eksik içerikli liste geri yüklenince program kapanıyordu).
+            var k = JsonSerializer.Deserialize<KuyrukKaydi>(akis, AyarDosyasi.KatiSecenekler);
             static bool Yerel(string? s) => !string.IsNullOrWhiteSpace(s) && Path.IsPathFullyQualified(s) && YerelYol.Uygun(s);
             if (k is not { Surum: 1, Dosyalar.Count: > 0, Ayarlar: not null } ||
                 k.Ayarlar.Surum is < 1 or > ProfilAyarlari.GuncelSurum || !Enum.IsDefined(k.Temel) ||
@@ -43,6 +46,23 @@ internal sealed record KuyrukKaydi(int Surum, string ProfilKimligi, string Profi
             File.Move(gecici, yol, overwrite: true);
         }
         finally { if (File.Exists(gecici)) File.Delete(gecici); }
+    }
+
+    /// <summary>
+    /// Okunamayan listenin kopyası "yarim-liste.okunamayan.json" olarak saklanır (öncekinin yerine), liste kaldırılır:
+    /// yeni liste kaydı beklemez. Taşınamazsa false (sonraki kayıt listenin yerine yazar).
+    /// </summary>
+    internal static bool OkunamayaniSakla(string yol)
+    {
+        try
+        {
+            File.Move(yol, Path.ChangeExtension(yol, ".okunamayan.json"), overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     internal static void Sil(string yol)
