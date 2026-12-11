@@ -46,7 +46,7 @@ def av_log2(x):
 
 def oku(ffprobe, yol):
     cikti = subprocess.run([ffprobe, "-v", "error", "-select_streams", "V:0", "-show_entries",
-                            "packet=pts,dts,flags:stream=time_base,r_frame_rate,avg_frame_rate:format=start_time,format_name",
+                            "packet=pts,dts,flags:stream=time_base,r_frame_rate,avg_frame_rate,start_time:format=start_time,format_name",
                             "-of", "json", str(yol)], capture_output=True, encoding="utf-8", errors="replace", timeout=600)
     if cikti.returncode:
         raise RuntimeError(cikti.stderr[-800:])
@@ -114,6 +114,18 @@ def karar(veri):
     return sonuc
 
 
+def program_karari(veri):
+    """Programın dışa aktarmadaki kararı (MediaProbe.KaynakZamaniniOku; Smoke'un KAYNAK_ZAMANI satırı): görüntü izinde
+    değişken kare hızı (|ortalama - r| > %0,5) taramadan önce sayılır, sonra karar(). Kararın kendisi karar()'la aynıdır;
+    yalnızca kesintili kaptaki değişken kare hızlı kaynakta neden "değişken kare hızı" olur."""
+    izler = veri.get("streams") or []
+    if len(izler) == 1:
+        r, ort = (kesir(izler[0].get(k)) for k in ("r_frame_rate", "avg_frame_rate"))
+        if r is not None and ort is not None and abs(r[0] * ort[1] - ort[0] * r[1]) * 1000 > ort[0] * r[1] * 5:
+            return {"korunur": True, "neden": "değişken kare hızı", "fr": None, "kayma": Fraction(0), "yuvalar": []}
+    return karar(veri)
+
+
 def izgara_zamanlari(sonuc):
     """Izgarada çıktının kare zamanları (sn, çıktının zaman çizgisinde); kaynağın zamanları korunuyorsa None."""
     if sonuc["korunur"]:
@@ -123,6 +135,63 @@ def izgara_zamanlari(sonuc):
 
 def kaynak_zamani_korunur(ffprobe, yol):
     return karar(oku(ffprobe, yol))["korunur"]
+
+
+def _sn(metin):
+    return Fraction(Decimal(metin)) if metin not in (None, "N/A") else Fraction(0)
+
+
+def dosya_baslangici(veri):
+    """Dosyanın start_time'ı (sn, kesir). FFmpeg -copyts olmadan her zamandan bunu çıkarır (ts_offset)."""
+    return _sn(veri.get("format", {}).get("start_time"))
+
+
+def video_baslangici(veri):
+    """Programın MediaInfo.VideoBaslangici'si: max(0, görüntü izinin start_time - dosyanın start_time), sn (kesir)."""
+    izler = veri.get("streams") or [{}]
+    return max(Fraction(0), _sn(izler[0].get("start_time")) - dosya_baslangici(veri))
+
+
+HEVC = {"X265", "HevcNvenc"}
+MUTLAK_PAY = Fraction(1, 48000)
+BASLANGIC_PAYI = Fraction(1, 1000)
+
+
+def zaman_denetimi(ffprobe, kaynak, kodlayici, kaynak_zamanlari, cikti_zamanlari, smoke_satiri=None):
+    """Kaynak kare hızındaki çıktının kare zamanlarını programın kuralıyla (KareIzgarasi, 0.23.9) denetler; uymazsa
+    AssertionError. Zamanlar sunum sırasında, sn (kesir; ffprobe'un best_effort_timestamp · taban'ı).
+
+    - Görüntü kopyası ya da kaynağın zamanları korunuyor: kare sayısı aynı, her kare kaynağınkiyle en çok 1/48000 sn
+      farklı (0.23.5'ten beri); kaynağın zamanlarından dosyanın başlangıcı çıkarılır (FFmpeg'in ts_offset'i: ör. AAC'nin
+      ön dolgusuyla -21 ms'den başlayan MKV'de çıktının görüntüsü 21 ms'de başlar).
+    - Izgara: kare sayısı aynı; zamanlar ilk kareye göre tam yuva / kare hızı (izgara_zamanlari); ilk kare x264 / NVENC'te
+      kendi yuvasında, HEVC'de (iki aşama: NUT → hevc.exe → son birleştirmede -itsoffset VideoBaslangici) kaynağın
+      görüntü başlangıcında, en çok 1 ms (MOV'un düzenleme listesi başlangıcı milisaniyeye yuvarlar).
+
+    smoke_satiri verilirse programın KAYNAK_ZAMANI satırı bu eşin satırıyla aynı olmalı."""
+    veri = oku(ffprobe, kaynak)
+    sonuc = program_karari(veri)
+    if smoke_satiri is not None:
+        assert smoke_satiri == satir(sonuc), f"KAYNAK_ZAMANI farklı: program {smoke_satiri!r}, eş {satir(sonuc)!r}"
+    t, u = list(kaynak_zamanlari), list(cikti_zamanlari)
+    if kodlayici == "Kopyala" or sonuc["korunur"]:
+        assert len(t) == len(u), f"Kare sayısı: kaynak {len(t)}, çıktı {len(u)}"
+        bas = dosya_baslangici(veri)
+        fark = max((abs(a - bas - b) for a, b in zip(t, u)), default=Fraction(0))
+        assert fark <= MUTLAK_PAY, f"Kaynağın kare zamanları korunmadı: en büyük fark {float(fark):.6f} sn"
+        return {"kip": "kopya" if kodlayici == "Kopyala" else "korunur", "neden": sonuc["neden"], "kare": len(u)}
+    z = izgara_zamanlari(sonuc)
+    assert len(z) == len(u), f"Kare sayısı: ızgara {len(z)}, çıktı {len(u)} (kaynak {len(t)})"
+    fark = max(abs((b - u[0]) - (a - z[0])) for a, b in zip(z, u))
+    assert fark == 0, f"Izgara zamanları: ilk kareye göre en büyük fark {float(fark):.9f} sn"
+    beklenen = video_baslangici(veri) if kodlayici in HEVC else z[0]
+    assert abs(u[0] - beklenen) <= BASLANGIC_PAYI, f"İlk kare {float(u[0]):.6f} sn, beklenen {float(beklenen):.6f} sn"
+    return {"kip": "izgara", "kare_hizi": "%d/%d" % sonuc["fr"], "kare": len(u), "ilk": float(u[0])}
+
+
+def smoke_satiri(gunluk):
+    """Smoke günlüğündeki KAYNAK_ZAMANI satırı (yoksa None)."""
+    return next((s.strip() for s in gunluk.splitlines() if s.startswith("KAYNAK_ZAMANI=")), None)
 
 
 def satir(sonuc):
@@ -136,4 +205,4 @@ if __name__ == "__main__":
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     for yol in sys.argv[2:]:
-        print(yol + ": " + satir(karar(oku(sys.argv[1], yol))))
+        print(yol + ": " + satir(program_karari(oku(sys.argv[1], yol))))

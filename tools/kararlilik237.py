@@ -7,6 +7,8 @@ import subprocess
 from fractions import Fraction
 from pathlib import Path
 
+from kare_izgarasi import dosya_baslangici, oku, smoke_satiri, zaman_denetimi
+
 
 def call(*args):
     return subprocess.check_output(list(map(str, args)), stderr=subprocess.PIPE, timeout=180)
@@ -79,10 +81,13 @@ def test(args):
                 out = outputs[-1]
                 call(ff, '-v', 'error', '-xerror', '-i', out, '-map', '0:V:0', '-map', '0:a?', '-f', 'null', '-')
                 t, u = times(fp, src), times(fp, out)
-                assert len(t) == len(u) and all(abs(a[0]-b[0]) <= Fraction(1, 48000) for a,b in zip(t,u)), 'Kare zamanları'
+                # 0.23.9: kaynağın zamanları korunuyorsa her kare kaynağınkiyle (≤ 1/48000 sn); ızgarada kare hızı ızgarasında
+                # (kare_izgarasi.zaman_denetimi). Programın KAYNAK_ZAMANI satırı bağımsız eşinkiyle aynı olmalı.
+                row['zaman'] = zaman_denetimi(fp, src, codec, [a for a, _ in t], [b for b, _ in u], smoke_satiri(log))
                 row.update(frames=len(u), size=out.stat().st_size)
                 if name.startswith(('gec-', 'son-')):
-                    source_end = sum(t[-1])
+                    # Çıktının zaman çizgisi kaynağınkinden dosyanın başlangıcı kadar kaymış (FFmpeg'in ts_offset'i).
+                    source_end = sum(t[-1]) - dosya_baslangici(oku(fp, src))
                     end = presentation_end(out)
                     row.update(sourceEnd=float(source_end), end=float(end))
                     assert abs(source_end-end) <= Fraction(1,1000), (source_end,end)

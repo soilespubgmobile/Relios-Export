@@ -9,6 +9,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from kararlilik237 import times
+from kare_izgarasi import smoke_satiri, zaman_denetimi
 
 TOOLS = Path(__file__).resolve().parent
 BASE = TOOLS / 'kodlayici-ornekleri/v01_h264_320x180_30.mp4'
@@ -100,7 +101,10 @@ def main(args):
                 out = max((p for p in path.iterdir() if p.suffix in ('.mov','.mp4') and '.part.' not in p.name),key=lambda p:p.stat().st_mtime_ns)
                 run(ff,'-v','error','-xerror','-i',out,'-map','0:V:0','-map','0:a?','-f','null','-')
                 decoded = times(fp,out)
-                assert len(decoded)==len(source_times) and all(abs(a[0]-b[0])<=Fraction(1,48000) for a,b in zip(decoded,source_times)), 'Presentation timestamps'
+                # 0.23.9: kaynağın zamanları korunuyorsa her kare kaynağınkiyle (≤ 1/48000 sn); ızgarada kare hızı ızgarasında
+                # (kare_izgarasi.zaman_denetimi). Programın KAYNAK_ZAMANI satırı bağımsız eşinkiyle aynı olmalı.
+                row['zaman'] = zaman_denetimi(fp, src, codec, [t for t, _ in source_times], [t for t, _ in decoded],
+                                              smoke_satiri(log.decode('utf8', 'replace')))
                 stream = json.loads(run(fp,'-v','error','-select_streams','V:0','-show_streams','-of','json',out))['streams'][0]
                 assert (stream['width'],stream['height']) == geometry and stream['sample_aspect_ratio']=='1:1'
                 assert stream['codec_name']==('h264' if codec in ('X264','Nvenc') else 'hevc')

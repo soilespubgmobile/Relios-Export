@@ -1,4 +1,9 @@
-"""H.264 kaynak zamanları ve hedef boyutu çakışması. Süreler tam kesirle karşılaştırılır."""
+"""H.264 kaynak zamanları ve hedef boyutu çakışması. Süreler tam kesirle karşılaştırılır.
+
+0.23.9: kaynak kare hızında kaynağın zamanları ızgaraya oturmuyorsa (kare_izgarasi.py; v05_vfr.mp4, vfr-30-60.mp4) korunur:
+komutta "-fps_mode:v passthrough -enc_time_base:v filter", çıktının zamanları ve süresi kaynağınkiyle birebir. Izgaraya
+oturuyorsa (hedef-12sn.mkv) komutta "-fps_mode:v vfr" ve passthrough yok, kareler kaynağın kare hızı ızgarasında
+(kare_izgarasi.zaman_denetimi). Sabit kare hızında da "-fps_mode:v vfr" (fps süzgeci ızgarayı kurar)."""
 import argparse
 import hashlib
 import json
@@ -8,6 +13,15 @@ import subprocess
 
 from kodlayici_regresyonlari import SOURCES, export
 from medya_capraz import require, run
+from kare_izgarasi import kaynak_zamani_korunur, smoke_satiri, zaman_denetimi
+
+
+def mutlak(fp, path):
+    """Görüntü karelerinin sunum zamanları (sn, kesir; ilk kareye göre kaydırılmadan)."""
+    data = json.loads(run(fp, "-v", "error", "-select_streams", "v:0", "-show_frames",
+                          "-show_entries", "frame=best_effort_timestamp:stream=time_base", "-of", "json", path))
+    tick = Fraction(data["streams"][0]["time_base"])
+    return [int(frame["best_effort_timestamp"]) * tick for frame in data["frames"]]
 
 
 def timeline(fp, path):
@@ -21,7 +35,7 @@ def timeline(fp, path):
     return [t - pts[0] for t in pts], int(stream["duration_ts"]) * tick if "duration_ts" in stream else None
 
 
-def verify(ff, fp, src, out, fixed=False):
+def verify(ff, fp, src, out, fixed=False, codec="X264", log=None):
     result = subprocess.run([ff, "-nostdin", "-v", "error", "-xerror", "-err_detect", "explode", "-i", out,
                              "-map", "0:v:0", "-map", "0:a:0", "-fps_mode:v", "passthrough", "-enc_time_base:v",
                              "demux", "-f", "null", "-"], capture_output=True, timeout=90)
@@ -30,11 +44,13 @@ def verify(ff, fp, src, out, fixed=False):
     original, src_duration = timeline(fp, src)
     if fixed:
         require(len(pts) == 90 and all(t == Fraction(i, 30) for i, t in enumerate(pts)), "Sabit 30 FPS")
-    else:
+        return dict(kare=len(pts), sure=str(duration), kip="sabit")
+    zaman = zaman_denetimi(fp, src, codec, mutlak(fp, src), mutlak(fp, out), smoke_satiri(log) if log else None)
+    if zaman["kip"] == "korunur":
         require(len(original) == len(pts), f"Kareler {len(original)} / {len(pts)}")
         diff = max(abs(a-b) for a, b in zip(pts, original))
         require(diff == 0 and (src_duration is None or duration == src_duration), f"PTS farkı {diff} sn, süreler {duration} / {src_duration}")
-    return dict(kare=len(pts),sure=str(duration),kaynak_zamanlari=not fixed)
+    return dict(sure=str(duration), **zaman)
 
 
 SETTINGS = ["Video.BoyutSecimi=kaynak", "Video.KareHiziSecimi=kaynak", "Video.Kap=Mp4",
@@ -65,12 +81,16 @@ def main():
         command = codec == "Nvenc" and not opts.gpu
         params, out = export(smoke, root/name, source, "youtube", codec,
                              SETTINGS+[f"Video.HedefMb={target}", *extra], command)
-        if not fixed:
-            require(params[params.index("-fps_mode:v")+1] == "passthrough" and
-                    params[params.index("-enc_time_base:v")+1] == "filter", "Kaynak zaman tabanı")
+        log = (root/name/"komut.txt").read_text("utf-8")
+        korunur = not fixed and kaynak_zamani_korunur(fp, source)
+        kip = params[params.index("-fps_mode:v")+1] if "-fps_mode:v" in params else None
+        if korunur:
+            require(kip == "passthrough" and params[params.index("-enc_time_base:v")+1] == "filter", "Kaynak zaman tabanı")
+        else:
+            require(kip == "vfr" and "-enc_time_base:v" not in params and "passthrough" not in params, f"Izgara kipi: {kip}")
         if command:
-            return dict(mode="komut")
-        result = verify(ff, fp, source, out, fixed)
+            return dict(mode="komut", kip=kip)
+        result = verify(ff, fp, source, out, fixed, codec, log)
         size = out.stat().st_size
         require(not target or 0 < size <= target*1000000, f"Hedef aşıldı {size}")
         return dict(mode="kodlama", **result, bayt=size, file=out.relative_to(root).as_posix(),
@@ -101,7 +121,7 @@ def main():
             return dict(uyari=message, dosya=0)
         files = list(dest.glob("*.mp4"))
         require(r.returncode == 0 and len(files) == 1, r.stderr)
-        return verify(ff, fp, src, files[0])
+        return verify(ff, fp, src, files[0], codec="X264", log=r.stdout)
     for raw in ("qp=20", "crf=20"):
         for limit in (0, 2):
             check(f"{raw}-{limit}mb", conflict, raw, limit)
