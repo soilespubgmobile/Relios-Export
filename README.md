@@ -8,7 +8,7 @@ Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram v
 
 Bilinen sınır: ızgaraya yarım kare kaymış sabit kare hızlı kaynak (ör. 24 fps MKV ile 48 kHz AAC) zamanları korunarak çıkar.
 
-Doğrulamayı geçemeyen ya da hedef boyutu ikinci kez aşan çıktı silinmez: `.dogrulanamadi` ya da `.hedef-asildi` ekli adla saklanır ve günlük yazılır. Yarım kalan liste bozuk olsa da program açılır. Kişisel profillerin adları ve dosya ekleri çakışmaz. Ağ yolu, sanal sürücü (subst) ya da bağlantı üzerinden de reddedilir. Boş alan yalnızca WAV ses kesin sığmıyorsa dışa aktarmayı durdurur; diğer durumlarda uyarı gösterilir.
+Doğrulamayı geçemeyen çıktı silinmez: `.dogrulanamadi` ekli adla saklanır ve günlük yazılır. Hedef boyutu aşan çıktı bir kez daha düşük bit hızıyla kodlanır; ikinci kodlama da aşarsa ya da ikinci kodlamanın görüntü bit hızı 32 kb/s'nin altına inecekse çıktı `.hedef-asildi` ekli adla saklanır, günlükte neden yazar. Yarım kalan liste bozuk olsa da program açılır. Kişisel profillerin adları ve dosya ekleri çakışmaz. Ağ yolu, sanal sürücü (subst) ya da bağlantı üzerinden de reddedilir. Boş alan yalnızca WAV ses kesin sığmıyorsa dışa aktarmayı durdurur; diğer durumlarda uyarı gösterilir.
 
 ## 0.23.8
 
