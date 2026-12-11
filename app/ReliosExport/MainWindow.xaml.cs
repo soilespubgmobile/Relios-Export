@@ -360,6 +360,12 @@ public partial class MainWindow : Window
         CheckTools();
         OnListChanged();
         KuyrukKaydiniOku();
+        // 0.24.0: geri yüklenen eski yarım liste bittiyse (bekleyen liste yok) profili yeni sürümün ayar geçişinden geçir.
+        if (_bekleyenKuyruk == null && _settings.KuyrukGecisleriniTamamla())
+        {
+            AyarlariBagla();
+            AyarlariDiskeYaz();
+        }
     }
 
     /// <summary>Dışa aktarma sürüyor mu (satırlardaki "çıkar" düğmesi buna bakar).</summary>

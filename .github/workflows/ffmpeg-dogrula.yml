@@ -346,6 +346,9 @@ jobs:
             $es = $esCikti -replace '^.*: TIPIK_KARE_HIZI=', ''
             $sorun = @()
             if ($rc -ne 0) { $sorun += "Smoke kodu $rc" }
+            # 0.24.0: bitince yarim dosya ve HEVC ara klasoru ("*.part*") kalmamali.
+            $kalan = [string]($log | Where-Object { $_ -like 'PARCA_KALAN=*' } | Select-Object -Last 1)
+            if ($kalan -cne 'PARCA_KALAN=') { $sorun += "bitince kalan yarım dosya / ara klasör: '$kalan'" }
             if ($tipik -cne $es) { $sorun += "tipik kare hızı program $tipik, eş $es" }
             if ($null -ne $t.tipik -and $tipik -cne $t.tipik) { $sorun += "tipik kare hızı $tipik, beklenen $($t.tipik)" }
             if ($x265 -cne $tipik) { $sorun += "x265'e verilen $x265, tipik $tipik" }
@@ -372,6 +375,82 @@ jobs:
           @('', '**VFR x265 kare hızı**', '') + $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           if ($hatali) { "`nVFR x265 kare hizi denetiminde sorun var."; exit 1 }
           "`nVFR x265: x265'e karelerin cogunun kare hizi; kare zamanlari kaynakla ayni."
+
+      - name: HEVC ara klasoru (0.24.0; ara dosya ciktinin yaninda; iptalde ve kodlayici cokunce silinir, motorlar kapanir)
+        if: always()
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          # x265'in ara dosyalari (hevc.mp4, x265.stats) ciktinin yaninda, isleme ozel "<yarim dosya>-hevc" klasorunde
+          # (Exporter.HevcAraKlasoru): kodlarken var olmali; iptalde, kodlayici cokunce ve bitince kalmamali (finally'de
+          # AraKlasoruSil); iki motor (ffmpeg, hevc) kapanmali, program kilitlenmemeli. Kaynak: 30 sn 1280x720 30 fps + ses,
+          # TikTok varsayilani (x265 slow). Bitis yolu VFR adiminda (PARCA_KALAN=) denetlenir.
+          $d = Join-Path $PWD 'hevcara'
+          New-Item -ItemType Directory $d -Force | Out-Null
+          $kaynak = Join-Path $d 'uzun.mp4'
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=30" -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=30" -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest $kaynak
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          function Motorlar { @(Get-Process -Name hevc, ffmpeg -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\smoke\ffmpeg\*' }) }
+          function Satir([string]$log, [string]$ad) { [string]($log -split "`n" | Where-Object { $_ -like "$ad=*" } | Select-Object -Last 1) }
+          $satirlar = @(); $hatali = 0
+
+          # 1) Iptal: x265 kodlarken (10. saniyede)
+          $c1 = Join-Path $PWD 'hevcara-cikti/iptal'
+          $log1 = (& ./smoke/ReliosExport.Smoke.exe $kaynak $c1 --iptal 10 2>&1 | ForEach-Object { "$_" }) -join "`n"
+          $rc1 = $LASTEXITCODE
+          Start-Sleep -Seconds 2
+          $once = (Satir $log1 'IPTAL_ONCESI') -replace '^IPTAL_ONCESI=', ''
+          $kalan1 = Satir $log1 'PARCA_KALAN'
+          $s1 = @()
+          if ($rc1 -ne 6) { $s1 += "Smoke kodu $rc1 (iptal: 6)" }
+          if ($once -notmatch '\.part-hevc(;|$)') { $s1 += "iptalden önce ara klasör görülmedi: '$once'" }
+          if ($kalan1 -cne 'PARCA_KALAN=') { $s1 += "iptalden sonra kalan: '$kalan1'" }
+          $icerik1 = @(Get-ChildItem -LiteralPath $c1 -Force -ErrorAction SilentlyContinue)
+          if ($icerik1.Count) { $s1 += "çıktı klasörü boş değil: $($icerik1.Name -join ', ')" }
+          $acik1 = Motorlar
+          if ($acik1.Count) { $s1 += "açık kalan motor: $($acik1.ProcessName -join ', ')"; $acik1 | Stop-Process -Force -ErrorAction SilentlyContinue }
+          if ($s1) { $hatali++; Write-Host "FARK iptal`n  $($s1 -join "`n  ")"; ($log1 -split "`n" | Select-Object -Last 20) | ForEach-Object { "    $_" }; $satirlar += "| İptal (10. sn) | $($s1 -join '; ') | FARK |" }
+          else { $satirlar += "| İptal (10. sn) | kod 6; önce: $once; sonra boş, motorlar kapalı | OK |" }
+
+          # 2) Kodlayici coker: ara dosyada veri olunca hevc.exe sonlandirilir
+          $c2 = Join-Path $PWD 'hevcara-cikti/cokme'
+          New-Item -ItemType Directory $c2 -Force | Out-Null
+          $out2 = Join-Path $d 'cokme.log'
+          $p = Start-Process -FilePath (Resolve-Path ./smoke/ReliosExport.Smoke.exe).Path -ArgumentList @("`"$kaynak`"", "`"$c2`"") -RedirectStandardOutput $out2 -RedirectStandardError (Join-Path $d 'cokme.err') -PassThru -NoNewWindow
+          $null = $p.Handle
+          $ara = $null; $veri = $false
+          for ($i = 0; $i -lt 900 -and -not $p.HasExited; $i++) {
+            $ara = Get-ChildItem -LiteralPath $c2 -Directory -Filter '*.part-hevc' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($ara -and @(Get-ChildItem -LiteralPath $ara.FullName -Filter 'hevc.mp4' -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 0 }).Count) { $veri = $true; break }
+            Start-Sleep -Milliseconds 200
+          }
+          $oldurulen = @(Get-Process -Name hevc -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\smoke\ffmpeg\*' })
+          $oldurulen | Stop-Process -Force -ErrorAction SilentlyContinue
+          $s2 = @()
+          if (-not $p.WaitForExit(180000)) { $p | Stop-Process -Force -ErrorAction SilentlyContinue; $s2 += 'Smoke 3 dakikada kapanmadı (kilitlendi)' }
+          $p.WaitForExit()
+          $rc2 = $p.ExitCode
+          Start-Sleep -Seconds 2
+          $log2 = (Get-Content -LiteralPath $out2 -Encoding utf8 -ErrorAction SilentlyContinue) -join "`n"
+          $kalan2 = Satir $log2 'PARCA_KALAN'
+          if (-not $veri) { $s2 += "ara klasörde hevc.mp4 verisi görülmedi (klasör: '$($ara.Name)')" }
+          if (-not $oldurulen.Count) { $s2 += 'sonlandırılacak hevc bulunamadı' }
+          if ($rc2 -ne 5) { $s2 += "Smoke kodu $rc2 (hata: 5)" }
+          if ($log2 -notmatch '(?m)^HATA: ') { $s2 += 'HATA satırı yok' }
+          if ($kalan2 -cne 'PARCA_KALAN=') { $s2 += "hatadan sonra kalan: '$kalan2'" }
+          $icerik2 = @(Get-ChildItem -LiteralPath $c2 -Force -ErrorAction SilentlyContinue)
+          if ($icerik2.Count) { $s2 += "çıktı klasörü boş değil: $($icerik2.Name -join ', ')" }
+          $acik2 = Motorlar
+          if ($acik2.Count) { $s2 += "açık kalan motor: $($acik2.ProcessName -join ', ')"; $acik2 | Stop-Process -Force -ErrorAction SilentlyContinue }
+          $hata = ([string]($log2 -split "`n" | Where-Object { $_ -like 'HATA: *' } | Select-Object -First 1)) -replace '^HATA: ', ''
+          if ($s2) { $hatali++; Write-Host "FARK cokme`n  $($s2 -join "`n  ")"; ($log2 -split "`n" | Select-Object -Last 25) | ForEach-Object { "    $_" }; $satirlar += "| Kodlayıcı çöküyor (hevc sonlandırıldı) | $($s2 -join '; ') | FARK |" }
+          else { $satirlar += "| Kodlayıcı çöküyor (hevc sonlandırıldı) | kod 5; '$hata'; sonra boş, motorlar kapalı | OK |" }
+
+          "`n===== HEVC ara klasoru (2 deneme) ====="
+          $tablo = @("| Deneme | Sonuç ayrıntısı | Sonuç |", "|---|---|---|") + $satirlar
+          $tablo | ForEach-Object { $_ }
+          @('', '**HEVC ara klasörü**', '') + $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if ($hatali) { "`nHEVC ara klasoru denetiminde sorun var."; exit 1 }
+          "`nHEVC ara klasoru: kodlarken var; iptalde ve kodlayici cokunce silindi, motorlar kapandi."
 
       - name: 0.17.1 ile ayni (sabit kare hizli kaynak; tek is parcacigi, goruntu ve ses paketleri)
         if: always()

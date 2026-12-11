@@ -44,7 +44,8 @@ internal static class UctanUca
         FileItem? Satir(string ad) => w.KontrolSatirlar.FirstOrDefault(f => f.FileName == ad);
         string Durum(string ad) => Satir(ad)?.Status ?? "(satır yok)";
         string Dugme() => w.BtnStart.Content as string ?? string.Empty;
-        string[] Parcalar() => Directory.GetFiles(cikti, "*.part*");
+        // Yarım dosyalar ve HEVC ara klasörleri ("<yarım dosya>-hevc", 0.24.0): ikisi de "*.part*".
+        string[] Parcalar() => Directory.GetFileSystemEntries(cikti, "*.part*");
 
         async Task<bool> Tikla(System.Windows.Controls.Primitives.ButtonBase dugme, string ad)
         {

@@ -30,6 +30,56 @@ internal static class KuyrukTaramasi
             if (!tamam) throw new InvalidOperationException("Kuyruk testi: " + ad);
         }
         static void Bas(ButtonBase b) => MainWindow.KontrolTikla(b);
+        void EskiListeGecisiniDene()
+        {
+            // 0.24.0: 0.23.9'un yarım listesi (TikTok x264, ayar sürümü 14) kendi ayarıyla geri yüklenir; liste beklerken TikTok
+            // o ayarda kalır; liste bitip (burada: silinip) program yeniden açılınca değiştirilmemiş TikTok profili yeni fabrika
+            // ayarına (x265, 48 kHz, iki yön) geçer, işaret silinir (AppSettings.KuyrukGecisleri).
+            string eskiYol = Path.Combine(alan, "eski-yarim-liste.json");
+            var eski = Varsayilanlar.TikTok0230();
+            eski.Surum = 14;
+            new KuyrukKaydi(1, Profiles.TikTok.Kimlik, Profiles.TikTok.DisplayName, ExportProfileId.TikTok, eski, hedef,
+                [new(videolar[0], null)]).Yaz(eskiYol);
+            MainWindow AcEski()
+            {
+                var w = new MainWindow(eskiYol) { Owner = sahip };
+                w.Show();
+                EkranGoruntusu.Bekle(w.Dispatcher);
+                return w;
+            }
+            var e1 = AcEski();
+            try
+            {
+                Dene(e1.KuyrukBildirimi.IsVisible, "eski liste: bildirim görünür");
+                Bas(e1.KuyrukGeriYukle);
+                Dene(e1.RbTikTok.IsChecked == true && e1.KontrolAyarlari.Video.Kodlayici == VideoKodlayici.X264
+                     && e1.KontrolAyarlari.Ses.OrnekHizi == 44100 && e1.KontrolSatirlar.Count == 1,
+                    "eski liste kendi ayarıyla geri yüklenir (TikTok x264, 44,1 kHz)");
+                Dene(AppSettings.Load().KuyrukGecisleri.GetValueOrDefault(ExportProfileId.TikTok) == 14, "eski liste: işaret kaydedildi (sürüm 14)");
+            }
+            finally { e1.Close(); }
+            var e2 = AcEski();
+            try
+            {
+                Dene(e2.KuyrukBildirimi.IsVisible && AppSettings.Load().KuyrukGecisleri.ContainsKey(ExportProfileId.TikTok),
+                    "liste beklerken geçiş yapılmaz");
+                e2.RbTikTok.IsChecked = true;
+                Dene(e2.KontrolAyarlari.Video.Kodlayici == VideoKodlayici.X264, "liste beklerken TikTok eski ayarında kalır");
+                Bas(e2.KuyrukSil);
+                Dene(!File.Exists(eskiYol), "eski liste silindi");
+            }
+            finally { e2.Close(); }
+            var e3 = AcEski();
+            try
+            {
+                e3.RbTikTok.IsChecked = true;
+                Dene(!e3.KuyrukBildirimi.IsVisible && AppSettings.Load().KuyrukGecisleri.Count == 0,
+                    "liste bitince açılışta işaret silinir");
+                Dene(AyarDosyasi.Yaz(e3.KontrolAyarlari) == AyarDosyasi.Yaz(Varsayilanlar.TikTok()),
+                    "liste bitince değiştirilmemiş TikTok profili yeni fabrika ayarına geçer (x265, 48 kHz, iki yön)");
+            }
+            finally { e3.Close(); }
+        }
         foreach (var (metin, saniye) in new[] { ("42", 42d), ("02:15", 135d), ("01:12:35", 4355d),
             ("01:12:35,500", 4355.5), ("72:35.25", 4355.25), ("0", 0d) })
             Dene(SahnePenceresi.ZamaniOku(metin, 5000, out var deger) && deger == saniye, "sahne " + metin);
@@ -80,6 +130,7 @@ internal static class KuyrukTaramasi
             Dene(ayarlar.ProfiliSilmeyiDene(p, false) && ayarlar.ProfiliSilmeyiDene(yeni, false), "deneme profillerini kaldır");
         }
         YedegiDene();
+        EskiListeGecisiniDene();
         var ilk = Ac();
         try
         {

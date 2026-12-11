@@ -1042,10 +1042,6 @@ public static class Exporter
     }
 
     /// <summary>
-    /// Yarım kalan geçici dosyayı siler. Dosya bir an kilitli kalırsa birkaç kez dener;
-    /// silinemese bile asıl sonucu (iptal / hata) gizlemez.
-    /// </summary>
-    /// <summary>
     /// HEVC'nin ara dosyalarının klasörü (0.24.0): yarım dosyanın adıyla, çıktının yanında
     /// ("video_TikTok.mov.92c.part-hevc"; <see cref="YarimDosyaAdi"/>): işleme ve çıktıya özel, "*.part*" ile bulunur.
     /// </summary>
@@ -1071,6 +1067,10 @@ public static class Exporter
         }
     }
 
+    /// <summary>
+    /// Yarım kalan geçici dosyayı siler. Dosya bir an kilitli kalırsa birkaç kez dener;
+    /// silinemese bile asıl sonucu (iptal / hata) gizlemez.
+    /// </summary>
     private static void DeleteQuietly(string path)
     {
         for (var i = 0; i < 10 && File.Exists(path); i++)

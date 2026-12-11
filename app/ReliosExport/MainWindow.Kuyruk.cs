@@ -149,7 +149,14 @@ public partial class MainWindow
         else
             sekme = HazirSekme(p.Id);
         sekme.IsChecked = true;
-        if (!silinmis) _settings.OnAyariYukle(p, k.Ayarlar);
+        if (!silinmis)
+        {
+            // 0.24.0: eski sürümün kaydı (ör. 0.23.9'un x264 TikTok'u, ayar sürümü 14) liste bitene kadar olduğu gibi
+            // kullanılır; hazır profil liste bitip program yeniden açılınca yeni sürümün ayar geçişinden geçer
+            // (AppSettings.KuyrukGecisleriniTamamla). Kişisel profilin ayarı kullanıcınındır: işaretlenmez.
+            if (p.OzelId == null) _settings.KuyrukGecisiniKaydet(p.Id, k.Ayarlar.Surum);
+            _settings.OnAyariYukle(p, k.Ayarlar);
+        }
         AyarlariBagla();
         _islenenKuyrukAyari = null;
         _settings.OutputFolder = _outputFolder = k.CiktiKlasoru;

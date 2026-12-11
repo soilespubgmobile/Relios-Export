@@ -277,6 +277,8 @@ catch (FfmpegHatasi ex)
 {
     Console.WriteLine("HATA: " + ex.Message);
     Console.WriteLine("Günlük: " + (ex.GunlukDosyasi ?? "(yazılamadı)"));
+    // 0.24.0: hatada da yarım dosya ve HEVC ara klasörü kalmamalı (FfmpegRunner'ın finally'si).
+    Console.WriteLine("PARCA_KALAN=" + Parcalar());
     return 5;
 }
 catch (InvalidOperationException ex)
@@ -284,6 +286,7 @@ catch (InvalidOperationException ex)
     // Başlamadan reddedilen ayar (ör. ön kontrolde 32 kb/s'nin altına inen hedef boyut): program satırda Türkçe iletiyi
     // gösterir; deneme aracı da yakalanmamış istisnayla değil 5 koduyla biter (0.23.9, Codex'in RTX testi).
     Console.WriteLine("HATA: " + ex.Message);
+    Console.WriteLine("PARCA_KALAN=" + Parcalar());
     return 5;
 }
 

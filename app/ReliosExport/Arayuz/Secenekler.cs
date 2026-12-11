@@ -48,8 +48,8 @@ public static class Secenekler
         ("60", "60"));
 
     public static Secenek[] VideoKodlayicilar { get; } = L(
-        (VideoKodlayici.X264, "x264 (işlemci)"),
-        (VideoKodlayici.Nvenc, "NVENC H.264 (ekran kartı)"),
+        (VideoKodlayici.X264, "H.264 · x264 (işlemci)"),
+        (VideoKodlayici.Nvenc, "H.264 · NVENC (NVIDIA)"),
         (VideoKodlayici.X265, "HEVC / H.265 · x265 (işlemci)"),
         (VideoKodlayici.HevcNvenc, "HEVC / H.265 · NVENC (NVIDIA)"),
         (VideoKodlayici.Kopyala, "Görüntüyü kopyala · yalnızca sesi işle"));
