@@ -181,22 +181,19 @@ jobs:
             if ($k.eski_komut -ne $false) {
               $yeniKomut = (($log | Where-Object { $_ -like "Komut 1/1: *" } | Select-Object -First 1) -replace '^Komut 1/1: ', '')
               $eskiKomut = (& ./eski/ReliosExport.EskiKomut.exe "$env:FFBIN/ffprobe.exe" $src 2>&1 | ForEach-Object { "$_" } | Select-Object -Last 1)
-              # Bilincli farklar: x264 is parcacigi 7 -> 8 (islemcinin 8 cekirdegi); mono ses stereoya tam seviyede (pan);
-              # Encoded / Tagged date: kodlama ani (creation_time=now)
-              $normal = $yeniKomut -creplace ':threads=8:', ':threads=7:' -creplace 'x264-params threads=8:', 'x264-params threads=7:' -creplace ' -metadata creation_time=now', ''
-              $monoNot = ''
-              if ($normal -cmatch 'pan=stereo\|c0=c0\|c1=c0,') { $normal = $normal -creplace 'pan=stereo\|c0=c0\|c1=c0,', ''; $monoNot = ', mono ses iki kanala tam seviyede' }
-              # Matris donusumu (etiketsiz SD = BT.601): 4:2:0 ciktida 0.16.1'deki gibi (0.17.1; 0.17.0'da "+full_chroma_int"
-              # vardi): komut 0.3.0'inkiyle istisnasiz ayni olmali.
-              if ($k.hdr) {
-                # HDR kaynak SDR'ye cevrilir (0.17.0): 0.3.0'in komutunda olmayan donusum zinciri cikarilinca ayni olmali.
-                $normal = $normal -creplace 'sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA,.*?setparams=color_primaries=bt709:color_trc=bt709,', ''
-                $monoNot += ', HDR → SDR dönüşümü'
-              }
-              if ($normal -ceq $eskiKomut) { $komut = "aynı (iş parçacığı 8, kodlama tarihi$monoNot)" } else {
+              # Bilincli farklar (tools/komut_karsilastir.py): x264 is parcacigi 8, kodlama tarihi, mono ses stereoya tam
+              # seviyede, HDR -> SDR zinciri (0.17.0), -map 0:V:0 (0.23.8), -fps_mode:v vfr (0.23.9); kirpma ifadesi
+              # (0.23.8) eski kirpmayla ayni kareleri vermeli (fps + kirpma, framemd5).
+              $yk = Join-Path $env:RUNNER_TEMP "komut_yeni_$i.txt"; $ek = Join-Path $env:RUNNER_TEMP "komut_eski_$i.txt"
+              [IO.File]::WriteAllText($yk, $yeniKomut, [Text.UTF8Encoding]::new($false))
+              [IO.File]::WriteAllText($ek, $eskiKomut, [Text.UTF8Encoding]::new($false))
+              $kkArg = @(); if ($k.hdr) { $kkArg = @('--hdr') }
+              $kk = & python -X utf8 -I tools/komut_karsilastir.py "$env:FFBIN/ffmpeg.exe" $src $yk $ek @kkArg 2>&1 | ForEach-Object { "$_" }
+              $kkrc = $LASTEXITCODE
+              $kk | ForEach-Object { Write-Host $_ }
+              $komut = (($kk | Where-Object { $_ -like 'SONUC=*' } | Select-Object -Last 1) -replace '^SONUC=', '')
+              if ($kkrc -ne 0 -or -not $komut -or $komut -ceq 'FARK') {
                 $komut = "FARK"; $komutFarki = $true
-                Write-Host "0.3.0 komutu: $eskiKomut"
-                Write-Host "Yeni komut  : $yeniKomut"
                 $farklar += "  $i. komut 0.3.0'dan farkli"
               }
             }
@@ -234,6 +231,45 @@ jobs:
           $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           if ($hatali) { "`n$hatali deneme videosunda sorun var."; exit 1 }
           "`nTum deneme videolari temiz."
+
+      - name: Kaynak zamani (0.23.9; programin karari = bagimsiz es, izgara = FFmpeg 9.0.3'un vfr ciktisi)
+        if: always()
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          # Her deneme videosunda (HDR'ler dahil): Smoke'un KAYNAK_ZAMANI satiri (programin MediaProbe.KaynakZamaniniOku
+          # karari) tools/kare_izgarasi.py'nin (depodan bagimsiz es) satiriyla ayni olmali; sonra kare_izgarasi_dene.py
+          # her videoyu gercekten "-fps_mode:v vfr" ile kodlar: izgara denen kaynakta kare sayisi ve zamanlar tahminle ayni.
+          $kok = (Resolve-Path kaynaklar).Path
+          $videolar = @(Get-ChildItem -LiteralPath $kok -Recurse -File | Where-Object { $_.Extension -in '.mkv', '.mp4', '.mov', '.webm' } | Sort-Object FullName)
+          $satirlar = @(); $hatali = 0; $izgara = 0; $korunur = 0
+          foreach ($v in $videolar) {
+            $log = & ./smoke/ReliosExport.Smoke.exe $v.FullName (Join-Path $PWD "zaman/$($v.BaseName)") --sadece-komut 2>&1 | ForEach-Object { "$_" }
+            $program = [string]($log | Where-Object { $_ -like 'KAYNAK_ZAMANI=*' } | Select-Object -First 1)
+            $esCikti = [string](& python -X utf8 -I tools/kare_izgarasi.py "$env:FFBIN/ffprobe.exe" $v.FullName 2>&1 | ForEach-Object { "$_" } | Select-Object -Last 1)
+            $j = $esCikti.IndexOf(': KAYNAK_ZAMANI=')
+            $es = if ($j -ge 0) { $esCikti.Substring($j + 2) } else { $esCikti }
+            $ad = $v.FullName.Substring($kok.Length + 1)
+            if ($program -and $program -ceq $es) {
+              if ($program -like 'KAYNAK_ZAMANI=izgara*') { $izgara++ } else { $korunur++ }
+              $satirlar += "| $ad | $($program -replace '^KAYNAK_ZAMANI=', '') | OK |"
+            } else {
+              $hatali++
+              Write-Host "FARK $ad`n  program: $program`n  es     : $esCikti"
+              $satirlar += "| $ad | program: $program · eş: $es | FARK |"
+            }
+          }
+          "`n===== Program = es ($($videolar.Count) video; izgara $izgara, korunur $korunur) ====="
+          $tablo = @("| Video | Kaynak zamanı (program = eş) | Sonuç |", "|---|---|---|") + $satirlar
+          $tablo | ForEach-Object { $_ }
+          $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          "`n===== Gercek vfr kodlamasi (tools/kare_izgarasi_dene.py, FFmpeg 9.0.3) ====="
+          $dene = & python -X utf8 -I tools/kare_izgarasi_dene.py "$env:FFBIN/ffmpeg.exe" "$env:FFBIN/ffprobe.exe" (Join-Path $PWD 'zaman-dene') @($videolar | ForEach-Object { $_.FullName }) 2>&1 | ForEach-Object { "$_" }
+          $drc = $LASTEXITCODE
+          $dene | ForEach-Object { $_ }
+          @('', '```') + $dene + @('```') | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if ($drc -ne 0) { $hatali++ }
+          if ($hatali) { "`nKaynak zamani denetiminde sorun var."; exit 1 }
+          "`nKaynak zamani: program = es, izgara tahmini = FFmpeg'in vfr ciktisi."
 
       - name: Diger ayarlar (YouTube, TikTok, 2 / 3 gecis, WAV + MOV, siyah kenar, ses, NVENC komutu)
         if: always()
@@ -283,9 +319,9 @@ jobs:
             @{ ad = 'FDK HE-AAC 48 kb/s (Turkce adli kaynak)'; k = '08_'; arg = @('--profil', 'tiktok-916', '--ayarla', 'Ses.Fdk.Profil=aac_he', '--ayarla', 'Ses.Fdk.BitHizi=48'); sag = @()
                ayar = @('acodec=aac', 'aprofil=HE-AAC', 'abit=48000±10%') },
             @{ ad = 'TikTok NVENC ayari (0.10.0 varsayilani) komutu: H.264 High@4.2 60 fps kaynak (NVENC CBR 34375; ses WAV 16 bit, soxr 33 bit, ucgen titresim; kart yok: yalnizca komut)'; k = '01_'; arg = @('--profil', 'tiktok-nvenc', '--sadece-komut'); komut = @(
-                 '-vf scale=trunc(iw*sar/2)*2:trunc(ih/2)*2:flags=lanczos', '-c:v h264_nvenc -preset p7 -tune hq -profile:v high -level:v 4.2 -rc cbr -b:v 34375k -bufsize 34375k',
+                 '-fps_mode:v vfr -vf scale=1920:1080:flags=lanczos', '-c:v h264_nvenc -preset p7 -tune hq -profile:v high -level:v 4.2 -rc cbr -b:v 34375k -bufsize 34375k',
                  '-bf 0 -refs 3 -dpb_size 3', '-coder cabac -g 30 -no-scenecut 1',
-                 '-af aresample=48000:resampler=soxr:precision=33:dither_method=triangular -c:a pcm_s16le -ar 48000 -ac 2'); yok = @('crop=', 'fps=', '-b_ref_mode', 'libfdk_aac') },
+                 '-af aresample=48000:resampler=soxr:precision=33:dither_method=triangular -c:a pcm_s16le -ar 48000 -ac 2'); yok = @('crop=', 'fps=', '-b_ref_mode', 'libfdk_aac', 'passthrough', '-enc_time_base') },
             @{ ad = 'TikTok NVENC ayari komutu: HEVC 10 bit telefon kaynak (Main, seviye otomatik)'; k = '03_'; arg = @('--profil', 'tiktok-nvenc', '--sadece-komut'); komut = @(
                  '-c:v h264_nvenc -preset p7 -tune hq -profile:v main -rc cbr -b:v 34375k -bufsize 34375k', '-bf 0 -refs 3 -dpb_size 3', '-g 30'); yok = @('-level:v', 'crop=', 'fps=') },
             @{ ad = 'TikTok NVENC ayari komutu: High@3.2 kare kaynak (34375 kb/s 3.2 sinirini asar, NVENC reddederdi: seviye 4.1)'; k = '07_'; arg = @('--profil', 'tiktok-nvenc', '--sadece-komut'); komut = @(
