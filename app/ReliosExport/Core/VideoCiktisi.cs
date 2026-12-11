@@ -130,7 +130,7 @@ internal static class VideoCiktisi
         string motor, IProgress<double>? progress, CancellationToken ct)
     {
         bool ikiGecis = a.Video.Kodlayici == VideoKodlayici.X265 && a.Video.X265.Mod == HevcModu.IkiGecis;
-        var secenekler = HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, m), kbps);
+        var secenekler = HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, m), kbps, HevcSecenekleri.KaynakKareHizi(a, m));
         // output her denemeye özgü geçici klasördedir. İstatistik ve cutree dosyaları da onunla silinir.
         var istatistik = Path.Combine(Path.GetDirectoryName(output)!, "x265.stats");
         int toplam = ikiGecis ? 2 : 1;

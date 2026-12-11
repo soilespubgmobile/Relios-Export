@@ -295,8 +295,9 @@ internal static class UctanUca
         w.KontrolEkle(M("ses_var.mp4"));
         await Task.Delay(2000);
         var ttTahmin = Durum("ses_var.mp4");
-        Kontrol("TikTok: bekleyen satırda en çok boyut (x265 CRF + en yüksek 6000 kb/s)", "Bekliyor · en çok … MB", ttTahmin,
-            ttTahmin.StartsWith("Bekliyor · en çok ", StringComparison.Ordinal) && ttTahmin.EndsWith(" MB", StringComparison.Ordinal));
+        // x265 CRF + en yüksek bit hızı: "tahmini" (en yüksek bit hızı × süre), "en çok" değil (x265'in VBV'si kesin sınır değil).
+        Kontrol("TikTok: bekleyen satırda tahmini boyut (x265 CRF + en yüksek 6000 kb/s)", "Bekliyor · tahmini … MB", ttTahmin,
+            ttTahmin.StartsWith("Bekliyor · tahmini ", StringComparison.Ordinal) && ttTahmin.EndsWith(" MB", StringComparison.Ordinal));
         var ttEnCok = Satir("ses_var.mp4") is { Medya: { } ttMedya } ttBekleyen
             ? BoyutTahmini.Hesapla(ttAyar, ttMedya, ArgsBuilder.SesSec(ttAyar.Ses, ttMedya, ttBekleyen.Path))?.Bayt
             : null;
@@ -319,7 +320,8 @@ internal static class UctanUca
             ttCikti?.SesAkislari is [var t1] ? $"{t1.Codec} {t1.OrnekHizi} {t1.Kanal}" : "ses izi sayısı " + ttCikti?.SesAkislari.Count);
         Kontrol("TikTok: süre (12 sn)", "12 ± 0,2", ttCikti?.DurationSeconds, ttCikti is { } tc && Math.Abs(tc.DurationSeconds - 12) <= 0.2);
         var ttBoyut = ttSatir?.OutputPath is { } ttYol && File.Exists(ttYol) ? new FileInfo(ttYol).Length : (long?)null;
-        Kontrol("TikTok: dosya \"en çok\" tahmininin altında", $"<= {ttEnCok?.ToString() ?? "?"} bayt", ttBoyut,
+        // Kolay deneme görüntüsü en yüksek bit hızına ulaşmaz: dosya tahminin altında.
+        Kontrol("TikTok: dosya tahminin altında (kolay görüntü)", $"<= {ttEnCok?.ToString() ?? "?"} bayt", ttBoyut,
             ttBoyut is { } tb && ttEnCok is { } te && tb <= te);
 
         // ------------------------------------------------------------------ 6c. Instagram varsayılanıyla kodlama (0.17.0)

@@ -16,6 +16,16 @@ public sealed record KaynakZamani(bool Korunur, string Ayrinti, double KareHizi 
     public string Satir => Korunur
         ? "KAYNAK_ZAMANI=korunur NEDEN=" + Ayrinti
         : "KAYNAK_ZAMANI=izgara KARE_HIZI=" + Ayrinti;
+
+    /// <summary>
+    /// Kaynağın zamanları korunuyorsa karelerin çoğunun kare hızı ("30000/1001"; <see cref="KareIzgarasi.TipikKareHizi(JsonElement)"/>):
+    /// x265'e bu verilir (<see cref="HevcSecenekleri.KaynakKareHizi"/>). Izgarada ya da hesaplanamadıysa null (x265,
+    /// FFmpeg'in tahminini kullanır: 0.24.0'ın ilk hâli).
+    /// </summary>
+    public string? TipikKareHizi { get; init; }
+
+    /// <summary>Tanı satırı ("TIPIK_KARE_HIZI=30/1", yoksa "-"; tools/kare_izgarasi.py --tipik aynı satırı üretir).</summary>
+    public string TipikSatir => "TIPIK_KARE_HIZI=" + (TipikKareHizi ?? "-");
 }
 
 /// <summary>
@@ -61,19 +71,203 @@ public static class KareIzgarasi
         "-of", "json", yol,
     ];
 
-    /// <summary>ffprobe'un JSON çıktısından karar (<see cref="Argumanlar"/>). Beklenmeyen çıktıda kaynağın zamanları korunur.</summary>
-    public static KaynakZamani Karar(string json)
+    /// <summary>Değişken kare hızlı kaynak (ortalama ≠ r; <see cref="MediaInfo.DegiskenKareHizi"/>): zamanları korunur.</summary>
+    public static KaynakZamani Degisken { get; } = new(true, "değişken kare hızı");
+
+    /// <summary>
+    /// ffprobe'un JSON çıktısından karar (<see cref="Argumanlar"/>). Beklenmeyen çıktıda kaynağın zamanları korunur.
+    /// <paramref name="degiskenKareHizi"/>: kaynak değişken kare hızlı (ortalama ≠ r): karar taramadan önce verilmiştir
+    /// (zamanları korunur, 0.23.9), tarama yalnızca tipik kare hızı içindir (0.24.0). Korunan zamanda tipik kare hızı da
+    /// hesaplanır (<see cref="TipikKareHizi(JsonElement)"/>).
+    /// </summary>
+    public static KaynakZamani Karar(string json, bool degiskenKareHizi = false)
     {
+        var varsayilan = degiskenKareHizi ? Degisken : Okunamadi;
         try
         {
             using var doc = JsonDocument.Parse(json);
-            return Karar(doc.RootElement);
+            var karar = degiskenKareHizi ? Degisken : Karar(doc.RootElement);
+            return karar.Korunur ? karar with { TipikKareHizi = TipikKareHizi(doc.RootElement) } : karar;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or OverflowException
                                        or KeyNotFoundException or ArgumentException)
         {
-            return Okunamadi;
+            return varsayilan;
         }
+    }
+
+    /// <summary>Tipik kare hızında pencere: bu kadar ardışık sunum aralığı (tek bir yakın kare çifti hızı belirlemez).</summary>
+    public const int TipikPencere = 8;
+
+    /// <summary>Tipik kare hızının üst sınırı (dahil değil): üstünde hesap kuşkulu sayılır (null: FFmpeg'in tahmini kalır).</summary>
+    public const int TipikEnCok = 1000;
+
+    /// <summary>Tipik kare hızı bunlardan birine ‰5'ten yakınsa o yazılır (ör. milisaniyeye yuvarlı 29,97 → 30000/1001).</summary>
+    private static readonly (long Pay, long Payda)[] StandartHizlar =
+    [
+        (10, 1), (12, 1), (15, 1), (20, 1), (24000, 1001), (24, 1), (25, 1), (30000, 1001), (30, 1), (48000, 1001), (48, 1),
+        (50, 1), (60000, 1001), (60, 1), (72, 1), (90, 1), (96, 1), (100, 1), (120000, 1001), (120, 1), (144, 1), (240, 1),
+    ];
+
+    /// <summary>
+    /// Karelerin çoğunun kare hızı (0.24.0; x265 için, <see cref="HevcSecenekleri.KaynakKareHizi"/>). x265'in hız denetimi
+    /// değişken kare hızını bilmez: her karenin süresini 1 / fps sayar. CRF'de karmaşıklık kare süresine bölünür (x265 4.3
+    /// ratecontrol.cpp: süre 0,01–1 sn'ye kırpılır, qcomp 0,6 ile hız iki katına çıkınca QP ~2,4 artar), VBV her kareye
+    /// en yüksek bit hızı / fps kadar dolum verir. Kaynağın zamanları korunuyorsa (passthrough) FFmpeg'in kodlayıcıya
+    /// verdiği hız bir tahmindir (av_guess_frame_rate: r, ortalama ya da kodeğin kare hızı; ekran kaydında kodek 30 derken
+    /// karelerin çoğu 60 fps'te olabilir). En yüksek hız verilirse videonun yavaş bölümü bütünüyle kötüleşir (ölçüldü,
+    /// 11–12 Aralık: 30 fps'lik bölümde 120 verilince PSNR −4,3 dB), ortalama da iki yöne şaşar.
+    /// <para>
+    /// Ölçüt: sunum sırasında her <see cref="TipikPencere"/> ardışık aralığın penceresinde hız = aralık sayısı / süre;
+    /// pencerelerin ortancası (çift sayıda düşük hız: kalite tarafı; süresi 0 olan pencere sayılmaz). Standart hıza ‰5
+    /// yakınsa o (<see cref="StandartHizlar"/>), değilse tam kesir (sadeleştirilmiş; 32 bite sığmazsa 1/1000 hassasiyet).
+    /// 1'den küçükse 1/1 (x265 süreyi zaten 1 sn'de kırpar); <see cref="TipikEnCok"/> ve üstü ya da hesaplanamazsa null.
+    /// </para>
+    /// Hesaplanmaz (null): kesintiye izin veren kap (zamanlar sıçrayabilir), görüntü izi ya da taban yok, zaman damgası
+    /// eksik, kod çözme sırasında geri giden zaman, ikiden az kare. Atılan (D) paketler sayılmaz.
+    /// </summary>
+    public static string? TipikKareHizi(JsonElement root)
+    {
+        try
+        {
+            if (root.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.Object
+                && Metin(format, "format_name") is { } bicim && bicim.Split(',').Any(KesintiliKaplar.Contains))
+            {
+                return null;
+            }
+
+            if (!root.TryGetProperty("streams", out var izler) || izler.ValueKind != JsonValueKind.Array || izler.GetArrayLength() != 1
+                || izler[0].ValueKind != JsonValueKind.Object || Kesir(Metin(izler[0], "time_base")) is not { } tb
+                || !root.TryGetProperty("packets", out var paketler) || paketler.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            var zamanlar = new List<long>();
+            long? oncekiDts = null;
+            foreach (var p in paketler.EnumerateArray())
+            {
+                if (Metin(p, "flags") is { } bayrak && bayrak.Contains('D', StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (Tam(p, "pts") is not { } pts)
+                {
+                    return null;
+                }
+
+                if (Tam(p, "dts") is { } dts)
+                {
+                    if (oncekiDts is { } o && dts < o)
+                    {
+                        return null;
+                    }
+
+                    oncekiDts = dts;
+                }
+
+                zamanlar.Add(pts);
+            }
+
+            return TipikKareHizi(zamanlar, tb);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException or OverflowException
+                                       or KeyNotFoundException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary><see cref="TipikKareHizi(JsonElement)"/>'in hesabı: <paramref name="zamanlar"/> gösterim zamanları (taban birimi).</summary>
+    internal static string? TipikKareHizi(List<long> zamanlar, (long Pay, long Payda) tb)
+    {
+        if (zamanlar.Count < 2)
+        {
+            return null;
+        }
+
+        var sirali = zamanlar.Order().ToList();
+        int k = Math.Min(TipikPencere, sirali.Count - 1);
+        var sureler = new List<Int128>();
+        for (int i = 0; i + k < sirali.Count; i++)
+        {
+            Int128 sure = (Int128)sirali[i + k] - sirali[i];
+            if (sure > 0)
+            {
+                sureler.Add(sure);
+            }
+        }
+
+        if (sureler.Count == 0)
+        {
+            return null;
+        }
+
+        sureler.Sort();
+        // Artan sürelerde üst ortanca = alt ortanca hız (tek sayıda tam orta).
+        var orta = sureler[sureler.Count / 2];
+        Int128 pay = (Int128)k * tb.Payda, payda = orta * tb.Pay;
+        if (pay < payda)
+        {
+            return "1/1";
+        }
+
+        if (pay >= payda * TipikEnCok)
+        {
+            return null;
+        }
+
+        (long Pay, long Payda)? enYakin = null;
+        Int128 enAzFark = 0, enAzPayda = 1;
+        foreach (var s in StandartHizlar)
+        {
+            // |pay/payda - s.Pay/s.Payda| <= s.Pay/s.Payda · 0,005  ⇔  |pay·s.Payda - s.Pay·payda| · 200 <= s.Pay·payda
+            Int128 fark = Int128.Abs(pay * s.Payda - (Int128)s.Pay * payda);
+            if (fark * 200 > (Int128)s.Pay * payda)
+            {
+                continue;
+            }
+
+            // En yakın standart: fark / (payda · s.Payda) karşılaştırılır.
+            Int128 olcek = payda * s.Payda;
+            if (enYakin is null || fark * enAzPayda < enAzFark * olcek)
+            {
+                enYakin = s;
+                enAzFark = fark;
+                enAzPayda = olcek;
+            }
+        }
+
+        if (enYakin is { } standart)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{standart.Pay}/{standart.Payda}");
+        }
+
+        var bolen = Ebob(pay, payda);
+        pay /= bolen;
+        payda /= bolen;
+        if (pay > int.MaxValue || payda > int.MaxValue)
+        {
+            // x265 kare hızını 32 bitlik pay / payda olarak okur: 1/1000 hassasiyete yuvarlanır.
+            pay = Yuvarla(pay * 1000, payda);
+            payda = 1000;
+            bolen = Ebob(pay, payda);
+            pay /= bolen;
+            payda /= bolen;
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{(long)pay}/{(long)payda}");
+    }
+
+    private static Int128 Ebob(Int128 a, Int128 b)
+    {
+        while (b != 0)
+        {
+            (a, b) = (b, a % b);
+        }
+
+        return Int128.Abs(a);
     }
 
     private static KaynakZamani Karar(JsonElement root)

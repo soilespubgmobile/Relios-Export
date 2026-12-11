@@ -62,6 +62,17 @@ public static class BoyutTahmini
 
     internal static double VideoSuresi(MediaInfo m) => m.VideoSuresi > 0 ? m.VideoSuresi : m.DurationSeconds;
 
+    /// <summary>
+    /// Görüntünün tahmini boyutu (bayt; sesi yok): HEVC'nin çıktının yanındaki ara dosyası için (0.24.0, OnKontrol'ün boş
+    /// alan denetimi). Hedef boyutta hedefin tamamı; bilinmiyorsa null.
+    /// </summary>
+    public static long? GoruntuBayti(ProfilAyarlari a, MediaInfo m)
+    {
+        if (a.Video.HedefMb > 0) return a.Video.HedefMb * 1000000L;
+        if (a.Video.Kodlayici == VideoKodlayici.Kopyala || m.DurationSeconds <= 0 || VideoBitHizi(a, m) is not { } video) return null;
+        return (long)Math.Round(video.Kbps * VideoSuresi(m) * 1000.0 / 8);
+    }
+
     internal static double SesSuresi(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
     {
         if (ses.Tur == SesSecimTuru.Yok) return 0;
@@ -75,6 +86,13 @@ public static class BoyutTahmini
     /// VBV'nin altına indiremez (QP yükseltilemiyor; qpmax 0'da her kare QP 0), "en çok" söylenemez.
     /// </summary>
     public const int EnCokIcinQpMax = 20;
+
+    /// <summary>
+    /// x265'te (CRF + en yüksek bit hızı) tahmin için en yüksek QP sınırının en az değeri: x265'in kendi sınırı (8 bitte 51).
+    /// Daha düşük sınırda x265 zor görüntüde bit hızını en yüksek bit hızına indiremez (ffmpeg-dogrula, 11 Aralık: QP 30,
+    /// gürültülü 1080p60, 6000 kb/s → 139 Mb/s).
+    /// </summary>
+    public const int X265TahminIcinQpMax = 51;
 
     /// <summary>
     /// x264'ün en yüksek QP'de (8 bitte 51) bile harcadığı bit hızının kabası (kb/s): makroblok başına karede 6 bit
@@ -102,15 +120,17 @@ public static class BoyutTahmini
                 return (h.BitHizi, TahminTuru.Yaklasik);
             }
 
-            // x265 CRF + en yüksek bit hızı (0.24.0, TikTok varsayılanı): x265 VBV'ye uyar, tampon boşsa programın verdiği
-            // 2 × en yüksek (HevcSecenekleri). x264'teki gibi en yüksek QP çok düşükse ya da en yüksek bit hızı en yüksek
-            // QP'nin harcadığından azsa "en çok" söylenemez. HEVC NVENC'te (sabit kalite + en yüksek) kartın tamponu
+            // x265 CRF + en yüksek bit hızı (0.24.0, TikTok varsayılanı): "tahmini" (en yüksek bit hızı × süre), "en çok"
+            // değil (Codex, 11 Aralık): x265'in VBV'si kesin sınır değil (başlangıçta tamponu harcar, kare iş parçacıklarında
+            // yaklaşık; ffmpeg-dogrula'da en yüksek QP 30'la gürültülü 1080p60 "en çok 9,0 MB" yazarken 173,7 MB çıktı).
+            // En yüksek QP x265'inkinden (51) düşük verildiyse x265 bit hızını yeterince indiremeyebilir, en yüksek bit hızı en
+            // yüksek QP'nin harcadığından azsa da: tahmin yok. HEVC NVENC'te (sabit kalite + en yüksek) kartın tamponu
             // bilinmediğinden tahmin yok.
             if (v.Kodlayici == VideoKodlayici.X265 && h.Mod == HevcModu.Kalite && h.MaksBitHizi is > 0
-                && v.X265.QpMax is not < EnCokIcinQpMax
+                && v.X265.QpMax is not < X265TahminIcinQpMax
                 && (m is null || h.MaksBitHizi.Value >= EnAzVbvBitHizi(a, m)))
             {
-                return (h.MaksBitHizi.Value, TahminTuru.EnCok);
+                return (h.MaksBitHizi.Value, TahminTuru.Yaklasik);
             }
 
             return null;
@@ -158,9 +178,9 @@ public static class BoyutTahmini
 
     /// <summary>
     /// "En çok" tahmininde tamponun payı (kbit): x264'te tampon × başlangıç doluluğu (vbv-init, boşsa x264'ün
-    /// varsayılanı 0,9); x265'te tampon (boşsa 2 × en yüksek) × 0,9; NVENC'te ("en çok" yalnızca sabit kalitede) seviyenin
-    /// en büyük tamponu, çünkü ffmpeg sabit kalitede verilen tamponu yok sayar ve kart seviyenin tamponunu kullanır.
-    /// Bilinmiyorsa null.
+    /// varsayılanı 0,9); NVENC'te ("en çok" yalnızca sabit kalitede) seviyenin en büyük tamponu, çünkü ffmpeg sabit
+    /// kalitede verilen tamponu yok sayar ve kart seviyenin tamponunu kullanır. HEVC'de "en çok" yok (x265'in tahmini
+    /// "tahmini"dir). Bilinmiyorsa null.
     /// </summary>
     private static double? TamponPayi(ProfilAyarlari a, MediaInfo m)
     {
@@ -168,20 +188,6 @@ public static class BoyutTahmini
         if (v.Kodlayici == VideoKodlayici.Nvenc)
         {
             return v.Nvenc.Mod == NvencModu.SabitKalite ? ArgsBuilder.NvencSabitKaliteTamponu(a, m) : null;
-        }
-
-        if (v.Kodlayici == VideoKodlayici.X265)
-        {
-            // x265: tampon boşsa 2 × en yüksek (HevcSecenekleri); başlangıç doluluğu x265'in (4.3'te 0,8; üst sınır
-            // için 0,9 sayılır). Tampon bir kareden küçük olamaz.
-            var h = v.X265;
-            if (h.MaksBitHizi is not > 0)
-            {
-                return null;
-            }
-
-            var hTampon = Math.Max(h.Tampon ?? h.MaksBitHizi.Value * 2, h.MaksBitHizi.Value / ArgsBuilder.CiktiKareHizi(a, m));
-            return hTampon * 0.9;
         }
 
         if (v.Hevc)

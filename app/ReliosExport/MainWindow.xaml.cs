@@ -985,7 +985,11 @@ public partial class MainWindow : Window
             item.Detail = (item.Detail is null ? string.Empty : item.Detail + "\n\n")
                           + "Tahmini dosya boyutu: (video + ses bit hızı) × süre. "
                           + "\"En çok\": bit hızının yalnızca üst sınırı belli (ör. CRF + en yüksek bit hızı; tampon payı dahil); gerçek dosya genelde daha küçüktür. "
-                          + "Çok karmaşık görüntüde (yoğun kumlanma, parazit) x264'ün en yüksek QP sınırı (qpmax) yüzünden aşılabilir.";
+                          + "Çok karmaşık görüntüde (yoğun kumlanma, parazit) x264'ün en yüksek QP sınırı (qpmax) yüzünden aşılabilir."
+                          + (_ayarlar.Video.Kodlayici == VideoKodlayici.X265 && _ayarlar.Video.X265.Mod == HevcModu.Kalite
+                              ? " x265'te (sabit kalite + en yüksek bit hızı) tahmin en yüksek bit hızıyla yapılır: gerçek dosya genelde daha küçüktür, "
+                                + "videonun başında tampon kadar büyük de olabilir."
+                              : string.Empty);
         }
     }
 

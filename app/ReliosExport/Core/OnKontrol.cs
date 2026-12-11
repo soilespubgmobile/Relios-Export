@@ -57,10 +57,17 @@ public sealed class OnKontrol
                     unchecked((int)0x80070070));
             }
 
-            if (BoyutTahmini.Hesapla(a, m, ses) is { } tahmin && alan < tahmin.Bayt)
+            // HEVC (0.24.0): görüntü önce çıktının yanındaki ara dosyaya kodlanır; son birleştirmede ara dosya ile çıktı
+            // birlikte durur: gereken alan çıktı + görüntü (FfmpegRunner HevcAraKlasoru).
+            if (BoyutTahmini.Hesapla(a, m, ses) is { } tahmin)
             {
-                string mesaj = $"Boş alan {BoyutTahmini.Yaz(alan)} · çıktı tahmini {tahmin.Metin}";
-                bilgi?.Invoke(mesaj); not?.Invoke(mesaj);
+                long ara = a.Video.Hevc ? BoyutTahmini.GoruntuBayti(a, m) ?? 0 : 0;
+                if (alan < tahmin.Bayt + ara)
+                {
+                    string mesaj = $"Boş alan {BoyutTahmini.Yaz(alan)} · çıktı tahmini {tahmin.Metin}"
+                                   + (ara > 0 ? $" · HEVC ara dosyasıyla {BoyutTahmini.Yaz(tahmin.Bayt + ara)} gerekir" : string.Empty);
+                    bilgi?.Invoke(mesaj); not?.Invoke(mesaj);
+                }
             }
         }
 

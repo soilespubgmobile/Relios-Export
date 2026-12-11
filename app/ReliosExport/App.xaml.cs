@@ -500,13 +500,13 @@ public partial class App : Application
         w.KontrolIcinDoldur();
         EkranGoruntusu.Bekle(w.Dispatcher);
         // Bekleyen örnek: 60 sn 1080×1920, yanında aynı adlı WAV. TikTok varsayılanı (0.24.0) x265 CRF 24 + en yüksek
-        // 6000 kb/s (tampon 12000 kb), ses FDK AAC 128 kb/s: (6000 + 128) × 60 + 12000 × 0,9 = 378 480 kbit
-        // = 47 310 000 bayt = 47,3 MB → "en çok 47,3 MB" (0.16.0–0.23.9: x264 8000 / 12000 → 62,3 MB).
+        // 6000 kb/s (tampon 12000 kb), ses FDK AAC 128 kb/s: (6000 + 128) × 60 = 367 680 kbit = 45 960 000 bayt = 46,0 MB
+        // → "tahmini 46,0 MB" (x265'te "en çok" değil: VBV kesin sınır değil; 0.16.0–0.23.9: x264 8000 / 12000 → en çok 62,3 MB).
         var ilk = w.KontrolIlkSatir;
         rapor.AppendLine("Bekleyen satır (TikTok): " + ilk);
-        if (ilk != "Bekliyor · Ses: edit1.wav · en çok 47,3 MB")
+        if (ilk != "Bekliyor · Ses: edit1.wav · tahmini 46,0 MB")
         {
-            throw new InvalidOperationException("TikTok varsayılanında bekleyen satır beklenen gibi değil (en çok 47,3 MB olmalı): " + ilk);
+            throw new InvalidOperationException("TikTok varsayılanında bekleyen satır beklenen gibi değil (tahmini 46,0 MB olmalı): " + ilk);
         }
 
         if (ekran is not null)

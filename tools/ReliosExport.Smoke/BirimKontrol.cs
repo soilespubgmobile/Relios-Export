@@ -41,6 +41,8 @@ internal static partial class BirimKontrol
         KendiVarsayilanlari();
         AyarDosyasiUyumu();
         KareZamani();
+        TipikKareHiziKontrol();
+        HevcAraDosyasiKontrol();
         TikTok0240();
         Console.WriteLine();
         Console.WriteLine($"Birim kontrol: {_ok + _fark} kontrol, {_fark} fark.");

@@ -14,7 +14,8 @@ Kaynağın zamanları korunur: kesintiye izin veren kap (mpegts, mpeg, flv, ogg 
 bir kare iki yuvanın tam ortasında (FFmpeg'in yuvarlama hassasiyeti içinde), max(d) - min(d) > 0,5 kare. Atılan (D)
 paketler sayılmaz.
 
-Kullanım: python kare_izgarasi.py <ffprobe> <video> [<video> …]
+Kullanım: python kare_izgarasi.py [--tipik] <ffprobe> <video> [<video> …]
+(--tipik: kaynağın zamanları korunuyorsa x265'e verilen tipik kare hızı, 0.24.0)
 """
 from decimal import Decimal
 from fractions import Fraction
@@ -126,6 +127,74 @@ def program_karari(veri):
     return karar(veri)
 
 
+# Tipik kare hızı (0.24.0; programın KareIzgarasi.TipikKareHizi'sinin eşi, tam kesirle): kaynağın zamanları korunuyorsa
+# x265'e verilen kare hızı. Sunum sırasında her PENCERE ardışık aralığın hızı = aralık sayısı / süre; hızların alt ortancası
+# (süresi 0 olan pencere sayılmaz); standart hıza ‰5 yakınsa o (eşit uzaklıkta listede önce gelen), değilse tam kesir
+# (32 bite sığmazsa 1/1000 hassasiyet, yarımlar sıfırdan uzağa); 1'den küçükse 1/1; EN_COK ve üstü None.
+TIPIK_PENCERE = 8
+TIPIK_EN_COK = 1000
+STANDART_HIZLAR = [(10, 1), (12, 1), (15, 1), (20, 1), (24000, 1001), (24, 1), (25, 1), (30000, 1001), (30, 1), (48000, 1001),
+                   (48, 1), (50, 1), (60000, 1001), (60, 1), (72, 1), (90, 1), (96, 1), (100, 1), (120000, 1001), (120, 1),
+                   (144, 1), (240, 1)]
+
+
+def tipik_kare_hizi(veri):
+    """(pay, payda) ya da None. Hesaplanmaz: kesintiye izin veren kap, görüntü izi ya da taban yok, zaman damgası eksik,
+    kod çözme sırasında geri giden zaman, ikiden az kare. Atılan (D) paketler sayılmaz."""
+    bicim = veri.get("format", {})
+    if set(str(bicim.get("format_name", "")).split(",")) & KESINTILI:
+        return None
+    izler = veri.get("streams") or []
+    if len(izler) != 1:
+        return None
+    tb = kesir(izler[0].get("time_base"))
+    paketler = veri.get("packets")
+    if tb is None or not isinstance(paketler, list):
+        return None
+    zamanlar, onceki_dts = [], None
+    for p in paketler:
+        if "D" in str(p.get("flags", "")):
+            continue
+        if "pts" not in p:
+            return None
+        if "dts" in p:
+            if onceki_dts is not None and p["dts"] < onceki_dts:
+                return None
+            onceki_dts = p["dts"]
+        zamanlar.append(p["pts"])
+    if len(zamanlar) < 2:
+        return None
+    zamanlar.sort()
+    k = min(TIPIK_PENCERE, len(zamanlar) - 1)
+    taban = Fraction(*tb)
+    hizlar = sorted(Fraction(k) / ((zamanlar[i + k] - zamanlar[i]) * taban)
+                    for i in range(len(zamanlar) - k) if zamanlar[i + k] > zamanlar[i])
+    if not hizlar:
+        return None
+    h = hizlar[(len(hizlar) - 1) // 2]
+    if h < 1:
+        return (1, 1)
+    if h >= TIPIK_EN_COK:
+        return None
+    adaylar = [(abs(h - Fraction(*s)), sira, s) for sira, s in enumerate(STANDART_HIZLAR)
+               if abs(h - Fraction(*s)) <= Fraction(*s) / 200]
+    if adaylar:
+        return min(adaylar)[2]
+    if h.numerator > 2**31 - 1 or h.denominator > 2**31 - 1:
+        h = Fraction(yuvarla(h.numerator * 1000, h.denominator), 1000)
+    return (h.numerator, h.denominator)
+
+
+def program_tipik(veri):
+    """Programın tipik kare hızı (Smoke'un TIPIK_KARE_HIZI satırı): yalnızca kaynağın zamanları korunuyorsa."""
+    return tipik_kare_hizi(veri) if program_karari(veri)["korunur"] else None
+
+
+def tipik_satir(tipik):
+    """Smoke'un TIPIK_KARE_HIZI satırıyla aynı biçim."""
+    return "TIPIK_KARE_HIZI=" + ("%d/%d" % tipik if tipik else "-")
+
+
 def izgara_zamanlari(sonuc):
     """Izgarada çıktının kare zamanları (sn, çıktının zaman çizgisinde); kaynağın zamanları korunuyorsa None."""
     if sonuc["korunur"]:
@@ -215,7 +284,10 @@ def satir(sonuc):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
+    tipik = len(sys.argv) > 1 and sys.argv[1] == "--tipik"
+    arg = sys.argv[2:] if tipik else sys.argv[1:]
+    if len(arg) < 2:
         sys.exit(__doc__)
-    for yol in sys.argv[2:]:
-        print(yol + ": " + satir(program_karari(oku(sys.argv[1], yol))))
+    for yol in arg[1:]:
+        veri = oku(arg[0], yol)
+        print(yol + ": " + (tipik_satir(program_tipik(veri)) if tipik else satir(program_karari(veri))))

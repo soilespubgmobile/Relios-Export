@@ -5,7 +5,20 @@ namespace ReliosExport.Core;
 
 internal static class HevcSecenekleri
 {
-    internal static List<string> Olustur(ProfilAyarlari a, double fps, int? hedefKbps)
+    /// <summary>
+    /// x265'e verilecek kare hızı (0.24.0; "fps" parametresi): kaynak kare hızında kaynağın zamanları korunuyorsa
+    /// (passthrough; <see cref="MediaInfo.KaynakZamaniKorunur"/>) karelerin çoğunun kare hızı
+    /// (<see cref="KaynakZamani.TipikKareHizi"/>). x265'in hız denetimi değişken kare hızını bilmez; FFmpeg'in verdiği hız bir
+    /// tahmindir (av_guess_frame_rate) ve kaynağın gerçek hızından çok uzak olabilir (ekran kaydı: kodek 30, kareler 60 fps).
+    /// Izgarada, sabit kare hızı seçiliyken, başka kodlayıcıda ya da hesaplanamadıysa null (FFmpeg'in hızı: kareler zaten
+    /// o hızın ızgarasında). Zamanlar ve anahtar kare aralığı değişmez (aralık <see cref="ArgsBuilder.CiktiKareHizi"/>'ndan).
+    /// </summary>
+    internal static string? KaynakKareHizi(ProfilAyarlari a, MediaInfo m) =>
+        a.Video.Kodlayici == VideoKodlayici.X265 && a.Video.KareHiziModu == KareHiziModu.Kaynak && m.KaynakZamaniKorunur
+            ? m.KaynakZamani?.TipikKareHizi
+            : null;
+
+    internal static List<string> Olustur(ProfilAyarlari a, double fps, int? hedefKbps, string? kaynakKareHizi = null)
     {
         var v = a.Video;
         bool gpu = v.Kodlayici == VideoKodlayici.HevcNvenc;
@@ -173,6 +186,8 @@ internal static class HevcSecenekleri
             Param("open-gop", a.AnahtarKare.AcikGop);
             if (mod == HevcModu.Kayipsiz) Param("lossless", true);
             if (mod == HevcModu.Cbr) Param("strict-cbr", true);
+            // Kaynağın zamanları korunuyorsa x265'in kare hızı karelerin çoğununki (KaynakKareHizi); yoksa FFmpeg'inki.
+            Param("fps", kaynakKareHizi);
             args.AddRange(["-x265-params", string.Join(':', param)]);
         }
         args.AddRange(["-colorspace", "bt709", "-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709"]);

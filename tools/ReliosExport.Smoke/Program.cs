@@ -44,6 +44,7 @@ ProfilAyarlari? ayarlar = null;
 var degisiklikler = new List<string>();
 var sadeceKomut = false;
 string? hariciSes = null;
+double? iptalSn = null;
 for (var i = 2; i < args.Length; i++)
 {
     switch (args[i])
@@ -96,6 +97,11 @@ for (var i = 2; i < args.Length; i++)
         case "--ses" when i + 1 < args.Length:
             hariciSes = args[++i];
             break;
+        case "--iptal" when i + 1 < args.Length:
+            // 0.24.0: dışa aktarma bu kadar saniye sonra iptal edilir (iptalde yarım dosyanın ve HEVC ara klasörünün
+            // silindiği denetlenir: IPTAL_ONCESI= / PARCA_KALAN= satırları).
+            iptalSn = double.Parse(args[++i], CultureInfo.InvariantCulture);
+            break;
         case "--sadece-komut":
             sadeceKomut = true;
             break;
@@ -127,6 +133,10 @@ var media = await MediaProbe.ProbeAsync(Tools.Ffprobe, input, CancellationToken.
 // satırı tools/kare_izgarasi.py'nin satırıyla karşılaştırır.
 media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, input, media, CancellationToken.None);
 Console.WriteLine(media.KaynakZamani!.Satir);
+// Kaynağın zamanları korunuyorsa karelerin çoğunun kare hızı (0.24.0; x265'e verilir): tools/kare_izgarasi.py --tipik ile aynı satır.
+Console.WriteLine(media.KaynakZamani.TipikSatir);
+// x265'e verilecek kare hızı (HevcSecenekleri.KaynakKareHizi; x265 değilse, ızgarada ya da sabit kare hızında "-").
+Console.WriteLine("X265_KARE_HIZI=" + (HevcSecenekleri.KaynakKareHizi(ayarlar, media) ?? "-"));
 var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, ayarlar.Ses, media, input, CancellationToken.None, hariciSes);
 Console.WriteLine($"Profil: {profil.DisplayName}");
 Console.WriteLine($"Kaynak: {Exporter.Describe(media, ayarlar, ses)}");
@@ -147,7 +157,7 @@ if (args.Contains("--kodlayici-kontrol"))
         var a = ayarlar.Kopya();
         var kbps = VideoCiktisi.Butce(a, media, ses);
         var secenekler = a.Video.Hevc
-            ? HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, media), kbps)
+            ? HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, media), kbps, HevcSecenekleri.KaynakKareHizi(a, media))
             : ArgsBuilder.Olustur(a, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(a, ses), "GECIS").Gecisler[^1];
         Console.WriteLine("KODLAYICI_JSON=" + System.Text.Json.JsonSerializer.Serialize(secenekler));
     }
@@ -189,10 +199,25 @@ var progress = new Progress<double>(p =>
 
 // Sesin her denemesi (telafi, pay, ölçülen yükseklik / tepe) ve ölçümün kısılarak yinelenmesi: tanı için.
 Exporter.DenemeIzi = Console.WriteLine;
+// Çıktı klasöründeki yarım dosyalar ve HEVC ara klasörleri ("*.part*", 0.24.0): iptal denemesi okur.
+string Parcalar() => Directory.Exists(outDir)
+    ? string.Join(';', Directory.GetFileSystemEntries(outDir, "*.part*").Select(Path.GetFileName).Order(StringComparer.Ordinal))
+    : string.Empty;
+using var iptal = new CancellationTokenSource();
+if (iptalSn is { } sn)
+{
+    _ = Task.Run(async () =>
+    {
+        await Task.Delay(TimeSpan.FromSeconds(sn));
+        Console.WriteLine("IPTAL_ONCESI=" + Parcalar());
+        await iptal.CancelAsync();
+    });
+}
+
 try
 {
     var output = await Exporter.ExportAsync(
-        input, outDir, profil, ayarlar, progress, info => Console.WriteLine("Bilgi: " + info), CancellationToken.None,
+        input, outDir, profil, ayarlar, progress, info => Console.WriteLine("Bilgi: " + info), iptal.Token,
         r =>
         {
             // Doğrulama ASCII satırları okur (ESITLEME_...): karar, satırda gösterilecek yazı, ölçülen sonuç.
@@ -239,7 +264,14 @@ try
         // Programın ayarlarda yaptığı değişiklikler (doğrulama "NOT=" satırlarını okur).
         ayarNotu => Console.WriteLine("NOT=" + ayarNotu), elleSes: hariciSes);
     Console.WriteLine("Çıktı: " + output);
+    Console.WriteLine("PARCA_KALAN=" + Parcalar());
     return 0;
+}
+catch (OperationCanceledException) when (iptal.IsCancellationRequested)
+{
+    Console.WriteLine("IPTAL_EDILDI=1");
+    Console.WriteLine("PARCA_KALAN=" + Parcalar());
+    return 6;
 }
 catch (FfmpegHatasi ex)
 {

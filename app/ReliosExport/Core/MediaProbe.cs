@@ -610,24 +610,20 @@ public static class MediaProbe
 
     /// <summary>
     /// Kaynak kare hızında görüntünün zaman çizgisi (<see cref="KareIzgarasi"/>): görüntü izinin bütün paketlerinin zamanları
-    /// okunur (çözme yok; büyük dosyada birkaç saniye). Değişken kare hızlı kaynakta (ortalama ≠ r) okunmaz: zamanları zaten
-    /// korunur. Okunamazsa kaynağın zamanları korunur.
+    /// okunur (çözme yok; büyük dosyada birkaç saniye). Değişken kare hızlı kaynakta (ortalama ≠ r) zamanlar zaten korunur;
+    /// 0.24.0'dan beri yine okunur: karelerin çoğunun kare hızı (<see cref="KaynakZamani.TipikKareHizi"/>, x265 için).
+    /// Okunamazsa kaynağın zamanları korunur (tipik kare hızı yok: x265 FFmpeg'in tahminini kullanır).
     /// </summary>
     public static async Task<MediaInfo> KaynakZamaniniOku(string ffprobe, string yol, MediaInfo m, CancellationToken ct)
     {
-        if (m.DegiskenKareHizi)
-        {
-            return m with { KaynakZamani = new KaynakZamani(true, "değişken kare hızı") };
-        }
-
         KaynakZamani karar;
         try
         {
-            karar = KareIzgarasi.Karar(await RunProbeAsync(ffprobe, KareIzgarasi.Argumanlar(yol), ct));
+            karar = KareIzgarasi.Karar(await RunProbeAsync(ffprobe, KareIzgarasi.Argumanlar(yol), ct), m.DegiskenKareHizi);
         }
         catch (FfmpegHatasi)
         {
-            karar = KareIzgarasi.Okunamadi;
+            karar = m.DegiskenKareHizi ? KareIzgarasi.Degisken : KareIzgarasi.Okunamadi;
         }
 
         return m with { KaynakZamani = karar };

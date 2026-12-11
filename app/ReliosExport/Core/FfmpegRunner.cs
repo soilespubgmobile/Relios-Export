@@ -852,7 +852,19 @@ public static class Exporter
         var uzanti = ArgsBuilder.Uzanti(a, ses);
         var output = OutputPathFor(input, outputFolder, profile, uzanti);
         var temp = YarimDosyaAdi(output, uzanti);
-        var gecisKlasoru = Path.Combine(Path.GetTempPath(), "Relios Export", Guid.NewGuid().ToString("N"));
+        // HEVC (0.24.0): ara görüntü dosyası (hevc.mp4, x265 istatistikleri) çıktının yanında, bu işe özel klasörde
+        // (HevcAraKlasoru): büyük ara dosya çıktının sürücüsüne yazılır, geçici klasörün sürücüsünü doldurmaz (Codex, 11 Aralık;
+        // boş alan denetimi ikisini birlikte sayar: OnKontrol). İş bitince, iptalde ve hatada silinir. H.264'te geçiş
+        // dosyaları (küçük) geçici klasörde kalır.
+        var gecisKlasoru = a.Video.Hevc
+            ? HevcAraKlasoru(temp, uzanti)
+            : Path.Combine(Path.GetTempPath(), "Relios Export", Guid.NewGuid().ToString("N"));
+        if (a.Video.Hevc)
+        {
+            // Aynı işlem numarasıyla çökmüş eski bir işin kalıntısı (adı bu işe özel): önce silinir.
+            await AraKlasoruSil(gecisKlasoru);
+        }
+
         Directory.CreateDirectory(gecisKlasoru);
         var hazirVideo = a.Video.Hevc ? Path.Combine(gecisKlasoru, "hevc.mp4") : null;
         KomutPlani Plan() => ArgsBuilder.Olustur(a, media, input, ses, temp, Path.Combine(gecisKlasoru, "gecis"), olcum,
@@ -931,14 +943,7 @@ public static class Exporter
         finally
         {
             DeleteQuietly(temp);
-            try
-            {
-                Directory.Delete(gecisKlasoru, recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Geçici klasör sonra silinir.
-            }
+            await AraKlasoruSil(gecisKlasoru);
         }
 
         if (rapor is { Uygulandi: true } or { TepeZorla: true } or { TasmaPayi: > 0 })
@@ -1040,6 +1045,32 @@ public static class Exporter
     /// Yarım kalan geçici dosyayı siler. Dosya bir an kilitli kalırsa birkaç kez dener;
     /// silinemese bile asıl sonucu (iptal / hata) gizlemez.
     /// </summary>
+    /// <summary>
+    /// HEVC'nin ara dosyalarının klasörü (0.24.0): yarım dosyanın adıyla, çıktının yanında
+    /// ("video_TikTok.mov.92c.part-hevc"; <see cref="YarimDosyaAdi"/>): işleme ve çıktıya özel, "*.part*" ile bulunur.
+    /// </summary>
+    public static string HevcAraKlasoru(string yarimDosya, string uzanti) => yarimDosya[..^uzanti.Length] + "-hevc";
+
+    /// <summary>
+    /// Klasörü içindekilerle siler; dosyası henüz bırakılmadıysa (kodlayıcı yeni kapandı) 10 kez 200 ms arayla yeniden dener.
+    /// Silinemezse sessizce kalır (geçici klasörde sonra silinir; çıktı klasöründe adı "*.part*").
+    /// </summary>
+    internal static async Task AraKlasoruSil(string klasor)
+    {
+        for (var i = 0; i < 10 && Directory.Exists(klasor); i++)
+        {
+            try
+            {
+                Directory.Delete(klasor, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(200);
+            }
+        }
+    }
+
     private static void DeleteQuietly(string path)
     {
         for (var i = 0; i < 10 && File.Exists(path); i++)

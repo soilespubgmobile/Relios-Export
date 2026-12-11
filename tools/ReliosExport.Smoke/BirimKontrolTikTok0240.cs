@@ -6,7 +6,7 @@ using ReliosExport.Core.Ayarlar;
 /// <summary>
 /// 0.24.0: TikTok fabrika ayarı x265 (slow, CRF 24, en yüksek 6000 kb/s, tampon 12000 kb, limit-sao) + FDK AAC 128 kb/s
 /// 48 kHz, LUFS iki yön; 0.23.9'un TikTok ayarı dondurulmuş (<see cref="Varsayilanlar.TikTok0230"/>); ayar sürümü 15 geçişi;
-/// limit-sao alanı; x265'te "en çok" boyut tahmini; 0.23.9'un fabrika ayarlarıyla bayt karşılaştırması (Referans0239/:
+/// limit-sao alanı; x265'te boyut tahmini ("tahmini"); 0.23.9'un fabrika ayarlarıyla bayt karşılaştırması (Referans0239/:
 /// 0.23.9'un kendi AyarDosyasi.Yaz çıktısı, gömülü kaynak).
 /// </summary>
 internal static partial class BirimKontrol
@@ -180,22 +180,31 @@ internal static partial class BirimKontrol
         gelecek.Surum = ProfilAyarlari.GuncelSurum + 1;
         Kontrol("Bilinmeyen gelecek sürüm: TikTok fabrika ayarı", Yaz(tt), Yaz(Gec(gelecek)));
 
-        // 7) Boyut tahmini: x265 CRF + en yüksek bit hızında "en çok" (tampon payı 0,9).
+        // 7) Boyut tahmini: x265 CRF + en yüksek bit hızında "tahmini" (en yüksek bit hızı × süre; "en çok" değil: x265'in
+        // VBV'si kesin sınır değil, Codex 11 Aralık). En yüksek QP x265'inkinden (51) düşükse tahmin yok.
         var m = new MediaInfo(1080, 1920, 1, 1, 0, 60, true, 60, "bt709", "bt709", "tv")
         {
             SesAkislari = [new SesAkisi(1, "aac", 44100, 2, null, 128)],
         };
         static string Tahmin(ProfilAyarlari a, MediaInfo mi) => BoyutTahmini.Hesapla(a, mi, ArgsBuilder.SesSec(a.Ses, mi, "YOK.mp4"))?.Metin ?? "yok";
-        // (6000 + 128) × 60 + 12000 × 0,9 = 378 480 kbit = 47 310 000 bayt = 47,3 MB
-        Kontrol("TikTok (x265) 60 sn 1080×1920 60 fps: en çok", "en çok 47,3 MB", Tahmin(tt, m));
-        // 5 sn: (6000 + 128) × 5 + 10 800 = 41 440 kbit = 5 180 000 bayt = 5,2 MB
-        Kontrol("TikTok (x265) 5 sn: tampon payı kısa videoda büyük", "en çok 5,2 MB", Tahmin(tt, m with { DurationSeconds = 5 }));
+        // (6000 + 128) × 60 = 367 680 kbit = 45 960 000 bayt = 46,0 MB (0.24.0'ın ilk hâli tamponla "en çok 47,3 MB")
+        Kontrol("TikTok (x265) 60 sn 1080×1920 60 fps: tahmini (en yüksek bit hızı × süre)", "tahmini 46,0 MB", Tahmin(tt, m));
+        // 5 sn: (6000 + 128) × 5 = 30 640 kbit = 3 830 000 bayt = 3,8 MB (tampon sayılmaz)
+        Kontrol("TikTok (x265) 5 sn: tampon sayılmaz", "tahmini 3,8 MB", Tahmin(tt, m with { DurationSeconds = 5 }));
         var tamponsuz = Varsayilanlar.TikTok();
         tamponsuz.Video.X265.Tampon = null;
-        Kontrol("TikTok (x265), tampon boş: 2 × en yüksek (12000 kb)", "en çok 47,3 MB", Tahmin(tamponsuz, m));
+        Kontrol("TikTok (x265), tampon boş: aynı tahmin", "tahmini 46,0 MB", Tahmin(tamponsuz, m));
         var qp19 = Varsayilanlar.TikTok();
         qp19.Video.X265.QpMax = 19;
-        Kontrol("TikTok (x265), en yüksek QP 19: \"en çok\" söylenmez", "yok", Tahmin(qp19, m));
+        Kontrol("TikTok (x265), en yüksek QP 19: tahmin yok", "yok", Tahmin(qp19, m));
+        var qp30 = Varsayilanlar.TikTok();
+        qp30.Video.X265.QpMax = 30;
+        Kontrol("TikTok (x265), en yüksek QP 30: tahmin yok (x265 bit hızını indiremeyebilir)", "yok", Tahmin(qp30, m));
+        var qp51 = Varsayilanlar.TikTok();
+        qp51.Video.X265.QpMax = 51;
+        Kontrol("TikTok (x265), en yüksek QP 51 (x265'in sınırı): tahmin", "tahmini 46,0 MB", Tahmin(qp51, m));
+        Kontrol("TikTok (x265): tahmin türü Yaklasik", "Yaklasik",
+            BoyutTahmini.Hesapla(tt, m, ArgsBuilder.SesSec(tt.Ses, m, "YOK.mp4"))?.Tur.ToString() ?? "yok");
         Kontrol("TikTok (x265), 3840×2160 60 fps: en yüksek bit hızı en yüksek QP'nin harcadığından az, tahmin yok", "yok",
             Tahmin(tt, m with { Width = 3840, Height = 2160 }));
         var sinirsiz = Varsayilanlar.TikTok();

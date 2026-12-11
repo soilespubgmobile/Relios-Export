@@ -262,6 +262,18 @@ jobs:
             $j = $esCikti.IndexOf(': KAYNAK_ZAMANI=')
             $es = if ($j -ge 0) { $esCikti.Substring($j + 2) } else { $esCikti }
             $ad = $v.FullName.Substring($kok.Length + 1)
+            # 0.24.0: kaynagin zamanlari korunuyorsa tipik kare hizi (TIPIK_KARE_HIZI) es'inkiyle ayni; TikTok varsayilani x265:
+            # x265'e verilen (X265_KARE_HIZI) tipik kare hizi (izgarada "-").
+            $tipik = [string]($log | Where-Object { $_ -like 'TIPIK_KARE_HIZI=*' } | Select-Object -First 1)
+            $x265 = [string]($log | Where-Object { $_ -like 'X265_KARE_HIZI=*' } | Select-Object -First 1)
+            $esTipikCikti = [string](& python -X utf8 -I tools/kare_izgarasi.py --tipik "$env:FFBIN/ffprobe.exe" $v.FullName 2>&1 | ForEach-Object { "$_" } | Select-Object -Last 1)
+            $jt = $esTipikCikti.IndexOf(': TIPIK_KARE_HIZI=')
+            $esTipik = if ($jt -ge 0) { $esTipikCikti.Substring($jt + 2) } else { $esTipikCikti }
+            if (-not $tipik -or $tipik -cne $esTipik -or $x265 -cne ($tipik -replace '^TIPIK_KARE_HIZI=', 'X265_KARE_HIZI=')) {
+              $hatali++
+              Write-Host "FARK $ad (tipik kare hizi)`n  program: $tipik / $x265`n  es     : $esTipikCikti"
+              $satirlar += "| $ad | tipik kare hızı · program: $tipik / $x265 · eş: $esTipik | FARK |"
+            }
             $beklenen = if ($korunurBeklenen -contains $v.Name) { 'korunur' } else { 'izgara' }
             $tur = if ($program -like 'KAYNAK_ZAMANI=izgara*') { 'izgara' } elseif ($program -like 'KAYNAK_ZAMANI=korunur*') { 'korunur' } else { '?' }
             if ($program -and $program -ceq $es -and $tur -eq $beklenen) {
@@ -289,6 +301,77 @@ jobs:
           if ($drc -ne 0) { $hatali++ }
           if ($hatali) { "`nKaynak zamani denetiminde sorun var."; exit 1 }
           "`nKaynak zamani: program = es, izgara tahmini = FFmpeg'in vfr ciktisi."
+
+      - name: VFR x265 kare hizi (0.24.0; kaynagin zamanlari korunurken x265'e karelerin cogunun kare hizi)
+        if: always()
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          # x265'in hiz denetimi degisken kare hizini bilmez: her kareyi 1/fps sn sayar (CRF'de kare suresi karmasikligi,
+          # VBV'de doluma girer). Kaynagin zamanlari korunuyorsa FFmpeg'in kodlayiciya verdigi hiz bir tahmindir
+          # (av_guess_frame_rate): ekran kaydinda kodegin 30'u olabilir, kareler 60 fps'te. Program x265'e karelerin
+          # cogunun kare hizini verir (KareIzgarasi.TipikKareHizi; es: tools/kare_izgarasi.py --tipik). Kaynaklar:
+          # agir cekim (30 fps, arada 1 sn 120 fps; cogu 30), ekran kaydi (60 fps, arada 3 sn 2 fps; VUI'de 30 fps: FFmpeg'in
+          # tahmini 30, 0.24.0'in ilk hali x265'e 30 veriyordu), 59,94 + 2 sn duraklama, sabit 59,94 (izgara: x265'e
+          # FFmpeg'in 60000/1001'i) ve deneme videosu 09. Gercek TikTok varsayilani kodlamasi: x265 bilgi notundaki fps,
+          # kare sayisi ve her karenin zamani (kare_izgarasi.zaman_denetimi; tools/vfr_x265_kontrol.py).
+          $d = Join-Path $PWD 'vfr265'
+          New-Item -ItemType Directory $d -Force | Out-Null
+          $x264 = @('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p')
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=640x360:rate=60:duration=8" -vf "select='lt(n\,330)',settb=1/1200,setpts='if(lt(N\,120)\,N*40\,if(lt(N\,240)\,4800+(N-120)*10\,6000+(N-240)*40))'" -fps_mode passthrough -enc_time_base 1/1200 @x264 -video_track_timescale 1200 (Join-Path $d 'agir_cekim.mp4')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=640x360:rate=60:duration=5" -vf "select='lt(n\,246)',settb=1/1200,setpts='if(lt(N\,120)\,N*20\,if(lt(N\,126)\,2400+(N-120)*600\,6000+(N-126)*20))'" -fps_mode passthrough -enc_time_base 1/1200 @x264 -bsf:v h264_metadata=tick_rate=60 -video_track_timescale 1200 (Join-Path $d 'ekran_kaydi.mp4')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=640x360:rate=60000/1001:duration=5" -vf "select='lt(n\,240)',settb=1/60000,setpts='if(lt(N\,120)\,N*1001\,240120+(N-120)*1001)'" -fps_mode passthrough -enc_time_base 1/60000 @x264 -video_track_timescale 60000 (Join-Path $d 'duraklama_5994.mp4')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=640x360:rate=60000/1001:duration=2" @x264 -video_track_timescale 60000 (Join-Path $d 'sabit_5994.mp4')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $kok = (Resolve-Path kaynaklar).Path
+          # Beklenen tipik kare hizi (kaynaklar boyle uretildi; "-": izgara) ve izgarada x265'in kare hizi (FFmpeg'inki).
+          $denemeler = @(
+            @{ k = (Join-Path $d 'agir_cekim.mp4'); tipik = '30/1' },
+            @{ k = (Join-Path $d 'ekran_kaydi.mp4'); tipik = '60/1' },
+            @{ k = (Join-Path $d 'duraklama_5994.mp4'); tipik = '60000/1001' },
+            @{ k = (Join-Path $d 'sabit_5994.mp4'); tipik = '-'; izgara = '60000/1001' },
+            @{ k = (Join-Path $kok '09_degisken_kare_hizi.mp4'); tipik = $null }
+          )
+          $satirlar = @(); $hatali = 0
+          foreach ($t in $denemeler) {
+            $ad = Split-Path $t.k -Leaf
+            $cikis = Join-Path $PWD "vfr265-cikti/$([IO.Path]::GetFileNameWithoutExtension($ad))"
+            $log = & ./smoke/ReliosExport.Smoke.exe $t.k $cikis 2>&1 | ForEach-Object { "$_" }
+            $rc = $LASTEXITCODE
+            $tipik = ([string]($log | Where-Object { $_ -like 'TIPIK_KARE_HIZI=*' } | Select-Object -First 1)) -replace '^TIPIK_KARE_HIZI=', ''
+            $x265 = ([string]($log | Where-Object { $_ -like 'X265_KARE_HIZI=*' } | Select-Object -First 1)) -replace '^X265_KARE_HIZI=', ''
+            $esCikti = [string](& python -X utf8 -I tools/kare_izgarasi.py --tipik "$env:FFBIN/ffprobe.exe" $t.k 2>&1 | ForEach-Object { "$_" } | Select-Object -Last 1)
+            $es = $esCikti -replace '^.*: TIPIK_KARE_HIZI=', ''
+            $sorun = @()
+            if ($rc -ne 0) { $sorun += "Smoke kodu $rc" }
+            if ($tipik -cne $es) { $sorun += "tipik kare hızı program $tipik, eş $es" }
+            if ($null -ne $t.tipik -and $tipik -cne $t.tipik) { $sorun += "tipik kare hızı $tipik, beklenen $($t.tipik)" }
+            if ($x265 -cne $tipik) { $sorun += "x265'e verilen $x265, tipik $tipik" }
+            $beklenen = if ($tipik -ne '-') { $tipik } else { $t.izgara }
+            $cikti = Get-ChildItem -LiteralPath $cikis -File -Filter '*_TikTok.mov' -ErrorAction SilentlyContinue | Select-Object -First 1
+            $denetim = ''
+            if (-not $cikti) { $sorun += 'çıktı yok' }
+            else {
+              $denetim = (& python -X utf8 -I tools/vfr_x265_kontrol.py "$env:FFBIN/ffprobe.exe" $t.k $cikti.FullName $beklenen 2>&1 | ForEach-Object { "$_" }) -join ' / '
+              if ($LASTEXITCODE -ne 0) { $sorun += $denetim }
+            }
+            if ($sorun) {
+              $hatali++
+              Write-Host "FARK $ad`n  $($sorun -join "`n  ")"
+              ($log | Select-Object -Last 15) | ForEach-Object { "    $_" }
+              $satirlar += "| $ad | $tipik | $($sorun -join '; ') | FARK |"
+            } else {
+              $satirlar += "| $ad | $tipik | $($denetim -replace '^OK [^:]*: ', '') | OK |"
+            }
+          }
+          "`n===== VFR x265 kare hizi ($($denemeler.Count) kaynak) ====="
+          $tablo = @("| Kaynak | Tipik kare hızı | x265 çıktısı | Sonuç |", "|---|---|---|---|") + $satirlar
+          $tablo | ForEach-Object { $_ }
+          @('', '**VFR x265 kare hızı**', '') + $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if ($hatali) { "`nVFR x265 kare hizi denetiminde sorun var."; exit 1 }
+          "`nVFR x265: x265'e karelerin cogunun kare hizi; kare zamanlari kaynakla ayni."
 
       - name: 0.17.1 ile ayni (sabit kare hizli kaynak; tek is parcacigi, goruntu ve ses paketleri)
         if: always()
@@ -1035,13 +1118,14 @@ jobs:
             @{ ad = 'YouTube varsayilani (CRF 18, en yuksek 34375 kb/s): en cok'; arg = $yt; tur = 'EnCok'; pay = 0.01 },
             @{ ad = '0.23.9 TikTok varsayilani (x264 CRF 24, en yuksek 8000 kb/s), kolay goruntu: en cok'; arg = @('--profil', 'tiktok-0239'); tur = 'EnCok'; pay = 0.01 },
             @{ ad = '0.23.9 TikTok varsayilani, gurultulu 1080p60 (CRF 24 ust siniri asar): en cok, sinira ulasir'; src = $zor; arg = @('--profil', 'tiktok-0239'); tur = 'EnCok'; pay = 0.01; enaz = -0.25 },
-            # 0.24.0 TikTok varsayilani (x265 CRF 24, en yuksek 6000 kb/s, tampon 12000): "en cok" = (6000 + ses) x sure + tampon
-            # x 0,9. Codex: kesin sinir degil (MOV ek yuku, x264'un blok esigi); gercek dosya <= tahmin (+%1) denetlenir; uzun,
-            # hareketli goruntu ve dusuk QpMax da.
-            @{ ad = 'TikTok varsayilani (0.24.0: x265 CRF 24, en yuksek 6000 kb/s), kolay goruntu: en cok'; arg = @(); tur = 'EnCok'; pay = 0.01 },
-            @{ ad = 'TikTok varsayilani (0.24.0), gurultulu 1080p60 (CRF 24 ust siniri asar): en cok, sinira ulasir'; src = $zor; arg = @(); tur = 'EnCok'; pay = 0.01; enaz = -0.25 },
-            @{ ad = 'TikTok varsayilani (0.24.0), uzun hareketli goruntu (60 sn 720p60, kayan desen + gurultu): en cok'; src = $uzun; arg = @(); tur = 'EnCok'; pay = 0.01 },
-            @{ ad = 'TikTok (0.24.0), x265 QpMax 30, gurultulu 1080p60: en cok yine tutuyor mu (ya da tahmin yok)'; src = $zor; arg = @('--ayarla', 'Video.X265.QpMax=30'); tur = 'EnCok'; pay = 0.01; yokOlabilir = $true }
+            # 0.24.0 TikTok varsayilani (x265 CRF 24, en yuksek 6000 kb/s, tampon 12000): "tahmini" = (6000 + ses) x sure; "en cok"
+            # degil (Codex: x265'in VBV'si kesin sinir degil; 4d1ea2f'de QpMax 30 + gurultu: "en cok 9,0 MB", gercek 173,7 MB).
+            # Gercek dosya <= tahmin + baslangic tamponu (12000 x 0,9 kbit = 1 350 000 bayt) + %1; zor goruntude sinira
+            # ulasmali; QpMax 30'da (x265'in 51'inden dusuk) tahmin yok.
+            @{ ad = 'TikTok varsayilani (0.24.0: x265 CRF 24, en yuksek 6000 kb/s), kolay goruntu: tahmini'; arg = @(); tur = 'Yaklasik'; ust = 1350000 },
+            @{ ad = 'TikTok varsayilani (0.24.0), gurultulu 1080p60 (CRF 24 ust siniri asar): tahmini, sinira ulasir'; src = $zor; arg = @(); tur = 'Yaklasik'; ust = 1350000; enaz = -0.25 },
+            @{ ad = 'TikTok varsayilani (0.24.0), uzun hareketli goruntu (60 sn 720p60, kayan desen + gurultu): tahmini'; src = $uzun; arg = @(); tur = 'Yaklasik'; ust = 1350000 },
+            @{ ad = 'TikTok (0.24.0), x265 QpMax 30, gurultulu 1080p60: tahmin yok (x265 bit hizini indiremeyebilir)'; src = $zor; arg = @('--ayarla', 'Video.X265.QpMax=30'); yok = $true }
           )
           $satirlar = @(); $hatali = 0; $i = 0
           foreach ($d in $durumlar) {
@@ -1055,7 +1139,8 @@ jobs:
             Write-Host "::endgroup::"
             $t = ($log | Where-Object { $_ -match '^TAHMIN_BAYT=(\d+) TAHMIN_TUR=(\w+)' } | Select-Object -First 1)
             $sonuc = 'OK'; $ozet = ''
-            if ($rc -eq 0 -and -not $t -and $d.yokOlabilir) { $ozet = 'tahmin yok (program "en cok" yazmadi: QpMax VBV''yi asabilir)' }
+            if ($rc -eq 0 -and -not $t -and $d.yok) { $ozet = 'tahmin yok (QpMax x265''in 51''inden dusuk: VBV''yi asabilir)' }
+            elseif ($d.yok) { $sonuc = "FARK (kod $rc, tahmin olmamali: $t)" }
             elseif ($rc -ne 0 -or -not $t) { $sonuc = "HATA (kod $rc, tahmin: $t)" }
             else {
               $null = $t -match '^TAHMIN_BAYT=(\d+) TAHMIN_TUR=(\w+)'
@@ -1066,8 +1151,9 @@ jobs:
               $ozet = "tahmin {0:N0} bayt ({1}) · gercek {2:N0} bayt · fark {3:+0.0;-0.0}%" -f $tahmin, $tur, $gercek, ($oran * 100)
               if ($tur -ne $d.tur) { $sonuc = 'FARK'; $ozet += " · beklenen tur $($d.tur)" }
               elseif ($d.tur -eq 'EnCok' -and $oran -gt $d.pay) { $sonuc = 'FARK'; $ozet += ' · gercek tahminden buyuk' }
+              elseif ($d.ust -and $gercek -gt $tahmin * 1.01 + $d.ust) { $sonuc = 'FARK'; $ozet += " · gercek tahmin + tampondan ($($d.ust) bayt) buyuk" }
               elseif ($d.enaz -and $oran -lt $d.enaz) { $sonuc = 'FARK'; $ozet += " · ust sinira ulasilmadi (en az %$($d.enaz * 100))" }
-              elseif ($d.tur -eq 'Yaklasik' -and [math]::Abs($oran) -gt $d.pay) { $sonuc = 'FARK'; $ozet += " · pay %$($d.pay * 100)" }
+              elseif ($d.tur -eq 'Yaklasik' -and -not $d.ust -and [math]::Abs($oran) -gt $d.pay) { $sonuc = 'FARK'; $ozet += " · pay %$($d.pay * 100)" }
             }
             if ($sonuc -ne 'OK') { $hatali++ }
             $satirlar += "| $i | $($d.ad) | $ozet | $sonuc |"
