@@ -186,7 +186,7 @@ Baktığım ama hata bulmadığım yerler: `ProfilYedegi.cs`, `Mp4Sunumu.cs`, `H
 **CI durumu (863700e)**
 
 - app-build 48717017005: yeşil. Günlükte birim kontrol 1440 / 0, uçtan uca 142 / 0, arayüz taraması 2084 / 0; kararlilik238, h264_kare_zamanlari ve kararlilik237 adımları geçti [CI].
-- ffmpeg-dogrula 48717079864: 08:30'da sürüyordu. 11–21. adımlar yeşil (Birim kontrol, Tum deneme videolari, Kaynak zamani, 0.17.1 ile ayni, Diger ayarlar, ses adımları, iki kopya, HDR → SDR, Tahmini boyut); 22–23 (Onerilen ayarlar, x264 seviye) bitmemişti [CI].
+- ffmpeg-dogrula 48717079864: yeşil (08:35'te bitti). Bütün adımlar geçti: Birim kontrol, Tum deneme videolari, Kaynak zamani, 0.17.1 ile ayni, Diger ayarlar, ses adımları, iki kopya, HDR → SDR, Tahmini boyut, Onerilen ayarlar, x264 seviye [CI, adım durumları; adım günlüklerini satır satır okumadım].
 - kombinasyon bu dalda hiç çalışmamış [CI, koşu listesi].
 - 1dbb716: app-build 48720485097 kırmızı, ama program yüzünden değil: `kararlilik238` çıktısının yüklenmesi ENOTFOUND verdi, ardından gelen regresyon adımları atlandı (bkz. 4.4-i). Birim kontrol 1440 / 0 ve arayüz taraması 2084 / 0 yine geçti. `ffmpeg-sakla` 48720483719 (hevc işi) yeşil [CI].
 - Mesajdaki "app-build 97a3870 yeşil" doğru (48714587417) [CI].
@@ -294,5 +294,5 @@ Hepsi [K]: farkı (b89ea9f → 863700e) okuyarak; çalıştırmadım.
 
 - FFmpeg 9.0.3 kaynağı okunmadı; 9.0.3 ile ölçüm yok.
 - Program derlenmedi; NVENC ve `hevc.exe` yolu denenmedi.
-- ffmpeg-dogrula 48717079864'ün son iki adımı (Onerilen ayarlar, x264 seviye) ve kombinasyon sonucu bu not yazılırken yoktu.
+- kombinasyon bu dalda çalışmadığı için sonucu yok.
 - `kararlilik237.py`, `ProfilYedegi.cs` ve arayüz dosyalarının farkı satır satır okunmadı.
