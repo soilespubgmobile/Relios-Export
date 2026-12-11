@@ -312,8 +312,9 @@ internal static class UctanUca
             ttSatir?.Status?.Contains("-14,0 LUFS", StringComparison.Ordinal) == true);
         var ttCikti = await Incele(ttSatir?.OutputPath);
         Esit("TikTok: video (HEVC Main, 8 bit 4:2:0)", "hevc Main yuv420p", $"{ttCikti?.VideoCodec} {ttCikti?.VideoProfil} {ttCikti?.PikselBicimi}");
-        Kontrol("TikTok: HEVC seviyesi x265'in (720p, en çok 6000 / 12000: Main tier en çok 4.1)", "93 / 120 / 123", ttCikti?.VideoSeviye,
-            ttCikti?.VideoSeviye is 93 or 120 or 123);
+        // x265 seviyeyi kendisi seçer (level.cpp): 720p30, en yüksek 6000 kb/s → Main 3.1 (general_level_idc 93; yerelde
+        // x265 3.5 ile denendi; 1080p60 → 4.1, 1080×1920 29,97 → 4.0).
+        Esit("TikTok: HEVC seviyesi x265'in (720p30, en yüksek 6000 kb/s → Main 3.1)", 93, ttCikti?.VideoSeviye);
         Esit("TikTok: ses (FDK AAC, 48 kHz, stereo)", "aac 48000 2",
             ttCikti?.SesAkislari is [var t1] ? $"{t1.Codec} {t1.OrnekHizi} {t1.Kanal}" : "ses izi sayısı " + ttCikti?.SesAkislari.Count);
         Kontrol("TikTok: süre (12 sn)", "12 ± 0,2", ttCikti?.DurationSeconds, ttCikti is { } tc && Math.Abs(tc.DurationSeconds - 12) <= 0.2);

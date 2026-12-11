@@ -7,11 +7,16 @@ Anahtarlar (sayilarda "±tolerans" eklenebilir; yuzde icin "±5%"):
   kap=mp4|mov            kap bicimi
   boyut=GxY              goruntu boyutu
   fps=N/D                kare hizi (r_frame_rate)
-  vcodec=h264            video codec
-  profil=High|Main       H.264 profili
-  seviye=5.1             H.264 seviyesi
+  vcodec=h264|hevc       video codec
+  etiket=hvc1            video izinin kap etiketi (codec_tag_string)
+  pix=yuv420p            piksel bicimi
+  profil=High|Main       H.264 / HEVC profili
+  seviye=5.1             H.264 seviyesi (HEVC'de general_level_idc / 30: 123 -> 4.1)
+  seviye_en_cok=4.1      seviye en cok bu (H.264 / HEVC; HEVC'de 8.5 gibi gecersiz seviye de FARK)
   vbit=4000000±20%       video bit hizi (bit/s)
   x264:anahtar=deger     x264'un dosyaya yazdigi ayar satirindaki deger (or. x264:rc=2pass)
+  x265:anahtar=deger     x265'in dosyaya yazdigi ayar satirindaki (SEI) deger; degersiz bayraklar 1, "no-" ile
+                         baslayanlar 0 (or. x265:limit-sao=1, x265:open-gop=0, x265:crf=24.0)
   ses=yok                ses akisi olmamali
   acodec=aac|pcm_s24le   ses codec
   aprofil=LC|HE-AAC      AAC profili
@@ -62,6 +67,37 @@ v = next((s for s in streams if s["codec_type"] == "video"), {})
 a = next((s for s in streams if s["codec_type"] == "audio"), None)
 fmt = d.get("format", {})
 x264 = None
+x265 = None
+
+
+def seviye_metni(lv):
+    """H.264: 51 -> 5.1; HEVC (general_level_idc = 30 x seviye): 123 -> 4.1, 120 -> 4.0, 93 -> 3.1."""
+    if not isinstance(lv, int) or lv <= 0:
+        return str(lv)
+    if v.get("codec_name") == "hevc":
+        return f"{lv // 30}.{(lv % 30) // 3}"
+    return f"{lv // 10}.{lv % 10}"
+
+
+def x265_secenekleri():
+    """x265'in ayar satiri (SEI, 'x265 (build ...) ... options: ...'): anahtar -> deger; bayraklar 1 / 0."""
+    raw = open(cikti, "rb").read()
+    i = raw.find(b"x265 (build")
+    if i < 0:
+        return {}
+    sei = re.match(rb"[\x20-\x7e]+", raw[i:i + 16000]).group(0).decode()
+    if "options: " not in sei:
+        return {}
+    sec = {}
+    for kv in sei.split("options: ", 1)[1].split(" "):
+        if "=" in kv:
+            a_, b_ = kv.split("=", 1)
+            sec[a_] = b_
+        elif kv.startswith("no-"):
+            sec[kv[3:]] = "0"
+        elif kv:
+            sec[kv] = "1"
+    return sec
 
 for istek in istekler:
     anahtar, deger = istek.split("=", 1)
@@ -79,9 +115,19 @@ for istek in istekler:
     elif anahtar == "profil":
         chk("Video profili", deger, v.get("profile"), v.get("profile") == deger)
     elif anahtar == "seviye":
-        lv = v.get("level")
-        got = f"{lv // 10}.{lv % 10}" if isinstance(lv, int) and lv > 0 else str(lv)
+        got = seviye_metni(v.get("level"))
         chk("Video seviyesi", deger, got, got == deger)
+    elif anahtar == "seviye_en_cok":
+        got = seviye_metni(v.get("level"))
+        try:
+            ok = 1.0 <= float(got) <= float(deger) and (v.get("codec_name") != "hevc" or float(got) <= 6.2)
+        except ValueError:
+            ok = False
+        chk("Video seviyesi (en çok)", f"<= {deger}", got, ok)
+    elif anahtar == "etiket":
+        chk("Video kap etiketi", deger, v.get("codec_tag_string"), v.get("codec_tag_string") == deger)
+    elif anahtar == "pix":
+        chk("Piksel biçimi", deger, v.get("pix_fmt"), v.get("pix_fmt") == deger)
     elif anahtar == "vbit":
         hedef, t = tolerans(deger)
         got = fnum(v.get("bit_rate"))
@@ -99,6 +145,11 @@ for istek in istekler:
                 x264 = dict(kv.split("=", 1) for kv in sei.split("options: ", 1)[1].split(" ") if "=" in kv)
         k = anahtar[5:]
         chk(f"x264 {k}", deger, x264.get(k, "(yok)"), x264.get(k) == deger)
+    elif anahtar.startswith("x265:"):
+        if x265 is None:
+            x265 = x265_secenekleri()
+        k = anahtar[5:]
+        chk(f"x265 {k}", deger, x265.get(k, "(yok)"), x265.get(k) == deger)
     elif anahtar == "ses":
         chk("Ses akışı", deger, "var" if a else "yok", (a is not None) == (deger == "var"))
     elif anahtar == "acodec":

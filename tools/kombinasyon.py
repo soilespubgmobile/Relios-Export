@@ -425,9 +425,12 @@ def uret(arg):
                                      'Video.X264.IleriBakis=null', 'Video.X264.BitHizi=3000'] + ayarla_listesi(alanlar, t)))
     print(f'capraz: {len(testler)} deneme, {toplam} değer çifti')
 
+    # 0.24.0: TikTok varsayılanı x265 (hevc.exe; doğrulayıcının HEVC dalı, --kodlayici-kontrol ile x265 seçenekleri);
+    # 0.23.9'un TikTok'u (x264, "TikTok x264 (önceki)") de her kaynakta.
     for k in manifest:
-        for profil in ('tiktok', 'instagram', 'youtube', 'tiktok-916'):
-            durumlar.append(dict(ad=f'varsayilan_{profil}_{k["ad"]}', grup='varsayilan', kaynak=k['ad'], profil=profil, ayarla=[]))
+        for profil in ('tiktok', 'tiktok-0239', 'instagram', 'youtube', 'tiktok-916'):
+            durumlar.append(dict(ad=f'varsayilan_{profil}_{k["ad"]}', grup='varsayilan', kaynak=k['ad'], profil=profil, ayarla=[],
+                                 kodlayici=profil == 'tiktok'))
 
     testler, toplam, ulasilamaz, alanlar = pairwise(NVENC, lambda t: True, 4, {'kaynak': video_k})
     for i, t in enumerate(testler):
@@ -564,16 +567,16 @@ KENAR = [
     ('s01', 'tiktok', H + ['Ses.Gecikme=60000'], 'Gecikme +60 sn: ses izi sessiz, dosya 3 sn'),
     ('s01', 'tiktok', H + ['Ses.Gecikme=250', 'Ses.Kodlayici=Wav'], 'Gecikme +250 ms, WAV: dosya 3 sn (eskiden 3,25)'),
     ('s43', 'tiktok', H + ['Ses.Gecikme=-500'], 'Uzun ses (4,5 sn) + gecikme -500 ms'),
-    ('v01', 'tiktok', ['Video.X264.OnAyar=ultrafast', 'Video.X264.Profil=main', 'Video.X264.Mod=SabitQp', 'Video.X264.Qp=0'], 'x264 Main + QP 0: kayıpsız yok, QP 1, dosya Main'),
-    ('v01', 'tiktok', ['Video.X264.OnAyar=ultrafast', 'Video.X264.Profil=', 'Video.X264.Mod=Crf', 'Video.X264.Crf=0'], 'x264 profil otomatik + CRF 0: kayıpsız (High 4:4:4 Predictive)'),
-    ('v01', 'tiktok', ['Video.X264.OnAyar=medium', 'Video.X264.Profil=baseline', 'Video.X264.BKare=3', 'Video.X264.Dct8x8=true',
+    ('v01', 'tiktok-0239', ['Video.X264.OnAyar=ultrafast', 'Video.X264.Profil=main', 'Video.X264.Mod=SabitQp', 'Video.X264.Qp=0'], 'x264 Main + QP 0: kayıpsız yok, QP 1, dosya Main'),
+    ('v01', 'tiktok-0239', ['Video.X264.OnAyar=ultrafast', 'Video.X264.Profil=', 'Video.X264.Mod=Crf', 'Video.X264.Crf=0'], 'x264 profil otomatik + CRF 0: kayıpsız (High 4:4:4 Predictive)'),
+    ('v01', 'tiktok-0239', ['Video.X264.OnAyar=medium', 'Video.X264.Profil=baseline', 'Video.X264.BKare=3', 'Video.X264.Dct8x8=true',
                        'Video.X264.AgirlikliP=2', 'Video.X264.Cqm=jvt', 'Video.X264.Gecmeli=true'], 'x264 Baseline + B-kare, 8x8, ağırlıklı P, matris, geçmeli: dosya Baseline'),
-    ('v01', 'tiktok', ['Video.X264.OnAyar=medium', 'Video.X264.Profil=main', 'Video.X264.Dct8x8=true', 'Video.X264.Cqm=jvt'], 'x264 Main + 8x8 DCT + matris: dosya Main'),
-    ('v01', 'tiktok', ['Video.X264.OnAyar=ultrafast', 'Video.X264.Profil=high10', 'Video.X264.Mod=SabitQp', 'Video.X264.Qp=0'], 'x264 High 10 + QP 0: QP 1, dosya High 10'),
-    ('v01', 'tiktok', ['Video.X264.OnAyar=ultrafast', 'Video.X264.Profil=high422', 'Video.X264.Mod=Crf', 'Video.X264.Crf=0.5'], 'x264 High 4:2:2 + CRF 0,5: CRF 1, dosya High 4:2:2'),
-    ('v12', 'tiktok', ['Video.X264.OnAyar=ultrafast', 'Video.BoyutSecimi=ozel', 'Video.Genislik=8192', 'Video.Yukseklik=8192'], 'Tek kare 8192x8192'),
-    ('v06', 'tiktok', ['Video.X264.OnAyar=ultrafast', 'Video.BoyutSecimi=ozel', 'Video.Genislik=16', 'Video.Yukseklik=16', 'Video.Oran=KenarEkle'], 'Tek sayılı kaynak 16x16 siyah kenar'),
-    ('v06', 'tiktok', ['Video.X264.OnAyar=ultrafast', 'Video.BoyutSecimi=ozel', 'Video.Genislik=8192', 'Video.Yukseklik=16', 'Video.Oran=OrtadanKirp'], '8192x16 ortadan kırp'),
+    ('v01', 'tiktok-0239', ['Video.X264.OnAyar=medium', 'Video.X264.Profil=main', 'Video.X264.Dct8x8=true', 'Video.X264.Cqm=jvt'], 'x264 Main + 8x8 DCT + matris: dosya Main'),
+    ('v01', 'tiktok-0239', ['Video.X264.OnAyar=ultrafast', 'Video.X264.Profil=high10', 'Video.X264.Mod=SabitQp', 'Video.X264.Qp=0'], 'x264 High 10 + QP 0: QP 1, dosya High 10'),
+    ('v01', 'tiktok-0239', ['Video.X264.OnAyar=ultrafast', 'Video.X264.Profil=high422', 'Video.X264.Mod=Crf', 'Video.X264.Crf=0.5'], 'x264 High 4:2:2 + CRF 0,5: CRF 1, dosya High 4:2:2'),
+    ('v12', 'tiktok-0239', ['Video.X264.OnAyar=ultrafast', 'Video.BoyutSecimi=ozel', 'Video.Genislik=8192', 'Video.Yukseklik=8192'], 'Tek kare 8192x8192'),
+    ('v06', 'tiktok-0239', ['Video.X264.OnAyar=ultrafast', 'Video.BoyutSecimi=ozel', 'Video.Genislik=16', 'Video.Yukseklik=16', 'Video.Oran=KenarEkle'], 'Tek sayılı kaynak 16x16 siyah kenar'),
+    ('v06', 'tiktok-0239', ['Video.X264.OnAyar=ultrafast', 'Video.BoyutSecimi=ozel', 'Video.Genislik=8192', 'Video.Yukseklik=16', 'Video.Oran=OrtadanKirp'], '8192x16 ortadan kırp'),
     ('s49', 'youtube', H + ['Ses.EsitlemeHedef=-40', 'Ses.EsitlemeYonu=IkiYon'], 'Hazır yüksek ses, hedef -40, iki yön: kısılır'),
     ('s03', 'youtube', H + ['Ses.EsitlemeHedef=-5'], 'Kısık ses, hedef -5: sınırlayıcı, tepe -1 dBTP'),
     ('s40', 'youtube', H, 'İki ses izi + eşitleme: kayıpsız iz'),
@@ -693,6 +696,8 @@ def deneme_calistir(d, arg, manifest, kaynak_bilgi, ff):
         komut += ['--ayarla', a]
     if d.get('komut'):
         komut.append('--sadece-komut')
+    if d.get('kodlayici'):
+        komut.append('--kodlayici-kontrol')
     sonuc = dict(ad=d['ad'], grup=d['grup'], kaynak=d['kaynak'], profil=d['profil'], ayarla=d['ayarla'], farklar=[], tamam=False)
     try:
         r = subprocess.run(komut, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=arg.zaman)
@@ -897,6 +902,104 @@ def x264_secenekleri(dosya):
     return dict(x.split('=', 1) for x in sei.split('options: ', 1)[1].split(' ') if '=' in x)
 
 
+def x265_secenekleri(dosya):
+    """x265'in dosyaya yazdığı ayar satırı (SEI, 'x265 (build …) … options: …'): anahtar → değer; değersiz bayraklar '1',
+    'no-' ile başlayanlar '0' (limit-sao → 1, no-open-gop → open-gop 0)."""
+    with open(dosya, 'rb') as f:
+        veri = f.read()
+    i = veri.find(b'x265 (build')
+    if i < 0:
+        return None
+    sei = re.match(rb'[\x20-\x7e]+', veri[i:i + 16000]).group(0).decode()
+    if 'options: ' not in sei:
+        return None
+    sec = {}
+    for x in sei.split('options: ', 1)[1].split(' '):
+        if '=' in x:
+            a, b = x.split('=', 1)
+            sec[a] = b
+        elif x.startswith('no-'):
+            sec[x[3:]] = '0'
+        elif x:
+            sec[x] = '1'
+    return sec
+
+
+# x265 level.cpp'deki seviye tablosu (Main tier): (general_level_idc, en çok örnek, en çok örnek / sn, en yüksek bit hızı kb/s,
+# CPB kbit; 3.1'e kadar yüksek katman yok: x265 orada tamponu denetlemez).
+X265_SEVIYELERI = [(30, 36864, 552960, 128, None), (60, 122880, 3686400, 1500, None), (63, 245760, 7372800, 3000, None),
+                   (90, 552960, 16588800, 6000, None), (93, 983040, 33177600, 10000, None), (120, 2228224, 66846720, 12000, 12000),
+                   (123, 2228224, 133693440, 20000, 20000), (150, 8912896, 267386880, 25000, 25000),
+                   (153, 8912896, 534773760, 40000, 40000), (156, 8912896, 1069547520, 60000, 60000),
+                   (180, 35651584, 1069547520, 60000, 60000), (183, 35651584, 2139095040, 120000, 120000),
+                   (186, 35651584, 4278190080, 240000, 240000)]
+
+
+def hevc_beklenen_seviye(w, h, fps, en_yuksek, tampon):
+    """x265'in kendisinin seçeceği seviye (level.cpp determineLevel; Main tier, slow'un DPB'si 5 her seviyeye sığar)."""
+    ls = w * h
+    sps = int(ls * fps)
+    for idc, ps, sr, br, cpb in X265_SEVIYELERI:
+        if ls > ps or sps > sr or w > math.sqrt(ps * 8) or h > math.sqrt(ps * 8):
+            continue
+        if en_yuksek and en_yuksek > br:
+            continue
+        if cpb is not None and tampon and tampon > cpb:
+            continue
+        return idc
+    return None
+
+
+def hevc_dogrula(dosya, o, gunluk):
+    """0.24.0: x265 çıktısı programın HEVC komutuyla (Smoke --kodlayici-kontrol: KODLAYICI_JSON) tutarlı mı (x265'in yazdığı
+    ayar satırı: CRF, VBV, anahtar kare, -x265-params), seviye x265'in kendi kuralıyla aynı mı (kare hızını doğru görmüş mü)."""
+    f = []
+    sec = x265_secenekleri(dosya)
+    if sec is None:
+        return ['x265 bilgi notu (SEI) yok']
+    komut = next((json.loads(x[len('KODLAYICI_JSON='):]) for x in gunluk if x.startswith('KODLAYICI_JSON=')), None)
+    if not komut:
+        return ['KODLAYICI_JSON satırı yok (x265 seçenekleri karşılaştırılamadı)']
+
+    def secenek(ad):
+        return next((b for a, b in reversed(list(zip(komut, komut[1:]))) if a == ad), None)
+
+    crf = secenek('-crf')
+    if crf is not None and abs(float(sec.get('crf', 'nan')) - float(crf)) > 1e-6:
+        f.append(f'x265 crf={sec.get("crf")} (komutta {crf})')
+    en_yuksek = secenek('-maxrate')
+    tampon = secenek('-bufsize')
+    en_yuksek = int(en_yuksek.rstrip('k')) if en_yuksek else None
+    tampon = int(tampon.rstrip('k')) if tampon else None
+    if en_yuksek and sec.get('vbv-maxrate') != str(en_yuksek):
+        f.append(f'x265 vbv-maxrate={sec.get("vbv-maxrate")} (komutta {en_yuksek})')
+    if tampon and sec.get('vbv-bufsize') != str(tampon):
+        f.append(f'x265 vbv-bufsize={sec.get("vbv-bufsize")} (komutta {tampon})')
+    g = secenek('-g')
+    if g and sec.get('keyint') != g:
+        f.append(f'x265 keyint={sec.get("keyint")} (komutta {g})')
+    for kv in (secenek('-x265-params') or '').split(':'):
+        if '=' not in kv:
+            continue
+        a, b = kv.split('=', 1)
+        gercek = sec.get(a)
+        ayni = gercek == b or (gercek is not None and kesir(gercek) is not None and kesir(b) is not None
+                                and abs(kesir(gercek) - kesir(b)) < 1e-6)
+        if not ayni:
+            f.append(f'x265 {a}={gercek} (komutta {b})')
+    # Seviye: x265 kare hızını SEI'deki fps'ten alır (VFR'de çıktının ortalamasından farklı olabilir: v05_vfr'de 60/1 / 48/1,
+    # Codex). Çıktının kare hızına göre akla yatkın olmalı (yanlış zaman birimiyle 1000 / 90000 fps → seviye 8.5 / 6.2).
+    fps = kesir(sec.get('fps', ''))
+    o_fps = kesir(o.get('avg_frame_rate')) or kesir(o.get('r_frame_rate'))
+    if not fps or (o_fps and not (o_fps / 2.5 <= fps <= o_fps * 2.5)):
+        f.append(f'x265 kare hızı {sec.get("fps")} (çıktı {o.get("avg_frame_rate")})')
+    elif not any(t in sec for t in ('level-idc',)) or sec.get('level-idc') in ('0', '0.0'):
+        bek = hevc_beklenen_seviye(int(o['width']), int(o['height']), fps, en_yuksek, tampon)
+        if bek is None or int(o.get('level') or 0) != bek:
+            f.append(f'HEVC seviyesi {o.get("level")} (x265 kuralıyla beklenen {bek}; fps {sec.get("fps")})')
+    return f
+
+
 def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
     farklar = []
     hata = [x for x in gunluk if x.startswith('HATA: ')]
@@ -937,7 +1040,8 @@ def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
         farklar.append(f'{len(vs)} görüntü izi')
         return farklar, ''
     o = vs[0]
-    if o.get('codec_name') != 'h264':
+    hevc = v['Kodlayici'] == 'X265'
+    if o.get('codec_name') != ('hevc' if hevc else 'h264'):
         farklar.append(f'görüntü {o.get("codec_name")}')
     sv = svs[0]
     rot = 0
@@ -965,11 +1069,17 @@ def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
     if (o.get('sample_aspect_ratio') or '1:1') not in ('1:1', '0:1', 'N/A'):
         farklar.append(f'SAR {o.get("sample_aspect_ratio")}')
     x = v['X264']
-    profil = x['Profil']
-    if profil == 'kaynak':
-        sp = (sv.get('profile') or '')
-        profil = 'main' if sv.get('codec_name') != 'h264' or not sp else 'baseline' if 'Baseline' in sp else 'high' if 'High' in sp else 'main'
-    pf_bek = {'high10': 'yuv420p10le', 'high422': 'yuv422p', 'high444': 'yuv444p'}.get(profil, 'yuv420p')
+    if hevc:
+        # 0.24.0: TikTok varsayılanı x265 (hevc.exe, NUT borusu): HEVC Main / Main 10, hvc1.
+        on_bit = bool(v['X265'].get('OnBit'))
+        profil = 'Main 10' if on_bit else 'Main'
+        pf_bek = 'yuv420p10le' if on_bit else 'yuv420p'
+    else:
+        profil = x['Profil']
+        if profil == 'kaynak':
+            sp = (sv.get('profile') or '')
+            profil = 'main' if sv.get('codec_name') != 'h264' or not sp else 'baseline' if 'Baseline' in sp else 'high' if 'High' in sp else 'main'
+        pf_bek = {'high10': 'yuv420p10le', 'high422': 'yuv422p', 'high444': 'yuv444p'}.get(profil, 'yuv420p')
     if o.get('pix_fmt') != pf_bek:
         farklar.append(f'piksel biçimi {o.get("pix_fmt")} (beklenen {pf_bek})')
     for alan, bek in (('color_range', 'tv'), ('color_space', 'bt709'), ('color_primaries', 'bt709'), ('color_transfer', 'bt709')):
@@ -977,26 +1087,32 @@ def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
             farklar.append(f'{alan} {o.get(alan)}')
     if (o.get('tags') or {}).get('language') != 'eng':
         farklar.append(f'görüntü dili {(o.get("tags") or {}).get("language")}')
-    kayipsiz = (x['Mod'] == 'SabitQp' and x['Qp'] <= 0 and profil in ('', 'high444')) or \
-               (x['Mod'] == 'Crf' and x['Crf'] < 1 and profil in ('', 'high444'))
-    izin = {
-        'baseline': {'Constrained Baseline', 'Baseline'},
-        'main': {'Constrained Baseline', 'Main'},
-        'high': {'Constrained Baseline', 'Main', 'High'},
-        'high10': {'High 10', 'High 10 Intra'},
-        'high422': {'High 4:2:2', 'High 4:2:2 Intra'},
-        'high444': {'High 4:4:4 Predictive', 'High 4:4:4 Intra'},
-        '': {'Constrained Baseline', 'Main', 'High', 'High 4:4:4 Predictive'},
-    }[profil]
-    ek = x.get('EkParametreler') or ''
-    if kayipsiz:
-        izin = {'High 4:4:4 Predictive', 'High 4:4:4 Intra'}
-    if o.get('profile') not in izin and not ek:
-        farklar.append(f'profil {o.get("profile")} (seçilen {profil or "otomatik"}: {sorted(izin)})')
-    if x['Seviye'] not in ('kaynak', '') and not ek:
-        bek_sev = int(round(float(x['Seviye']) * 10))
-        if int(o.get('level', -1)) != bek_sev:
-            farklar.append(f'seviye {o.get("level")} (seçilen {x["Seviye"]})')
+    if hevc:
+        if v['X265'].get('Mod') != 'Kayipsiz' and o.get('profile') != profil:
+            farklar.append(f'profil {o.get("profile")} (beklenen {profil})')
+        if o.get('codec_tag_string') != 'hvc1':
+            farklar.append(f'HEVC kap etiketi {o.get("codec_tag_string")} (beklenen hvc1)')
+    else:
+        kayipsiz = (x['Mod'] == 'SabitQp' and x['Qp'] <= 0 and profil in ('', 'high444')) or \
+                   (x['Mod'] == 'Crf' and x['Crf'] < 1 and profil in ('', 'high444'))
+        izin = {
+            'baseline': {'Constrained Baseline', 'Baseline'},
+            'main': {'Constrained Baseline', 'Main'},
+            'high': {'Constrained Baseline', 'Main', 'High'},
+            'high10': {'High 10', 'High 10 Intra'},
+            'high422': {'High 4:2:2', 'High 4:2:2 Intra'},
+            'high444': {'High 4:4:4 Predictive', 'High 4:4:4 Intra'},
+            '': {'Constrained Baseline', 'Main', 'High', 'High 4:4:4 Predictive'},
+        }[profil]
+        ek = x.get('EkParametreler') or ''
+        if kayipsiz:
+            izin = {'High 4:4:4 Predictive', 'High 4:4:4 Intra'}
+        if o.get('profile') not in izin and not ek:
+            farklar.append(f'profil {o.get("profile")} (seçilen {profil or "otomatik"}: {sorted(izin)})')
+        if x['Seviye'] not in ('kaynak', '') and not ek:
+            bek_sev = int(round(float(x['Seviye']) * 10))
+            if int(o.get('level', -1)) != bek_sev:
+                farklar.append(f'seviye {o.get("level")} (seçilen {x["Seviye"]})')
     # kare hızı ve süre
     s_fps = kesir(sv.get('avg_frame_rate')) or kesir(sv.get('r_frame_rate'))
     o_fps = kesir(o.get('avg_frame_rate'))
@@ -1010,11 +1126,14 @@ def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
     tolerans = 2.5 / (o_fps or 25) + 0.06
     if sure_v and abs(o_sure - sure_v) > tolerans:
         farklar.append(f'görüntü süresi {o_sure:.3f} (kaynak {sure_v:.3f})')
-    sec = x264_secenekleri(dosya)
-    if sec is None:
-        farklar.append('x264 bilgi notu (SEI) yok')
+    if hevc:
+        farklar += hevc_dogrula(dosya, o, gunluk)
     else:
-        farklar += x264_dogrula(sec, x, ayar['AnahtarKare'], o_fps or s_fps or 30, profil, gunluk)
+        sec = x264_secenekleri(dosya)
+        if sec is None:
+            farklar.append('x264 bilgi notu (SEI) yok')
+        else:
+            farklar += x264_dogrula(sec, x, ayar['AnahtarKare'], o_fps or s_fps or 30, profil, gunluk)
 
     # ----------------------------------------------------------------------------------------- ses
     farklar += ses_dogrula(gunluk, ayar, secilen, harici, src, bilgi, dosya, ff, sure_v, os.path.join(arg.kaynak, k['dosya']))

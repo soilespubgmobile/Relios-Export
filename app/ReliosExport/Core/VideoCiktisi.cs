@@ -167,6 +167,10 @@ internal static class VideoCiktisi
         string[] komut = ["-hide_banner", "-nostdin", "-loglevel", "error", "-i", input, "-map", "0:V:0", "-an",
             "-vf", string.Join(',', ArgsBuilder.VideoFiltreleri(a, m)), "-c:v", "rawvideo", "-threads:v", "1",
             .. zaman, "-f", "nut", "pipe:1"];
+        // Tanı için (yalnızca deneme aracı yazar; uygulamada boş, davranışı değiştirmez): borunun ilk aşaması (süzgeç
+        // zinciri: HDR dönüşümü, ölçekleme, kare zamanları) ve HEVC motorunun komutu. H.264'teki KODLAMA_KOMUTU satırının eşi.
+        Exporter.DenemeIzi?.Invoke("KODLAMA_KOMUTU=" + ArgsBuilder.KomutMetni(komut));
+        Exporter.DenemeIzi?.Invoke("HEVC_KOMUTU=" + ArgsBuilder.KomutMetni(args));
         await HevcBorusundaKodla(komut, args, motor, m.DurationSeconds, Exporter.ToplamKare(m, a), progress, ct);
     }
 

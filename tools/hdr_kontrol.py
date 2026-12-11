@@ -58,23 +58,33 @@ def yan_bilgiler(s):
     return [d.get("side_data_type", "") for d in (s.get("side_data_list") or [])]
 
 
-# H.264 SEI mesajlarinin HDR turleri (ITU-T H.264 D.1): bitstream'in kendisinden okunur (cozucunun bunu kareye mi akisa mi
-# koydugundan bagimsiz; FFmpeg 9.0'da kare yan bilgisinde gorunmuyor).
+# H.264 / HEVC SEI mesajlarinin HDR turleri (ITU-T H.264 D.1, H.265 D.2; numaralar ayni): bitstream'in kendisinden okunur
+# (cozucunun bunu kareye mi akisa mi koydugundan bagimsiz; FFmpeg 9.0'da kare yan bilgisinde gorunmuyor).
 HDR_SEI = {137: "mastering display (137)", 144: "content light level (144)", 148: "ambient viewing (148)"}
 
 
-def sei_turleri(yol):
-    """H.264 akisindaki SEI mesajlarinin turleri (butun kareler)."""
-    r = run(["ffmpeg", "-v", "error", "-nostdin", "-i", yol, "-map", "0:v:0", "-c:v", "copy", "-bsf:v", "h264_mp4toannexb",
-             "-f", "h264", "-"], metin=False)
+def sei_turleri(yol, kodek="h264"):
+    """H.264 ya da HEVC (0.24.0: TikTok varsayilani x265) akisindaki SEI mesajlarinin turleri (butun kareler). HEVC'de NAL
+    basligi 2 bayt, SEI NAL turleri 39 (onek) ve 40 (sonek)."""
+    hevc = kodek == "hevc"
+    r = run(["ffmpeg", "-v", "error", "-nostdin", "-i", yol, "-map", "0:v:0", "-c:v", "copy", "-bsf:v",
+             "hevc_mp4toannexb" if hevc else "h264_mp4toannexb", "-f", "hevc" if hevc else "h264", "-"], metin=False)
     veri = r.stdout if r.returncode == 0 else b""
     turler = set()
     bas = [m.end() for m in re.finditer(b"\x00\x00\x01", veri)]
     for k, b in enumerate(bas):
         e = bas[k + 1] - 3 if k + 1 < len(bas) else len(veri)
-        if b >= len(veri) or veri[b] & 0x1F != 6:
+        if b >= len(veri):
             continue
-        rbsp = re.sub(b"\x00\x00\x03", b"\x00\x00", veri[b + 1:e])
+        if hevc:
+            if (veri[b] >> 1) & 0x3F not in (39, 40):
+                continue
+            ilk = b + 2
+        else:
+            if veri[b] & 0x1F != 6:
+                continue
+            ilk = b + 1
+        rbsp = re.sub(b"\x00\x00\x03", b"\x00\x00", veri[ilk:e])
         p = 0
         while p < len(rbsp) and rbsp[p] != 0x80:
             tur = 0
@@ -250,6 +260,8 @@ def main():
     renk = sec.get("--renk", "hassas")
     kirp = sec.get("--kirp", "0") == "1"
     ayni_hiz = sec.get("--kare-hizi-ayni", "1") == "1"
+    # 0.24.0: TikTok varsayilani x265 (HEVC). Varsayilan h264.
+    kodek = sec.get("--kodek", "h264")
     hdr = aktarim != "sdr"
     log = gunluk_oku(gunluk)
 
@@ -286,11 +298,11 @@ def main():
         return bitir()
     etiket = "/".join(str(vs.get(k)) for k in ("color_primaries", "color_transfer", "color_space", "color_range"))
     chk("Çıktı etiketleri", "bt709/bt709/bt709/tv", etiket, etiket == "bt709/bt709/bt709/tv")
-    chk("Çıktı H.264", "h264", vs.get("codec_name"), vs.get("codec_name") == "h264")
+    chk("Çıktının kodlayıcısı", kodek, vs.get("codec_name"), vs.get("codec_name") == kodek)
     akis = [t for t in yan_bilgiler(vs) if t in HDR_YAN]
     chk("Akışta HDR bilgisi yok", "yok", ",".join(akis) or "yok", not akis)
     kare = sorted(set(t for t in kare_yan_bilgileri(cikti) if t in HDR_YAN)
-                  | set(HDR_SEI[t] for t in sei_turleri(cikti) if t in HDR_SEI))
+                  | set(HDR_SEI[t] for t in sei_turleri(cikti, kodek) if t in HDR_SEI))
     chk("Görüntüde (SEI) HDR bilgisi yok", "yok", ",".join(kare) or "yok", not kare)
     if os.path.splitext(cikti)[1].lower() in (".mp4", ".mov"):
         kut, colr = ornek_girdisi_kutulari(cikti)

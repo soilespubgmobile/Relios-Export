@@ -7,12 +7,14 @@ name: FFmpeg dogrulama (Windows)
 #    Her cikti hedef meta veriyle (tools/hedef_kontrol.py) ve kaynakla
 #    (tools/saglamlik_kontrol.py: sure, kare sayisi, senkron, dondurme, renk, kirpma) karsilastirilir.
 #    Programin urettigi komut, XviD4PSP ile dogrulanan 0.3.0'in komutuyla harf harf karsilastirilir.
-# 3) Diger ayarlar da denenir: YouTube ve TikTok varsayilani (x264 veryslow CRF 24, en cok 8000 kb/s (tampon 12000),
-#    16 referans kare, anahtar kare en cok 10 sn; FDK AAC 128 kb/s 44,1 kHz), 2 / 3 gecisli x264, WAV sesli MOV, siyah kenar, sessiz, ses seviyesi /
-#    gecikme, HE-AAC, NVENC komutu (0.10.0'in TikTok varsayilani; tools/ayar_kontrol.py).
+# 3) Diger ayarlar da denenir: YouTube ve TikTok varsayilani (0.24.0: x265 slow CRF 24, en cok 6000 kb/s (tampon 12000),
+#    SAO + limit-sao, kapali GOP, anahtar kare en cok 10 sn, MOV hvc1; FDK AAC 128 kb/s 48 kHz, LUFS iki yon; HEVC motoru
+#    onayli hevc.exe), 0.23.9'un TikTok varsayilani (--profil tiktok-0239 = "TikTok x264 (onceki)": x264 veryslow CRF 24,
+#    8000 / 12000, 16 referans kare; FDK AAC 128 kb/s 44,1 kHz), 2 / 3 gecisli x264, WAV sesli MOV, siyah kenar, sessiz,
+#    ses seviyesi / gecikme, HE-AAC, NVENC komutu (0.10.0'in TikTok varsayilani; tools/ayar_kontrol.py).
 # 4) Ses donusumu: WAV 16 bit 48 kHz secilince 24 bit kaynak ucgen titresimle 16 bit'e inmeli, 16 bit 48 kHz
-#    kaynagin sesine hic dokunulmamali (tools/ses_donusum_kontrol.py). YouTube sesi FDK AAC 128 kb/s 48 kHz, TikTok
-#    sesi FDK AAC 128 kb/s 44,1 kHz (ayni donusum zinciri).
+#    kaynagin sesine hic dokunulmamali (tools/ses_donusum_kontrol.py). YouTube ve TikTok (0.24.0) sesi FDK AAC 128 kb/s
+#    48 kHz (0.23.9'un TikTok'unda 44,1 kHz; ayni donusum zinciri).
 # 5) Ses yuksekligi: sinirlayici ve LUFS esitleme; cikti BS.1770 olceriyle (ebur128) olculur, hedef -14 +- 0,1.
 on:
   workflow_run:
@@ -140,6 +142,14 @@ jobs:
           # Karsilastirma icin 0.3.0'in (ayar menusunden onceki, dogrulanmis) TikTok komut ureticisi
           dotnet build tools/ReliosExport.EskiKomut -c Release -o eski --nologo -v q
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: HEVC motoru (0.24.0; TikTok varsayilani x265, onayli hevc.exe)
+        uses: ./.github/actions/hevc-motoru
+
+      - name: HEVC motorunu deneme aracina kopyala
+        run: |
+          Copy-Item app/ReliosExport/ffmpeg/hevc.exe smoke/ffmpeg/
+          "hevc.exe: sha256 " + (Get-FileHash smoke/ffmpeg/hevc.exe -Algorithm SHA256).Hash.ToLowerInvariant() + " (onayli kayit: " + ((Get-Content .github/actions/hevc-motoru/ONAYLI_SHA256 | Select-Object -First 1) -split '\s+')[0] + ")"
 
       - name: numpy (yalnizca HDR denetimi icin)
         run: |
@@ -323,7 +333,8 @@ jobs:
             $d17 = Join-Path $PWD "s0171/$i"; $d23 = Join-Path $PWD "s0239/$i"
             $l17 = & ./smoke0171/ReliosExport.Smoke.exe $src $d17 @ayar 2>&1 | ForEach-Object { "$_" }
             $r17 = $LASTEXITCODE
-            $l23 = & ./smoke/ReliosExport.Smoke.exe $src $d23 @ayar 2>&1 | ForEach-Object { "$_" }
+            # 0.24.0: TikTok varsayilani x265; karsilastirma 0.23.9'un x264 TikTok'uyla (--profil tiktok-0239).
+            $l23 = & ./smoke/ReliosExport.Smoke.exe $src $d23 --profil tiktok-0239 @ayar 2>&1 | ForEach-Object { "$_" }
             $r23 = $LASTEXITCODE
             $zaman = [string]($l23 | Where-Object { $_ -like 'KAYNAK_ZAMANI=*' } | Select-Object -First 1)
             Write-Host ("0.17.1: " + [string]($l17 | Where-Object { $_ -like 'Komut 1/*' } | Select-Object -First 1))
@@ -363,6 +374,8 @@ jobs:
           $man = Get-Content (Join-Path $kok manifest.json) -Raw -Encoding utf8 | ConvertFrom-Json
           function Kaynak($ad) { $man | Where-Object { $_.dosya -like "$ad*" } | Select-Object -First 1 }
           $yt = @('--profil', 'youtube')
+          # 0.23.9'un TikTok varsayilani (x264, 44,1 kHz): 0.24.0'da "TikTok x264 (onceki)" on ayari.
+          $tt239 = @('--profil', 'tiktok-0239')
           $testler = @(
             @{ ad = 'YouTube varsayilani: 1080p60 yatay H.264 High (XviD4PSP ayarlari, profil Main; boyut, fps, seviye kaynak)'; k = '01_'; arg = $yt; sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
                hedef = @('--boyut', '1920x1080', '--fps', '60/1', '--gop', '100/51', '--vbv', '34375/55000', '--kap', 'mov', '--ses', 'aac'); ayar = @('kap=mov', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=48000', 'ac=2') },
@@ -376,10 +389,23 @@ jobs:
                hedef = @('--boyut', '1080x1920', '--fps', '30000/1001', '--gop', '50/26', '--vbv', '34375/55000', '--kap', 'mov', '--ses', 'aac'); ayar = @('kap=mov', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=48000', 'ac=2') },
             @{ ad = 'YouTube varsayilani: 1080x1080 sessiz H.264 High@3.2 (seviye 4.1)'; k = '07_'; arg = $yt; sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
                hedef = @('--boyut', '1080x1080', '--fps', '30/1', '--gop', '50/26', '--vbv', '34375/55000', '--kap', 'mov'); ayar = @('kap=mov') },
-            @{ ad = 'TikTok varsayilani: 1080p60 yatay H.264 High@4.2 (x264 veryslow CRF 24, en cok 8000 kb/s / tampon 12000, High, 16 referans -> seviye 5.1, 8 B-kare, anahtar kare 10 sn; FDK AAC 128 kb/s 44,1 kHz)'; k = '01_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
+            @{ ad = '0.23.9 TikTok varsayilani (TikTok x264 (onceki)): 1080p60 yatay H.264 High@4.2 (x264 veryslow CRF 24, en cok 8000 kb/s / tampon 12000, High, 16 referans -> seviye 5.1, 8 B-kare, anahtar kare 10 sn; FDK AAC 128 kb/s 44,1 kHz)'; k = '01_'; arg = $tt239; sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
                ayar = @('kap=mov', 'vcodec=h264', 'profil=High', 'seviye=5.1', 'x264:crf=24.0', 'x264:vbv_maxrate=8000', 'x264:vbv_bufsize=12000', 'x264:ref=16', 'x264:bframes=8', 'x264:b_pyramid=2', 'x264:b_adapt=2', 'x264:me=umh', 'x264:subme=10', 'x264:trellis=2', 'x264:8x8dct=1', 'x264:rc_lookahead=250', 'x264:keyint=600', 'x264:scenecut=40', 'x264:threads=8', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=44100', 'ac=2') },
-            @{ ad = 'TikTok varsayilani: 1080x1920 29.97 fps H.264 High@4.0 (seviye 5.1, anahtar kare 300 kare = 10 sn)'; k = '02_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
+            @{ ad = '0.23.9 TikTok varsayilani: 1080x1920 29.97 fps H.264 High@4.0 (seviye 5.1, anahtar kare 300 kare = 10 sn)'; k = '02_'; arg = $tt239; sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
                ayar = @('kap=mov', 'profil=High', 'seviye=5.1', 'x264:crf=24.0', 'x264:vbv_maxrate=8000', 'x264:vbv_bufsize=12000', 'x264:ref=16', 'x264:keyint=300', 'x264:scenecut=40', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=44100', 'ac=2') },
+            # 0.24.0 TikTok varsayilani: gercek kodlama hevc.exe (NUT borusu) ile. Seviyeyi x265 kendisi secer (level.cpp):
+            # 1080p60 + en yuksek 6000 kb/s -> 4.1, 1080x1920 29,97 -> 4.0 (yerelde x265 3.5 ile denendi). Ayar satiri (SEI)
+            # x265'in gercekten uyguladigini gosterir: CRF, VBV, anahtar kare, SAO acik + limit-sao, kapali GOP.
+            @{ ad = 'TikTok varsayilani (0.24.0): 1080p60 yatay HEVC Main@4.1 hvc1 (x265 slow CRF 24, en cok 6000 kb/s / tampon 12000, SAO + limit-sao, kapali GOP, anahtar kare 10 sn = 600; FDK AAC 128 kb/s 48 kHz)'; k = '01_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
+               ayar = @('kap=mov', 'vcodec=hevc', 'etiket=hvc1', 'profil=Main', 'pix=yuv420p', 'seviye=4.1', 'x265:crf=24.0', 'x265:vbv-maxrate=6000', 'x265:vbv-bufsize=12000', 'x265:keyint=600', 'x265:sao=1', 'x265:limit-sao=1', 'x265:open-gop=0', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=48000', 'ac=2') },
+            @{ ad = 'TikTok varsayilani (0.24.0): 1080x1920 29.97 fps HEVC Main@4.0 (anahtar kare 300 kare = 10 sn)'; k = '02_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
+               ayar = @('kap=mov', 'vcodec=hevc', 'etiket=hvc1', 'profil=Main', 'pix=yuv420p', 'seviye=4.0', 'x265:crf=24.0', 'x265:vbv-maxrate=6000', 'x265:vbv-bufsize=12000', 'x265:keyint=300', 'x265:sao=1', 'x265:limit-sao=1', 'x265:open-gop=0', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=48000', 'ac=2') },
+            @{ ad = 'TikTok varsayilani (0.24.0): telefon (dondurulmus HEVC 10 bit) -> HEVC Main 8 bit 1080x1920 30 fps (seviye 4.0)'; k = '03_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
+               ayar = @('kap=mov', 'vcodec=hevc', 'etiket=hvc1', 'profil=Main', 'pix=yuv420p', 'boyut=1080x1920', 'seviye=4.0', 'x265:limit-sao=1', 'acodec=aac', 'ar=48000', 'ac=2') },
+            # Degisken kare hizi (90000 zaman birimi, kareler korunur: passthrough): x265 kare hizini dogru gormeli (seviye
+            # 1080p'de 4.1; yanlis kare hiziyla 6.2 / 8.5 olurdu). Kare sayisi ve senkron saglamlik denetiminde.
+            @{ ad = 'TikTok varsayilani (0.24.0): degisken kare hizli 1080p (90000 zaman birimi, kare zamanlari korunur) -> HEVC seviye 4.1'; k = '09_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
+               ayar = @('kap=mov', 'vcodec=hevc', 'etiket=hvc1', 'profil=Main', 'seviye=4.1', 'seviye_en_cok=4.1', 'x265:limit-sao=1', 'acodec=aac', 'ar=48000', 'ac=2') },
             # Instagram: x264 onden bakisi VBV tamponunun suresine kisar (en cok max(anahtar kare, tampon / en yuksek x fps)):
             # tampon 2 sn -> 60 fps'te 60 (hiz ayarinin), 29,97'de 59.
             @{ ad = 'Instagram varsayilani (0.17.0): 1080p60 yatay H.264 High@4.2 (x264 veryslow CRF 23, en cok 12000 kb/s / tampon 24000, High, 4 referans, 2 B-kare, anahtar kare kare hizinin yarisi (30), kapali GOP; FDK AAC 192 kb/s 48 kHz)'; k = '01_'; arg = @('--profil', 'instagram'); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
@@ -490,8 +516,11 @@ jobs:
           $durumlar = @(
             @{ ad = 'YouTube, ses WAV secilirse (16 bit), 24 bit 48 kHz kaynak (ucgen titresim)'; src = $k24; arg = @('--profil', 'youtube', '--ayarla', 'Ses.Kodlayici=Wav'); kip = 'titresim' },
             @{ ad = 'YouTube, ses WAV secilirse (16 bit), 16 bit 48 kHz kaynak (bit bit ayni)'; src = $k16; arg = @('--profil', 'youtube', '--ayarla', 'Ses.Kodlayici=Wav'); kip = 'ayni' },
-            @{ ad = 'TikTok, ses WAV 16 bit 48 kHz secilirse (video x264), 24 bit 48 kHz kaynak'; src = $k24; arg = @('--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Ses.OrnekHizi=48000'); kip = 'titresim' },
-            @{ ad = 'TikTok, ses WAV 16 bit 48 kHz secilirse (video x264), 16 bit 48 kHz kaynak'; src = $k16; arg = @('--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Ses.OrnekHizi=48000'); kip = 'ayni' }
+            @{ ad = '0.23.9 TikTok, ses WAV 16 bit 48 kHz secilirse (video x264), 24 bit 48 kHz kaynak'; src = $k24; arg = @('--profil', 'tiktok-0239', '--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Ses.OrnekHizi=48000'); kip = 'titresim' },
+            @{ ad = '0.23.9 TikTok, ses WAV 16 bit 48 kHz secilirse (video x264), 16 bit 48 kHz kaynak'; src = $k16; arg = @('--profil', 'tiktok-0239', '--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Ses.OrnekHizi=48000'); kip = 'ayni' },
+            # 0.24.0 TikTok (x265, esitleme iki yon): esitleme kapaliyken ses donusumu ayni zincir.
+            @{ ad = 'TikTok (0.24.0, video x265), ses WAV 16 bit 48 kHz, esitleme kapali, 24 bit 48 kHz kaynak'; src = $k24; arg = @('--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Ses.Esitleme=false'); kip = 'titresim' },
+            @{ ad = 'TikTok (0.24.0, video x265), ses WAV 16 bit 48 kHz, esitleme kapali, 16 bit 48 kHz kaynak'; src = $k16; arg = @('--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Ses.Esitleme=false'); kip = 'ayni' }
           )
           $satirlar = @(); $hatali = 0; $i = 0
           foreach ($d in $durumlar) {
@@ -588,12 +617,15 @@ jobs:
           # YouTube (x264) + ses WAV 16 bit: ses ornekleri bit bit denetlenebilsin. YouTube'un kendi sesi (FDK AAC 128) ayrica denenir.
           $yt = @('--profil', 'youtube', '--ayarla', 'Ses.Kodlayici=Wav')
           $esit = @('--ayarla', 'Ses.Esitleme=true')
+          # 0.23.9'un TikTok'u (AAC 44,1 kHz, yalnizca yukselt): 0.24.0'da "TikTok x264 (onceki)". Bos arg = 0.24.0 TikTok
+          # varsayilani (x265; FDK AAC 128 kb/s 48 kHz, LUFS iki yon).
+          $tt239 = @('--profil', 'tiktok-0239')
           $durumlar = @(
             @{ ad = 'Ses +12 dB, sinirlayici acik (varsayilan, -1 dB)'; src = $Kay.yuksek_ton; arg = $yt + @('--ayarla', 'Ses.Seviye=12'); arac = 'yukseklik'; kip = @('sinir'); karar = $null },
             @{ ad = 'Ses +12 dB, tiz ton 44,1 kHz (ornekler arasi tepe) -> gercek tepe -1 dB, kirpilma yok'; src = $Kay.tiz_ton_44k; arg = $yt + @('--ayarla', 'Ses.Seviye=12'); arac = 'yukseklik'; kip = @('sinir'); karar = $null },
             @{ ad = 'Ses +12 dB, sinirlayici kapali (kirpilir)'; src = $Kay.yuksek_ton; arg = $yt + @('--ayarla', 'Ses.Seviye=12', '--ayarla', 'Ses.Sinirlayici=false'); arac = 'yukseklik'; kip = @('kirpik'); karar = $null },
             @{ ad = 'Esitleme: kisik, inip cikan ses (YouTube) -> dogrusal, yalnizca yukseltildi'; src = $Kay.kisik_degisken; arg = $yt + $esit; arac = 'yukseklik'; kip = @('dogrusal', '--kaynak', $Kay.kisik_degisken); karar = 'Dogrusal' },
-            @{ ad = 'Esitleme: kisik, 44,1 kHz, ornekleme kaynakla ayni (TikTok, ses WAV, video x264) -> dogrusal'; src = $Kay.kisik_degisken_44k; arg = @('--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Ses.OrnekHizi=null') + $esit; arac = 'yukseklik'; kip = @('dogrusal', '--hz', '44100', '--kaynak', $Kay.kisik_degisken_44k); karar = 'Dogrusal' },
+            @{ ad = 'Esitleme: kisik, 44,1 kHz, ornekleme kaynakla ayni (TikTok, ses WAV, video x264) -> dogrusal'; src = $Kay.kisik_degisken_44k; arg = $tt239 + @('--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Ses.OrnekHizi=null') + $esit; arac = 'yukseklik'; kip = @('dogrusal', '--hz', '44100', '--kaynak', $Kay.kisik_degisken_44k); karar = 'Dogrusal' },
             @{ ad = 'Esitleme: kisik + ani tepeler -> sabit kazanc + sinirlayici + telafi, -14, tepe -1 dB, kirpilma yok'; src = $Kay.tepeli; arg = $yt + $esit; arac = 'yukseklik'; kip = @('tepeli'); karar = 'Dogrusal/Sinirli' },
             @{ ad = 'Esitleme: hic degismeyen ton -> sabit kazanc'; src = $Kay.sabit_ton; arg = $yt + $esit; arac = 'yukseklik'; kip = @('dogrusal', '--kaynak', $Kay.sabit_ton); karar = 'Dogrusal' },
             @{ ad = 'Esitleme: genis aralik (kisik baslangic, LRA > 11) -> sabit kazanc, tam -14'; src = $Kay.genis_aralik; arg = $yt + $esit; arac = 'yukseklik'; kip = @('dogrusal', '--kaynak', $Kay.genis_aralik); karar = 'Dogrusal' },
@@ -605,9 +637,9 @@ jobs:
             @{ ad = 'Esitleme + AAC 128 kb/s, tizi bol ses (pembe gurultu) -> AAC payi telafi edilir, tam -14'; src = $Kay.tizli_pembe; arg = @('--profil', 'youtube'); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05'); karar = 'Dogrusal' },
             @{ ad = 'Esitleme + AAC 128 kb/s, tizi cok bol ses (beyaz gurultu) -> AAC payi telafi edilir, tam -14'; src = $Kay.tizli_beyaz; arg = @('--profil', 'youtube'); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05'); karar = 'Dogrusal' },
             @{ ad = 'Esitleme + AAC 64 kb/s, tizi bol ses (pembe gurultu) -> AAC payi telafi edilir, tam -14'; src = $Kay.tizli_pembe; arg = @('--profil', 'youtube', '--ayarla', 'Ses.Fdk.BitHizi=64'); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05'); karar = 'Dogrusal' },
-            @{ ad = 'Esitleme + TikTok varsayilani (FDK AAC 128 kb/s 44,1 kHz, 48 kHz kaynak)'; src = $Kay.kisik_degisken; arg = @(); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '44100'); karar = 'Dogrusal' },
-            @{ ad = 'Esitleme + TikTok varsayilani, tizi bol ses (pembe gurultu) -> AAC payi telafi edilir, tam -14'; src = $Kay.tizli_pembe; arg = @(); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '44100'); karar = 'Dogrusal' },
-            @{ ad = 'Esitleme + ayni adli WAV, sonu kisik (TikTok varsayilani, AAC 44,1 kHz) -> ses videoyla tam ayni uzunlukta, tam -14'; src = $Kay.harici_son; arg = @(); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '44100'); karar = 'Dogrusal' },
+            @{ ad = 'Esitleme + 0.23.9 TikTok varsayilani (FDK AAC 128 kb/s 44,1 kHz, 48 kHz kaynak)'; src = $Kay.kisik_degisken; arg = $tt239; arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '44100'); karar = 'Dogrusal' },
+            @{ ad = 'Esitleme + 0.23.9 TikTok varsayilani, tizi bol ses (pembe gurultu) -> AAC payi telafi edilir, tam -14'; src = $Kay.tizli_pembe; arg = $tt239; arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '44100'); karar = 'Dogrusal' },
+            @{ ad = 'Esitleme + ayni adli WAV, sonu kisik (0.23.9 TikTok varsayilani, AAC 44,1 kHz) -> ses videoyla tam ayni uzunlukta, tam -14'; src = $Kay.harici_son; arg = $tt239; arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '44100'); karar = 'Dogrusal' },
             @{ ad = 'Esitleme + ayni adli WAV, sonu kisik, ses WAV -> sabit kazanc, ses ornek sayisi WAV ile ayni, tam -14'; src = $Kay.harici_son; arg = $yt + $esit; arac = 'yukseklik'; kip = @('dogrusal', '--kaynak', (Join-Path $PWD 'harici_son.wav')); karar = 'Dogrusal' },
             @{ ad = 'Esitleme + WAV, tizi cok bol ses (beyaz gurultu) -> kayipsiz, deneme yok, tam -14'; src = $Kay.tizli_beyaz; arg = $yt + $esit; arac = 'yukseklik'; kip = @('dogrusal', '--kaynak', $Kay.tizli_beyaz); karar = 'Dogrusal' },
             @{ ad = 'Esitleme: sonu kisik ses (son 3 sn -6 dB) -> tam -14 (loudnorm olcumuyle -13,4 olurdu)'; src = $Kay.kisik_son; arg = $yt + $esit; arac = 'yukseklik'; kip = @('dogrusal', '--kaynak', $Kay.kisik_son); karar = 'Dogrusal' },
@@ -615,12 +647,20 @@ jobs:
             @{ ad = 'Esitleme + x264 2 gecis (4000 kb/s) -> yalnizca yukseltildi'; src = $Kay.kisik_degisken; arg = $yt + $esit + @('--ayarla', 'Video.X264.Mod=IkiGecis', '--ayarla', 'Video.X264.BitHizi=4000'); arac = 'yukseklik'; kip = @('dogrusal', '--kaynak', $Kay.kisik_degisken); karar = 'Dogrusal' },
             @{ ad = 'Esitleme + ses gecikmesi +250 ms'; src = $Kay.kisik_degisken; arg = $yt + $esit + @('--ayarla', 'Ses.Gecikme=250'); arac = 'yukseklik'; kip = @('lufs'); karar = 'Dogrusal' },
             @{ ad = 'Esitleme: yuksek ses (-7), iki yon -> dogrusal, yalnizca kisildi'; src = $Kay.yuksek_degisken; arg = $yt + $esit + @('--ayarla', 'Ses.EsitlemeYonu=IkiYon'); arac = 'yukseklik'; kip = @('dogrusal', '--kaynak', $Kay.yuksek_degisken); karar = 'Dogrusal' },
-            @{ ad = 'Tepe korumasi: kisik + ani tepeler, TikTok varsayilani (AAC 44,1 kHz) -> -14, cozulen ses <= -1 dBTP (0.11.1: -0,9)'; src = $Kay.tepeli; arg = @(); arac = 'yukseklik'; kip = @('tepeli', '--codec', 'aac', '--hz', '44100', '--pay', '0.05'); karar = 'Dogrusal/Sinirli' },
-            @{ ad = 'Tepe korumasi: kisik tizli ses + vuruslar (48 kHz, +34 dB), TikTok varsayilani (AAC 44,1 kHz) -> -14, cozulen ses <= -1 dBTP'; src = $Kay.kisik_tiz_48k; arg = @(); arac = 'yukseklik'; kip = @('tepeli', '--codec', 'aac', '--hz', '44100', '--pay', '0.05'); karar = 'Dogrusal/Sinirli' },
-            @{ ad = 'Tepe korumasi: kisik tizli ses + vuruslar (48 kHz), TikTok + WAV 44,1 kHz (donusum tepeyi yukseltir) -> -14, <= -1 dBTP'; src = $Kay.kisik_tiz_48k; arg = @('--ayarla', 'Ses.Kodlayici=Wav'); arac = 'yukseklik'; kip = @('tepeli', '--hz', '44100'); karar = 'Dogrusal/Sinirli' },
-            @{ ad = 'Tepe korumasi: beyaz gurultu vuruslari (cok tiz), TikTok varsayilani (AAC 44,1 kHz) -> cozulen ses <= -1 dBTP'; src = $Kay.tepeli_gurultu; arg = @(); arac = 'yukseklik'; kip = @('tepe', '--codec', 'aac', '--hz', '44100'); karar = 'Dogrusal/Sinirli' },
-            @{ ad = 'Tepe korumasi: beyaz gurultu vuruslari, TikTok + WAV 44,1 kHz -> <= -1 dBTP'; src = $Kay.tepeli_gurultu; arg = @('--ayarla', 'Ses.Kodlayici=Wav'); arac = 'yukseklik'; kip = @('tepe', '--hz', '44100'); karar = 'Dogrusal/Sinirli' },
-            @{ ad = 'Tepe korumasi: hazir yuksek ses (-10 LUFS, tepe ~0), TikTok varsayilani (AAC 44,1 kHz) -> yalnizca tepeler, cozulen ses <= -1 dBTP'; src = $Kay.hazir_yuksek; arg = @(); arac = 'yukseklik'; kip = @('tepe', '--codec', 'aac', '--hz', '44100'); karar = 'ZatenYuksek/Sinirli' },
+            @{ ad = 'Tepe korumasi: kisik + ani tepeler, 0.23.9 TikTok varsayilani (AAC 44,1 kHz) -> -14, cozulen ses <= -1 dBTP (0.11.1: -0,9)'; src = $Kay.tepeli; arg = $tt239; arac = 'yukseklik'; kip = @('tepeli', '--codec', 'aac', '--hz', '44100', '--pay', '0.05'); karar = 'Dogrusal/Sinirli' },
+            @{ ad = 'Tepe korumasi: kisik tizli ses + vuruslar (48 kHz, +34 dB), 0.23.9 TikTok varsayilani (AAC 44,1 kHz) -> -14, cozulen ses <= -1 dBTP'; src = $Kay.kisik_tiz_48k; arg = $tt239; arac = 'yukseklik'; kip = @('tepeli', '--codec', 'aac', '--hz', '44100', '--pay', '0.05'); karar = 'Dogrusal/Sinirli' },
+            @{ ad = 'Tepe korumasi: kisik tizli ses + vuruslar (48 kHz), 0.23.9 TikTok + WAV 44,1 kHz (donusum tepeyi yukseltir) -> -14, <= -1 dBTP'; src = $Kay.kisik_tiz_48k; arg = $tt239 + @('--ayarla', 'Ses.Kodlayici=Wav'); arac = 'yukseklik'; kip = @('tepeli', '--hz', '44100'); karar = 'Dogrusal/Sinirli' },
+            @{ ad = 'Tepe korumasi: beyaz gurultu vuruslari (cok tiz), 0.23.9 TikTok varsayilani (AAC 44,1 kHz) -> cozulen ses <= -1 dBTP'; src = $Kay.tepeli_gurultu; arg = $tt239; arac = 'yukseklik'; kip = @('tepe', '--codec', 'aac', '--hz', '44100'); karar = 'Dogrusal/Sinirli' },
+            @{ ad = 'Tepe korumasi: beyaz gurultu vuruslari, 0.23.9 TikTok + WAV 44,1 kHz -> <= -1 dBTP'; src = $Kay.tepeli_gurultu; arg = $tt239 + @('--ayarla', 'Ses.Kodlayici=Wav'); arac = 'yukseklik'; kip = @('tepe', '--hz', '44100'); karar = 'Dogrusal/Sinirli' },
+            @{ ad = 'Tepe korumasi: hazir yuksek ses (-10 LUFS, tepe ~0), 0.23.9 TikTok varsayilani (AAC 44,1 kHz) -> yalnizca tepeler, cozulen ses <= -1 dBTP'; src = $Kay.hazir_yuksek; arg = $tt239; arac = 'yukseklik'; kip = @('tepe', '--codec', 'aac', '--hz', '44100'); karar = 'ZatenYuksek/Sinirli' },
+            # 0.24.0 TikTok varsayilani: FDK AAC 128 kb/s 48 kHz, LUFS iki yon (kisik ses yukselir, yuksek ses -14'e kisilir),
+            # video x265 (hevc.exe).
+            @{ ad = 'TikTok varsayilani (0.24.0: FDK AAC 128 kb/s 48 kHz, iki yon), kisik ses -> -14'; src = $Kay.kisik_degisken; arg = @(); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '48000'); karar = 'Dogrusal' },
+            @{ ad = 'TikTok varsayilani (0.24.0), tizi bol ses (pembe gurultu) -> AAC payi telafi edilir, tam -14'; src = $Kay.tizli_pembe; arg = @(); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '48000'); karar = 'Dogrusal' },
+            @{ ad = 'TikTok varsayilani (0.24.0), yuksek ses (-7) -> iki yon: -14''e kisilir'; src = $Kay.yuksek_degisken; arg = @(); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '48000'); karar = 'Dogrusal' },
+            @{ ad = 'TikTok varsayilani (0.24.0), hazir yuksek ses (-10 LUFS, tepe ~0) -> iki yon: -14''e kisilir, cozulen ses <= -1 dBTP'; src = $Kay.hazir_yuksek; arg = @(); arac = 'yukseklik'; kip = @('tepeli', '--codec', 'aac', '--hz', '48000', '--pay', '0.05'); karar = 'Dogrusal' },
+            @{ ad = 'TikTok varsayilani (0.24.0), kisik + ani tepeler -> -14, cozulen ses <= -1 dBTP'; src = $Kay.tepeli; arg = @(); arac = 'yukseklik'; kip = @('tepeli', '--codec', 'aac', '--hz', '48000', '--pay', '0.05'); karar = 'Dogrusal/Sinirli' },
+            @{ ad = 'TikTok varsayilani (0.24.0), ayni adli WAV, sonu kisik -> ses videoyla tam ayni uzunlukta, tam -14'; src = $Kay.harici_son; arg = @(); arac = 'yukseklik'; kip = @('lufs', '--codec', 'aac', '--pay', '0.05', '--hz', '48000'); karar = 'Dogrusal' },
             @{ ad = 'Tepe korumasi: hazir yuksek ses, YouTube + WAV -> yalnizca tepeler, <= -1 dBTP'; src = $Kay.hazir_yuksek; arg = $yt + $esit; arac = 'yukseklik'; kip = @('tepe'); karar = 'ZatenYuksek/Sinirli' },
             @{ ad = 'Tepe korumasi: hazir yuksek ses, esitleme kapali (YouTube + WAV) -> yalnizca tepe korumasi, <= -1 dBTP'; src = $Kay.hazir_yuksek; arg = $yt + @('--ayarla', 'Ses.Esitleme=false'); arac = 'yukseklik'; kip = @('tepe'); karar = 'Kapali/Sinirli' },
             @{ ad = 'Tepe korumasi: hazir yuksek ses, sinirlayici kapali -> dokunulmadi (bit bit ayni)'; src = $Kay.hazir_yuksek; arg = $yt + $esit + @('--ayarla', 'Ses.Sinirlayici=false'); arac = 'donusum'; kip = @('ayni'); karar = 'ZatenYuksek' }
@@ -704,21 +744,24 @@ jobs:
             return ''
           }
           $z48 = Zincir @('--profil', 'youtube', '--ayarla', 'Ses.Seviye=12')
-          $z44 = Zincir @('--ayarla', 'Ses.Seviye=12')
+          $z44 = Zincir @('--profil', 'tiktok-0239', '--ayarla', 'Ses.Seviye=12')
           "YouTube zinciri: $z48"
           "TikTok zinciri:  $z44"
 
-          $tt = @(); $yt = @('--profil', 'youtube')
+          # $tt: 0.23.9'un TikTok'u (AAC 44,1 kHz); $tt240: 0.24.0 TikTok varsayilani (x265, AAC 48 kHz, iki yon).
+          $tt = @('--profil', 'tiktok-0239'); $tt240 = @(); $yt = @('--profil', 'youtube')
           $durumlar = @(
             @{ ad = 'Zincir, YouTube sesi (48 kHz): 0.16.0 zinciriyle bit bit ayni; karsi deneme 48 kHz duzensiz kaynak'; tur = 'zincir'; zincir = $z48; src = "$z/duzensiz_48k.mp4" },
             @{ ad = 'Zincir, TikTok sesi (44,1 kHz): 0.16.0 zinciriyle bit bit ayni; karsi deneme 44,1 kHz duzensiz kaynak'; tur = 'zincir'; zincir = $z44; src = "$z/duzensiz_44k.mp4" },
-            @{ ad = 'TikTok varsayilani, duzensiz 44,1 kHz kaynak (CapCut dosyalarindaki gibi)'; tur = 'kodla'; src = "$z/duzensiz_44k.mp4"; arg = $tt; karar = 'Dogrusal/Sinirli'; duzensiz = $true },
-            @{ ad = 'TikTok varsayilani, duzensiz 48 kHz kaynak (+1, -1, +1)'; tur = 'kodla'; src = "$z/duzensiz_48k.mp4"; arg = $tt; karar = 'Dogrusal/Sinirli'; duzensiz = $true },
+            @{ ad = '0.23.9 TikTok varsayilani, duzensiz 44,1 kHz kaynak (CapCut dosyalarindaki gibi)'; tur = 'kodla'; src = "$z/duzensiz_44k.mp4"; arg = $tt; karar = 'Dogrusal/Sinirli'; duzensiz = $true },
+            @{ ad = '0.23.9 TikTok varsayilani, duzensiz 48 kHz kaynak (+1, -1, +1)'; tur = 'kodla'; src = "$z/duzensiz_48k.mp4"; arg = $tt; karar = 'Dogrusal/Sinirli'; duzensiz = $true },
+            @{ ad = 'TikTok varsayilani (0.24.0: x265, AAC 48 kHz, iki yon), duzensiz 44,1 kHz kaynak'; tur = 'kodla'; src = "$z/duzensiz_44k.mp4"; arg = $tt240; karar = 'Dogrusal/Sinirli'; duzensiz = $true },
+            @{ ad = 'TikTok varsayilani (0.24.0), duzensiz 48 kHz kaynak (+1, -1, +1)'; tur = 'kodla'; src = "$z/duzensiz_48k.mp4"; arg = $tt240; karar = 'Dogrusal/Sinirli'; duzensiz = $true },
             @{ ad = 'YouTube varsayilani, duzensiz 44,1 kHz kaynak'; tur = 'kodla'; src = "$z/duzensiz_44k.mp4"; arg = $yt; karar = 'Dogrusal/Sinirli'; duzensiz = $true },
             @{ ad = 'YouTube varsayilani, duzensiz 48 kHz kaynak'; tur = 'kodla'; src = "$z/duzensiz_48k.mp4"; arg = $yt; karar = 'Dogrusal/Sinirli'; duzensiz = $true },
             @{ ad = 'YouTube, ses elle +12 dB (esitleme kapali; sinirlayici zincirde), duzensiz 48 kHz kaynak'; tur = 'kodla'; src = "$z/duzensiz_48k.mp4"; arg = $yt + @('--ayarla', 'Ses.Esitleme=false', '--ayarla', 'Ses.Seviye=12'); karar = $null; sinirlayici = $true; duzensiz = $true },
-            @{ ad = 'TikTok varsayilani, duzenli kaynak (karsilastirma: degisen bir sey yok)'; tur = 'kodla'; src = "$z/duzenli_44k.mp4"; arg = $tt; karar = 'Dogrusal/Sinirli'; duzensiz = $false },
-            @{ ad = 'TikTok, esitleme ve tepe korumasi kapali (sinirlayici yok), duzensiz kaynak (karsilastirma: ayni zaman cizgisi)'; tur = 'kodla'; src = "$z/duzensiz_44k.mp4"; arg = @('--ayarla', 'Ses.Esitleme=false', '--ayarla', 'Ses.Sinirlayici=false'); karar = $null; duzensiz = $true }
+            @{ ad = '0.23.9 TikTok varsayilani, duzenli kaynak (karsilastirma: degisen bir sey yok)'; tur = 'kodla'; src = "$z/duzenli_44k.mp4"; arg = $tt; karar = 'Dogrusal/Sinirli'; duzensiz = $false },
+            @{ ad = '0.23.9 TikTok, esitleme ve tepe korumasi kapali (sinirlayici yok), duzensiz kaynak (karsilastirma: ayni zaman cizgisi)'; tur = 'kodla'; src = "$z/duzensiz_44k.mp4"; arg = $tt + @('--ayarla', 'Ses.Esitleme=false', '--ayarla', 'Ses.Sinirlayici=false'); karar = $null; duzensiz = $true }
           )
           $satirlar = @(); $hatali = 0; $i = 0
           foreach ($d in $durumlar) {
@@ -779,7 +822,10 @@ jobs:
           # yarim dosyaya ("<cikti>.part<uzanti>") yaziyordu: cikti bozulabiliyor ya da biri hata veriyordu. Artik yarim
           # dosyanin adi kopyaya ozel (islem numarasi), biten dosya ad alinmissa siradaki bos ada tasinir.
           # Burada programin kodlama kodu (ayni Exporter) iki ayri islem olarak ayni anda calistirilir: iki saglam cikti
-          # (ad ve ad_2), goruntuleri bit bit ayni, yarim dosya yok.
+          # (ad ve ad_2), goruntuleri bit bit ayni, yarim dosya yok. 0.24.0: 1-3. tur 0.23.9'un TikTok'u (x264), 4-5. tur yeni
+          # TikTok varsayilani (x265: NUT borusu + hevc.exe, ara dosya isleme ozel gecici klasorde). VBV'li cok is parcacikli
+          # x265'te iki kodlamanin baytlari ayni olmayabilir (Codex: 3600 paketin 1067'si): orada goruntu ozdesligi sart degil,
+          # ses paketleri ve kare sayisi ayni olmali.
           $kaynak = Join-Path $PWD 'zaman/duzenli_48k.mp4'
           if (-not (Test-Path $kaynak)) {
             ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30 -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 8 -pix_fmt yuv420p -c:v libx264 -preset veryfast -c:a aac -y (Join-Path $PWD 'iki_kopya_kaynak.mp4')
@@ -787,12 +833,14 @@ jobs:
           }
           $smoke = (Resolve-Path ./smoke/ReliosExport.Smoke.exe).Path
           $hatali = 0; $satirlar = @()
-          foreach ($tur in 1..3) {
+          foreach ($tur in 1..5) {
+            $x264 = $tur -le 3
             $dir = Join-Path $PWD "iki-kopya/$tur"
             New-Item -ItemType Directory $dir -Force | Out-Null
             $islemler = @()
+            $argumanlar = @("`"$kaynak`"", "`"$dir`"") + $(if ($x264) { @('--profil', 'tiktok-0239') } else { @() })
             foreach ($n in 1, 2) {
-              $islemler += Start-Process -FilePath $smoke -ArgumentList @("`"$kaynak`"", "`"$dir`"") -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $PWD "iki-kopya/$tur-$n.log") -RedirectStandardError (Join-Path $PWD "iki-kopya/$tur-$n.err")
+              $islemler += Start-Process -FilePath $smoke -ArgumentList $argumanlar -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $PWD "iki-kopya/$tur-$n.log") -RedirectStandardError (Join-Path $PWD "iki-kopya/$tur-$n.err")
             }
             foreach ($p in $islemler) { $null = $p.Handle }
             $bitti = $true
@@ -825,15 +873,19 @@ jobs:
               Write-Host "$($f.Name): $($f.Length) bayt, $kare kare, goruntu $v, ses $a"
               $ozetler += [pscustomobject]@{ Ad = $f.Name; V = $v; A = $a; Kare = $kare }
             }
+            $goruntuAyni = $ozetler.Count -eq 2 -and $ozetler[0].V -eq $ozetler[1].V
             if ($ozetler.Count -eq 2) {
-              if ($ozetler[0].V -ne $ozetler[1].V -or $ozetler[0].V -notmatch '^MD5=[0-9a-f]{32}$') { $sorun += 'iki ciktinin goruntusu ayni degil' }
+              if ($ozetler[0].V -notmatch '^MD5=[0-9a-f]{32}$' -or $ozetler[1].V -notmatch '^MD5=[0-9a-f]{32}$') { $sorun += 'goruntu paketleri okunamadi' }
+              elseif ($x264 -and -not $goruntuAyni) { $sorun += 'iki ciktinin goruntusu ayni degil' }
               if ($ozetler[0].A -ne $ozetler[1].A -or $ozetler[0].A -notmatch '^MD5=[0-9a-f]{32}$') { $sorun += 'iki ciktinin sesi ayni degil' }
               if ($ozetler[0].Kare -ne '240' -or $ozetler[1].Kare -ne '240') { $sorun += "kare sayisi 240 degil ($($ozetler[0].Kare), $($ozetler[1].Kare))" }
             }
             Write-Host "::endgroup::"
+            $kodlayici = if ($x264) { '0.23.9 TikTok (x264)' } else { 'TikTok 0.24.0 (x265, hevc.exe)' }
+            $gnot = if ($goruntuAyni) { 'goruntu ve ses paketleri bit bit ayni' } else { 'goruntu baytlari farkli (x265 VBV, cok is parcacigi; sart degil), ses paketleri bit bit ayni' }
             if ($sorun) { $hatali++; $durum = 'FARK'; $ozet = $sorun -join ' · ' }
-            else { $durum = 'OK'; $ozet = "iki cikti: $adlar · goruntu ve ses paketleri bit bit ayni · 240 kare · yarim dosya yok" }
-            $satirlar += "| $tur | Ayni video, ayni klasor, ayni anda iki kopya | $ozet | $durum |"
+            else { $durum = 'OK'; $ozet = "iki cikti: $adlar · $gnot · 240 kare · yarim dosya yok" }
+            $satirlar += "| $tur | Ayni video, ayni klasor, ayni anda iki kopya · $kodlayici | $ozet | $durum |"
           }
           $tablo = @("", "| # | Iki kopya | Kontroller | Sonuc |", "|---|---|---|---|") + $satirlar
           "`n===== IKI KOPYA ====="
@@ -862,7 +914,12 @@ jobs:
           $isler = @()
           foreach ($k in $man) { $isler += @{ k = $k; ad = 'kayipsiz 4:4:4'; arg = $hassas; renk = 'hassas'; kirp = '0'; ayni = '1' } }
           foreach ($ad in 'hdr_hlg_a_1080x1920_60.mov', 'hdr_pq_s_1080p60_hdr10.mp4', 'hdr_pq_b_donuk90.mp4', 'hdr_hlg_s_atc.mp4') {
-            $isler += @{ k = (Bul $ad); ad = 'TikTok varsayilani'; arg = @(); renk = 'kodlu'; kirp = '0'; ayni = '1' }
+            $isler += @{ k = (Bul $ad); ad = '0.23.9 TikTok varsayilani (x264)'; arg = @('--profil', 'tiktok-0239'); renk = 'kodlu'; kirp = '0'; ayni = '1' }
+          }
+          # 0.24.0 TikTok varsayilani: ayni donusum NUT borusunun ilk asamasinda, kodlama hevc.exe (x265). HEVC ciktida da
+          # HDR bilgisi (kap kutulari, SEI 137 / 144 / 148) olmamali, etiketler BT.709.
+          foreach ($ad in 'hdr_hlg_a_1080x1920_60.mov', 'hdr_pq_s_1080p60_hdr10.mp4', 'hdr_pq_b_donuk90.mp4', 'hdr_hlg_s_atc.mp4') {
+            $isler += @{ k = (Bul $ad); ad = 'TikTok varsayilani (0.24.0, x265 / hevc.exe)'; arg = @(); renk = 'kodlu'; kirp = '0'; ayni = '1'; kodek = 'hevc' }
           }
           foreach ($ad in 'hdr_hlg_b_1080p30.mp4', 'hdr_pq_b_1080p30_hdr10.mkv') {
             $isler += @{ k = (Bul $ad); ad = 'YouTube varsayilani'; arg = @('--profil', 'youtube'); renk = 'kodlu'; kirp = '0'; ayni = '1' }
@@ -900,7 +957,8 @@ jobs:
             if ($rc -ne 0) { $sorun += "kodlama basarisiz (kod $rc)" }
             else {
               $out = (Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Extension -in '.mov', '.mp4' } | Select-Object -First 1).FullName
-              $c = & python -X utf8 -I tools/hdr_kontrol.py $src $out $logYol --aktarim $k.aktarim --primer $k.primer --tur $k.tur --renk $is.renk --kirp $is.kirp --kare-hizi-ayni $is.ayni 2>&1 | ForEach-Object { "$_" }
+              $kodek = if ($is.kodek) { $is.kodek } else { 'h264' }
+              $c = & python -X utf8 -I tools/hdr_kontrol.py $src $out $logYol --aktarim $k.aktarim --primer $k.primer --tur $k.tur --renk $is.renk --kirp $is.kirp --kare-hizi-ayni $is.ayni --kodek $kodek 2>&1 | ForEach-Object { "$_" }
               $crc = $LASTEXITCODE
               $c | ForEach-Object { Write-Host $_ }
               $ozet = ((($c | Where-Object { $_ -match '\d+ kontrol, \d+ fark' }) | Select-Object -Last 1) -replace '^.*?(\d+ kontrol, \d+ fark).*$', '$1')
@@ -965,14 +1023,24 @@ jobs:
           # Zor goruntu (gurultulu 1080p60, 10 sn): TikTok varsayilaninin CRF 24'u 8000 kb/s ust sinirini asar, sinir tutmali.
           $zor = Join-Path $PWD 'boyut_zor.mov'
           ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=60 -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 10 -vf "noise=alls=25:allf=t+u" -pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 12 -c:a aac -ac 2 -y $zor
+          # Uzun, hareketli goruntu (0.24.0, Codex): 60 sn 720p60, kayan desen + orta gurultu.
+          $uzun = Join-Path $PWD 'boyut_uzun.mov'
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=60 -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 60 -vf "noise=alls=10:allf=t" -pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 16 -c:a aac -ac 2 -y $uzun
           $yt = @('--profil', 'youtube')
           $durumlar = @(
             @{ ad = 'x264 CBR 8000 kb/s (tampon 2 sn) + WAV 16 bit'; arg = $yt + @('--ayarla', 'Ses.Kodlayici=Wav', '--ayarla', 'Video.X264.Mod=Cbr', '--ayarla', 'Video.X264.BitHizi=8000', '--ayarla', 'Video.X264.VbvTampon=null'); tur = 'Yaklasik'; pay = 0.05 },
             @{ ad = 'x264 2 gecis 5000 kb/s + FDK AAC 128 kb/s (YouTube sesi)'; arg = $yt + @('--ayarla', 'Video.X264.Mod=IkiGecis', '--ayarla', 'Video.X264.BitHizi=5000'); tur = 'Yaklasik'; pay = 0.10 },
             @{ ad = 'x264 CBR 6000 kb/s (tampon 2 sn) + FDK AAC 192 kb/s'; arg = $yt + @('--ayarla', 'Video.X264.Mod=Cbr', '--ayarla', 'Video.X264.BitHizi=6000', '--ayarla', 'Video.X264.VbvTampon=null', '--ayarla', 'Ses.Kodlayici=FdkAac', '--ayarla', 'Ses.Fdk.BitHizi=192'); tur = 'Yaklasik'; pay = 0.05 },
             @{ ad = 'YouTube varsayilani (CRF 18, en yuksek 34375 kb/s): en cok'; arg = $yt; tur = 'EnCok'; pay = 0.01 },
-            @{ ad = 'TikTok varsayilani (CRF 24, en yuksek 8000 kb/s), kolay goruntu: en cok'; arg = @('--profil', 'tiktok'); tur = 'EnCok'; pay = 0.01 },
-            @{ ad = 'TikTok varsayilani, gurultulu 1080p60 (CRF 24 ust siniri asar): en cok, sinira ulasir'; src = $zor; arg = @('--profil', 'tiktok'); tur = 'EnCok'; pay = 0.01; enaz = -0.25 }
+            @{ ad = '0.23.9 TikTok varsayilani (x264 CRF 24, en yuksek 8000 kb/s), kolay goruntu: en cok'; arg = @('--profil', 'tiktok-0239'); tur = 'EnCok'; pay = 0.01 },
+            @{ ad = '0.23.9 TikTok varsayilani, gurultulu 1080p60 (CRF 24 ust siniri asar): en cok, sinira ulasir'; src = $zor; arg = @('--profil', 'tiktok-0239'); tur = 'EnCok'; pay = 0.01; enaz = -0.25 },
+            # 0.24.0 TikTok varsayilani (x265 CRF 24, en yuksek 6000 kb/s, tampon 12000): "en cok" = (6000 + ses) x sure + tampon
+            # x 0,9. Codex: kesin sinir degil (MOV ek yuku, x264'un blok esigi); gercek dosya <= tahmin (+%1) denetlenir; uzun,
+            # hareketli goruntu ve dusuk QpMax da.
+            @{ ad = 'TikTok varsayilani (0.24.0: x265 CRF 24, en yuksek 6000 kb/s), kolay goruntu: en cok'; arg = @(); tur = 'EnCok'; pay = 0.01 },
+            @{ ad = 'TikTok varsayilani (0.24.0), gurultulu 1080p60 (CRF 24 ust siniri asar): en cok, sinira ulasir'; src = $zor; arg = @(); tur = 'EnCok'; pay = 0.01; enaz = -0.25 },
+            @{ ad = 'TikTok varsayilani (0.24.0), uzun hareketli goruntu (60 sn 720p60, kayan desen + gurultu): en cok'; src = $uzun; arg = @(); tur = 'EnCok'; pay = 0.01 },
+            @{ ad = 'TikTok (0.24.0), x265 QpMax 30, gurultulu 1080p60: en cok yine tutuyor mu (ya da tahmin yok)'; src = $zor; arg = @('--ayarla', 'Video.X265.QpMax=30'); tur = 'EnCok'; pay = 0.01; yokOlabilir = $true }
           )
           $satirlar = @(); $hatali = 0; $i = 0
           foreach ($d in $durumlar) {
@@ -986,7 +1054,8 @@ jobs:
             Write-Host "::endgroup::"
             $t = ($log | Where-Object { $_ -match '^TAHMIN_BAYT=(\d+) TAHMIN_TUR=(\w+)' } | Select-Object -First 1)
             $sonuc = 'OK'; $ozet = ''
-            if ($rc -ne 0 -or -not $t) { $sonuc = "HATA (kod $rc, tahmin: $t)" }
+            if ($rc -eq 0 -and -not $t -and $d.yokOlabilir) { $ozet = 'tahmin yok (program "en cok" yazmadi: QpMax VBV''yi asabilir)' }
+            elseif ($rc -ne 0 -or -not $t) { $sonuc = "HATA (kod $rc, tahmin: $t)" }
             else {
               $null = $t -match '^TAHMIN_BAYT=(\d+) TAHMIN_TUR=(\w+)'
               $tahmin = [double]$Matches[1]; $tur = $Matches[2]
@@ -1097,9 +1166,9 @@ jobs:
             @{ ad = 'Profil high, 8x8 DCT kapali, VBV 55000 / 70000 (dosya Main olur)'; k = '10_'; arg = (A 'Video.X264.Profil=high', 'Video.X264.Dct8x8=false', 'Video.X264.VbvMaks=55000', 'Video.X264.VbvTampon=70000'); bek = '5.0'; alt = $true },
             @{ ad = 'Profil kaynak (High), VBV 55000 / 70000'; k = '10_'; arg = (A 'Video.X264.Profil=kaynak', 'Video.X264.VbvMaks=55000', 'Video.X264.VbvTampon=70000'); bek = '4.1'; alt = $true },
             @{ ad = 'YouTube varsayilani (Main), VBV 55000 / 70000 (Main 4.1 / 4.2 siniri 50000 / 62500: 5.0)'; k = '10_'; arg = (A 'Video.X264.VbvMaks=55000', 'Video.X264.VbvTampon=70000'); bek = '5.0'; alt = $true },
-            @{ ad = 'TikTok varsayilani (veryslow, 16 referans, 8 B-kare), 1080p60 High@4.2'; k = '01_'; p = @(); arg = @(); bek = '5.1'; alt = $true },
-            @{ ad = 'TikTok varsayilani, 1080x1920 29.97 High@4.0'; k = '02_'; p = @(); arg = @(); bek = '5.1'; alt = $true },
-            @{ ad = 'TikTok varsayilani, 1080p30 High@4.0'; k = '10_'; p = @(); arg = @(); bek = '5.1'; alt = $true },
+            @{ ad = '0.23.9 TikTok varsayilani (veryslow, 16 referans, 8 B-kare), 1080p60 High@4.2'; k = '01_'; p = @('--profil', 'tiktok-0239'); arg = @(); bek = '5.1'; alt = $true },
+            @{ ad = '0.23.9 TikTok varsayilani, 1080x1920 29.97 High@4.0'; k = '02_'; p = @('--profil', 'tiktok-0239'); arg = @(); bek = '5.1'; alt = $true },
+            @{ ad = '0.23.9 TikTok varsayilani, 1080p30 High@4.0'; k = '10_'; p = @('--profil', 'tiktok-0239'); arg = @(); bek = '5.1'; alt = $true },
             @{ ad = 'CIF 1.1: 3 referans'; k = 'cif'; arg = $vbvYok; bek = '1.2'; alt = $true },
             @{ ad = 'CIF 1.1: 2 referans'; k = 'cif'; arg = $vbvYok + (A 'Video.X264.Ref=2'); bek = '1.1' },
             @{ ad = 'CIF 1.1: 2 referans, 1 B-kare (piramit olmaz)'; k = 'cif'; arg = $vbvYok + (A 'Video.X264.Ref=2', 'Video.X264.BKare=1'); bek = '1.1' },
@@ -1113,7 +1182,7 @@ jobs:
           foreach ($d in $durumlar) {
             $i++
             $src = if ($d.k -eq 'cif') { $cif } else { Kaynak $d.k }
-            # Profil verilmemisse YouTube; 'p' bos ise TikTok varsayilani
+            # Profil verilmemisse YouTube; 'p' verilmisse o (0.24.0: TikTok x264 denemeleri tiktok-0239)
             $prof = if ($d.ContainsKey('p')) { @($d.p) } else { @('--profil', 'youtube') }
             $log = & ./smoke/ReliosExport.Smoke.exe $src (Join-Path $PWD "seviye/$i") @prof '--sadece-komut' @($d.arg) 2>&1 | ForEach-Object { "$_" }
             $komut = [string]($log | Where-Object { $_ -like 'Komut 1/*' } | Select-Object -First 1)
