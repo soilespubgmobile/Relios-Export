@@ -133,5 +133,7 @@ try {
     }
 } finally {
     foreach($rule in $rules){$rule|Remove-NetFirewallRule}
+    # Engel sırasında önbelleğe giren olumsuz DNS yanıtları sonraki yükleme adımını düşürmesin (ENOTFOUND, 0.23.9).
+    if($rules.Count){Clear-DnsClientCache -ErrorAction SilentlyContinue}
     $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = $oncekiBundle
 }
