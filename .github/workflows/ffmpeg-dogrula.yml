@@ -908,8 +908,9 @@ jobs:
           $man = Get-Content (Join-Path $kok hdr_manifest.json) -Raw -Encoding utf8 | ConvertFrom-Json
           $smoke = (Resolve-Path ./smoke/ReliosExport.Smoke.exe).Path
           function Bul($ad) { $man | Where-Object { $_.dosya -eq $ad } | Select-Object -First 1 }
-          # Kayipsiz 4:4:4 cikti: renk kodlama kaybi olmadan karsilastirilir (TikTok varsayilani + High 4:4:4, CRF 0, ultrafast, VBV yok).
-          $hassas = @('--ayarla', 'Video.X264.Profil=high444', '--ayarla', 'Video.X264.Crf=0', '--ayarla', 'Video.X264.OnAyar=ultrafast',
+          # Kayipsiz 4:4:4 cikti: renk kodlama kaybi olmadan karsilastirilir (0.23.9'un x264 TikTok'u + High 4:4:4, CRF 0, ultrafast,
+          # VBV yok; 0.24.0'da TikTok varsayilani x265 oldugundan --profil tiktok-0239: yoksa x264 ayarlari yok sayilirdi).
+          $hassas = @('--profil', 'tiktok-0239', '--ayarla', 'Video.X264.Profil=high444', '--ayarla', 'Video.X264.Crf=0', '--ayarla', 'Video.X264.OnAyar=ultrafast',
                       '--ayarla', 'Video.X264.VbvMaks=null', '--ayarla', 'Video.X264.VbvTampon=null')
           $isler = @()
           foreach ($k in $man) { $isler += @{ k = $k; ad = 'kayipsiz 4:4:4'; arg = $hassas; renk = 'hassas'; kirp = '0'; ayni = '1' } }

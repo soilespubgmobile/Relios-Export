@@ -60,7 +60,8 @@ def yan_bilgiler(s):
 
 # H.264 / HEVC SEI mesajlarinin HDR turleri (ITU-T H.264 D.1, H.265 D.2; numaralar ayni): bitstream'in kendisinden okunur
 # (cozucunun bunu kareye mi akisa mi koydugundan bagimsiz; FFmpeg 9.0'da kare yan bilgisinde gorunmuyor).
-HDR_SEI = {137: "mastering display (137)", 144: "content light level (144)", 148: "ambient viewing (148)"}
+HDR_SEI = {137: "mastering display (137)", 144: "content light level (144)", 147: "alternative transfer (147)",
+           148: "ambient viewing (148)"}
 
 
 def sei_turleri(yol, kodek="h264"):
@@ -133,7 +134,7 @@ def kutular(veri, bas, son):
 
 
 def ornek_girdisi_kutulari(yol):
-    """MP4 / MOV: goruntu izinin ornek girdisindeki (avc1) kutular ve colr degerleri."""
+    """MP4 / MOV: goruntu izinin ornek girdisindeki (avc1 / avc3 / hvc1 / hev1) kutular ve colr degerleri."""
     with open(yol, "rb") as f:
         veri = f.read()
     sonuc = []
@@ -146,7 +147,7 @@ def ornek_girdisi_kutulari(yol):
                 in_(b, s, yol_ + [tur])
             elif tur == "stsd":
                 for et, eb, es in kutular(veri, b + 8, s):
-                    if et in ("avc1", "avc3"):
+                    if et in ("avc1", "avc3", "hvc1", "hev1"):
                         for ct, cb, cs in kutular(veri, eb + 78, es):
                             sonuc.append(ct)
                             if ct == "colr":

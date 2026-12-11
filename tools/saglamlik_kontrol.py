@@ -123,7 +123,9 @@ if ov is None:
     sys.exit(1)
 
 # 1) Hatasiz cozulme (bastan sona)
-r = run(["ffmpeg", "-v", "error", "-xerror", "-i", cikti, "-f", "null", "-"])
+# passthrough + demux zaman tabanı: çıktı zamanları korunmuş (VFR) olabilir; kare hızına göre seçilen null zaman tabanında
+# yakın kareler aynı dts'ye düşüp "non monotonically increasing dts" iletisi verir (dosyada değil, denetimin kendisinde).
+r = run(["ffmpeg", "-v", "error", "-xerror", "-i", cikti, "-fps_mode", "passthrough", "-enc_time_base", "demux", "-f", "null", "-"])
 chk("Çıktı baştan sona hatasız çözülüyor", "hata yok", "hata yok" if r.returncode == 0 and not r.stderr.strip()
     else (r.stderr.strip().splitlines() or ["kod %d" % r.returncode])[-1][:120], r.returncode == 0 and not r.stderr.strip())
 
