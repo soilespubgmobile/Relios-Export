@@ -224,7 +224,7 @@ def benzet(yukleme: Path, ad: str, gecici: Path, kaynak_bilgi: dict) -> list[tup
         args += ["-c:v", "libx265", "-preset", "medium", "-b:v", f"{kbps}k", "-maxrate", f"{kbps}k", "-bufsize",
                  f"{kbps * 2}k", "-x265-params", f"log-level=error:pools={ISP}:frame-threads=2", str(yol)]
         t0 = time.time()
-        komut(args)
+        renk_donusumu_yok(komut(args[:3] + ["-v", "verbose"] + args[5:]).stderr)
         b = bilgi(yol)
         cikti.append((bad, yol, {"kbps": round(akis_bayt(yol) * 8 / (b["kare"] / b["fps"]) / 1000, 1),
                                  "sure": round(time.time() - t0, 1), "fps": fps}))
@@ -265,17 +265,33 @@ HEVC = os.environ.get("HEVC", "")
 
 
 def x265_secenekleri(kaynak: Path, varyant: str, crf: float, gecici: Path) -> list[str]:
-    """Programın x265 parametre dizisi (HevcSecenekleri) bu varyant ve CRF için."""
+    """Programın x265 parametre dizisi (HevcSecenekleri) bu varyant ve CRF için.
+    "x265:" ile başlayan ek, programda alanı olmayan bir x265 ayarıdır (yalnızca çalışmada denenir; ör.
+    "x265:b-intra=1" ya da "x265:tu-intra-depth=3:tu-inter-depth=3"): programın -x265-params dizisinin sonuna eklenir
+    (x265 sıradakini sonuncuyla değiştirir)."""
     ad, _, ek = varyant.partition("@")
     _, ayarlar, _ = X265_VARYANTLAR[ad]
+    ekler = [x for x in ek.split(",") if x]
+    ham = [x[5:] for x in ekler if x.startswith("x265:")]
+    alanlar = [x for x in ekler if not x.startswith("x265:")]
     args = [SMOKE, str(kaynak), str(gecici / "smoke"), "--sadece-komut", "--kodlayici-kontrol"]
-    for a in X265_TEMEL + ayarlar + [f"Video.X265.Kalite={int(crf)}"] + [x for x in ek.split(",") if x]:
+    for a in X265_TEMEL + ayarlar + [f"Video.X265.Kalite={int(crf)}"] + alanlar:
         args += ["--ayarla", a]
     r = subprocess.run(args, capture_output=True, text=True, timeout=600)
     satir = next((x for x in r.stdout.splitlines() if x.startswith("KODLAYICI_JSON=")), None)
     if satir is None:
         raise RuntimeError("Smoke parametre dizisi vermedi:\n" + r.stdout[-2000:] + r.stderr[-2000:])
-    return json.loads(satir.split("=", 1)[1])
+    secenekler = json.loads(satir.split("=", 1)[1])
+    return ham_ekle(secenekler, ham)
+
+
+def ham_ekle(secenekler: list[str], ham: list[str]) -> list[str]:
+    if not ham:
+        return secenekler
+    if any(not re.fullmatch(r"[a-z0-9-]+=[^:=\s]+(:[a-z0-9-]+=[^:=\s]+)*", h) for h in ham):
+        raise ValueError(f"x265 ayarı yanlış yazılmış: {ham}")
+    i = secenekler.index("-x265-params")
+    return secenekler[:i + 1] + [secenekler[i + 1] + ":" + ":".join(ham)] + secenekler[i + 2:]
 
 
 def x265_kodla(kaynak: Path, cikti: Path, secenekler: list[str]) -> None:
