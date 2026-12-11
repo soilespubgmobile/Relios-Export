@@ -386,9 +386,69 @@ def cmd_olc(a: argparse.Namespace) -> None:
                 yaz("SONUC", d)
 
 
+def kare_ozetleri(yol: Path) -> list[str]:
+    """Çözülen karelerin md5'leri, sırayla (zaman damgasından bağımsız)."""
+    r = komut([FF, "-hide_banner", "-nostdin", "-v", "error", "-i", str(yol), "-map", "0:v:0", "-an",
+               "-f", "framemd5", "-"])
+    return [s.rsplit(",", 1)[1].strip() for s in r.stdout.splitlines() if s and not s.startswith("#")]
+
+
+def cmd_program(a: argparse.Namespace) -> None:
+    """Programın kendi yolu (Smoke gerçek dışa aktarma: Exporter → VideoCiktisi.HevcYaz → son kap) ile çalışmanın aracı
+    (x265_kodla) aynı ayarla aynı kaynağı kodlar; çözülen kareler, akış boyutu ve ölçüler karşılaştırılır."""
+    kaynak = Path(a.kaynak)
+    kb = bilgi(kaynak)
+    sure = kb["kare"] / kb["fps"]
+    crf = float(a.crf)
+    ad, _, ek = a.varyant.partition("@")
+    _, ayarlar, _ = X265_VARYANTLAR[ad]
+    alanlar = [x for x in ek.split(",") if x]
+    if any(x.startswith("x265:") for x in alanlar):
+        raise ValueError("programın yolunda yalnızca programın alanları denenir")
+    with tempfile.TemporaryDirectory(dir=a.gecici) as g:
+        gecici = Path(g)
+        klasor = gecici / "program"
+        klasor.mkdir()
+        args = [SMOKE, str(kaynak), str(klasor)]
+        for x in X265_TEMEL + ayarlar + [f"Video.X265.Kalite={int(crf)}"] + alanlar:
+            args += ["--ayarla", x]
+        t0 = time.time()
+        r = subprocess.run(args, capture_output=True, text=True, errors="replace", timeout=7200)
+        t_prog = time.time() - t0
+        cikti = next((s.split(": ", 1)[1].strip() for s in r.stdout.splitlines() if s.startswith("Çıktı: ")), None)
+        if r.returncode or not cikti:
+            raise RuntimeError(f"Smoke dışa aktarması başarısız ({r.returncode}):\n{r.stdout[-3000:]}{r.stderr[-2000:]}")
+        for s in r.stdout.splitlines():
+            if s.startswith(("KAYNAK_ZAMANI=", "Video:", "NOT=", "Bilgi:")):
+                print(f"SMOKE|{s}", flush=True)
+        prog = Path(cikti)
+        arac = gecici / "arac.mp4"
+        secenekler = x265_secenekleri(kaynak, a.varyant, crf, gecici)
+        t0 = time.time()
+        x265_kodla(kaynak, arac, secenekler)
+        t_arac = time.time() - t0
+        kp, ka = kare_ozetleri(prog), kare_ozetleri(arac)
+        bp, ba = akis_bayt(prog), akis_bayt(arac)
+        d = {"klip": a.ad, "varyant": a.varyant, "crf": crf, "cikti": prog.name, "kodlayici": kodlayici_surumu(prog),
+             "profil": profil_seviye(prog), "kare_program": len(kp), "kare_arac": len(ka),
+             "ayni_kareler": kp == ka, "farkli_kare": sum(1 for x, y in zip(kp, ka) if x != y) + abs(len(kp) - len(ka)),
+             "bayt_program": bp, "bayt_arac": ba, "bayt_orani": round(bp / ba, 5),
+             "kbps_program": round(bp * 8 / sure / 1000, 1), "sure_program": round(t_prog, 1),
+             "sure_arac": round(t_arac, 1), "secenekler": " ".join(secenekler)}
+        d["dogrudan_program"] = olc_vmaf(prog, kaynak, kb["fps"], None, None, "program", gecici, cambi=True)
+        d["dogrudan_arac"] = olc_vmaf(arac, kaynak, kb["fps"], None, None, "arac", gecici, cambi=True)
+        yaz("PROGRAM", d)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     alt = p.add_subparsers(dest="komut", required=True)
+    pr = alt.add_parser("program")
+    pr.add_argument("--kaynak", required=True)
+    pr.add_argument("--ad", required=True)
+    pr.add_argument("--varyant", required=True)
+    pr.add_argument("--crf", default="24")
+    pr.add_argument("--gecici", default=None)
     k = alt.add_parser("kaynak")
     k.add_argument("--kaynak", required=True)
     k.add_argument("--ad", required=True)
@@ -404,6 +464,8 @@ def main() -> None:
     a = p.parse_args()
     if a.komut == "kaynak":
         cmd_kaynak(a)
+    elif a.komut == "program":
+        cmd_program(a)
     elif a.komut == "olc":
         cmd_olc(a)
     else:

@@ -235,12 +235,25 @@ jobs:
           set -o pipefail
           crf="$CRFLER"; is="$SPEC"
           case "$SPEC" in *"#"*) crf="${SPEC#*#}"; is="${SPEC%%#*}";; esac
-          if [[ "$is" =~ ^[A-Z]$ ]]; then sec=(--grup "$is"); else sec=(--varyant "$is"); fi
           echo "is: $is  crf: $crf"
+          cikti="sonuc-${{ matrix.klip.ad }}-${{ matrix.grup.ad }}.txt"
+          if [[ "$is" == PROG:* ]]; then
+            # Programin kendi yolu (Smoke gercek disa aktarma) ile calismanin araci ayni ayarla karsilastirilir.
+            : > "$cikti"
+            rc=0
+            for c in ${crf//,/ }; do
+              SMOKE="$PWD/motor/smoke/ReliosExport.Smoke" HEVC="$PWD/motor/hevc" \
+              FFMPEG=ff/bin/ffmpeg FFPROBE=ff/bin/ffprobe ISP=4 python3 -X utf8 -I tools/tiktok_calisma.py program \
+                --kaynak "ref/${{ matrix.klip.ad }}.mkv" --ad "${{ matrix.klip.ad }}" --varyant "${is#PROG:}" \
+                --crf "$c" | tee -a "$cikti" || rc=1
+            done
+            exit $rc
+          fi
+          if [[ "$is" =~ ^[A-Z]$ ]]; then sec=(--grup "$is"); else sec=(--varyant "$is"); fi
           SMOKE="$PWD/motor/smoke/ReliosExport.Smoke" HEVC="$PWD/motor/hevc" \
           FFMPEG=ff/bin/ffmpeg FFPROBE=ff/bin/ffprobe ISP=4 python3 -X utf8 -I tools/tiktok_calisma.py olc \
             --kaynak "ref/${{ matrix.klip.ad }}.mkv" --ad "${{ matrix.klip.ad }}" "${sec[@]}" \
-            --crf "$crf" | tee "sonuc-${{ matrix.klip.ad }}-${{ matrix.grup.ad }}.txt"
+            --crf "$crf" | tee "$cikti"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -267,5 +280,5 @@ jobs:
       - name: Tum sonuclar
         run: |
           ls -la s
-          cat s/*.txt | grep -E '^(KAYNAK|SONUC|X264)\|' | sort -u
+          cat s/*.txt | grep -E '^(KAYNAK|SONUC|X264|PROGRAM|SMOKE)\|' | sort -u
           echo "SATIR: $(cat s/*.txt | grep -cE '^SONUC\|')"
