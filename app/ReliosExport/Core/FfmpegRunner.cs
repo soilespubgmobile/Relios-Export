@@ -287,7 +287,8 @@ public static class Exporter
     /// satırda gösterilecek hatayı döndürür: ilk satırda neden ve saklanan dosyanın adı, günlükte beklenen / ölçülen
     /// değerler ve dosyanın tam yolu. Dosya taşınamazsa (izin, disk) hata yine döner, dosya silinir.
     /// </summary>
-    internal static FfmpegHatasi DogrulanamayaniSakla(Exception neden, ProfilAyarlari a, string temp, string output, string uzanti)
+    internal static FfmpegHatasi DogrulanamayaniSakla(Exception neden, ProfilAyarlari a, string temp, string output, string uzanti,
+        bool yenidenDenendi = true)
     {
         var ek = neden is BoyutAsildi ? ".hedef-asildi" : ".dogrulanamadi";
         var sira = 1;
@@ -315,7 +316,9 @@ public static class Exporter
 
         var tr = CultureInfo.GetCultureInfo("tr-TR");
         var aciklama = neden is BoyutAsildi b
-            ? string.Create(tr, $"Çıktı hedef boyutu ikinci kodlamada da aştı: {BoyutTahmini.Yaz(b.Bayt)} ({b.Bayt:N0} bayt), hedef en çok {a.Video.HedefMb} MB.")
+            ? yenidenDenendi
+                ? string.Create(tr, $"Çıktı hedef boyutu ikinci kodlamada da aştı: {BoyutTahmini.Yaz(b.Bayt)} ({b.Bayt:N0} bayt), hedef en çok {a.Video.HedefMb} MB.")
+                : string.Create(tr, $"Çıktı hedef boyutu aştı: {BoyutTahmini.Yaz(b.Bayt)} ({b.Bayt:N0} bayt), hedef en çok {a.Video.HedefMb} MB. Daha düşük bit hızıyla yeniden kodlamaya yer yok (görüntü bit hızı {VideoCiktisi.EnAzButceKbps} kb/s'nin altına iner): MB değerini artır.")
             : neden.Message;
         var yer = saklanan is null
             ? " Dosya saklanamadı."
@@ -433,7 +436,7 @@ public static class Exporter
             }
             catch (BoyutAsildi ex)
             {
-                var pay = 0.85 * a.Video.HedefMb * 1000000 / ex.Bayt;
+                var pay = VideoCiktisi.YenidenDenemePayi(a, ex.Bayt);
                 onInfo?.Invoke("Boyut sınırı için daha düşük bit hızıyla yeniden kodlanıyor");
                 return await DisaAktarAsync(input, outputFolder, profile, a, media, ses, progress, onInfo, ct, onEsitleme, onNot, pay);
             }
@@ -903,14 +906,16 @@ public static class Exporter
             {
                 dogrulama = await VideoCiktisi.Dogrula(temp, a, media, ses, ct);
             }
-            catch (Exception ex) when (ex is InvalidDataException || (ex is BoyutAsildi && butcePayi < 1))
+            catch (Exception ex) when (ex is InvalidDataException
+                                       || (ex is BoyutAsildi b && (butcePayi < 1 || !VideoCiktisi.YenidenDenenebilir(a, media, ses, b.Bayt))))
             {
-                // Tam yazılmış, okunabilen ama doğrulamayı geçemeyen çıktı (ya da hedef boyutu ikinci kodlamada da aşan)
+                // Tam yazılmış, okunabilen ama doğrulamayı geçemeyen çıktı (ya da hedef boyutu ikinci kodlamada da aşan, ya
+                // da ilk kodlamada aşan ama ikinci kodlamanın görüntü bütçesi 32 kb/s'nin altına inecek olan: 0.23.9)
                 // silinmez: ayrı adla saklanır, satır hatalı olur, günlükte beklenen / ölçülen değerler ve dosyanın yeri yazar.
                 // Yarım kalan ya da iptal edilen dosya yine silinir (finally). İlk kodlamada aşılan boyut: daha düşük bit
                 // hızıyla yeniden kodlanır (ExportAsync).
                 ct.ThrowIfCancellationRequested();
-                throw DogrulanamayaniSakla(ex, a, temp, output, uzanti);
+                throw DogrulanamayaniSakla(ex, a, temp, output, uzanti, yenidenDenendi: butcePayi < 1);
             }
 
             ct.ThrowIfCancellationRequested();

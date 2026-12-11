@@ -241,6 +241,13 @@ catch (FfmpegHatasi ex)
     Console.WriteLine("Günlük: " + (ex.GunlukDosyasi ?? "(yazılamadı)"));
     return 5;
 }
+catch (InvalidOperationException ex)
+{
+    // Başlamadan reddedilen ayar (ör. ön kontrolde 32 kb/s'nin altına inen hedef boyut): program satırda Türkçe iletiyi
+    // gösterir; deneme aracı da yakalanmamış istisnayla değil 5 koduyla biter (0.23.9, Codex'in RTX testi).
+    Console.WriteLine("HATA: " + ex.Message);
+    return 5;
+}
 
 // Ayar nesnesinin yazılabilir her alanı (iç içe ayar nesnelerine girerek): {"yol", "tur", "bos", "degerler"}.
 static IEnumerable<string> AyarAlanlari(Type tip, string onek)

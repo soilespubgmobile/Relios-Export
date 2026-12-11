@@ -234,6 +234,55 @@ internal static partial class BirimKontrol
         // Uyarı tahmini x264 CBR'de kalır (yalnızca uyarı; ret değil).
         Kontrol("x264 CBR tahmini var (uyarı için)", "True", (BoyutTahmini.Hesapla(cbr, on, sesSecimi) is { Bayt: > 0 }).ToString());
 
+        // Hedef MB'de ilk çıktı aşınca (0.23.9, Codex'in RTX testi: 1 MB + QP üst sınırı 5): ikinci kodlamanın görüntü bütçesi
+        // 32 kb/s'nin altına inecekse yeniden denenmez; ilk çıktı ".hedef-asildi" adıyla saklanır, günlük yazılır (eskiden
+        // dosya silinip "ses ve kap" iletisi çıkıyordu). 10 MB hedef, 100 sn, AAC 128: görüntü ~623 kb/s × pay.
+        var hedef = Varsayilanlar.YouTube();
+        hedef.Video.HedefMb = 10;
+        Kontrol("Hedef MB: yeniden deneme payı (×1000)", "425", Math.Round(VideoCiktisi.YenidenDenemePayi(hedef, 20_000_000) * 1000).ToString(CultureInfo.InvariantCulture));
+        Kontrol("Hedef MB: 20 MB çıktı yeniden denenir", "True", VideoCiktisi.YenidenDenenebilir(hedef, on, sesSecimi, 20_000_000).ToString());
+        Kontrol("Hedef MB: 400 MB çıktı yeniden denenmez (bütçe < 32 kb/s)", "False", VideoCiktisi.YenidenDenenebilir(hedef, on, sesSecimi, 400_000_000).ToString());
+        Kontrol("Hedef MB: eşik = Butce'nin sınırı", "True",
+            (VideoCiktisi.ButceKbps(hedef, on, sesSecimi, VideoCiktisi.YenidenDenemePayi(hedef, 400_000_000)) < VideoCiktisi.EnAzButceKbps).ToString());
+        // Sınırın iki yanı (Codex): YenidenDenenebilir ile ikinci Butce aynı yuvarlanmış bütçeyi kullanmalı — tam 32 kb/s
+        // yeniden denenir (Butce atmaz), 31 kb/s'de çıktı saklanır (Butce atar).
+        long bayt32 = 0, bayt31 = 0;
+        for (long b = 100_000_000; b <= 300_000_000 && (bayt32 == 0 || bayt31 == 0); b += 50_000)
+        {
+            var kbps = VideoCiktisi.ButceKbps(hedef, on, sesSecimi, VideoCiktisi.YenidenDenemePayi(hedef, b));
+            if (kbps == 32 && bayt32 == 0) bayt32 = b;
+            if (kbps == 31 && bayt31 == 0) bayt31 = b;
+        }
+        bool Atar(long b)
+        {
+            try { VideoCiktisi.Butce(hedef.Kopya(), on, sesSecimi, VideoCiktisi.YenidenDenemePayi(hedef, b)); return false; }
+            catch (InvalidOperationException) { return true; }
+        }
+        Kontrol("Hedef MB: bütçe tam 32 kb/s → yeniden denenir, Butce atmaz", "True False",
+            bayt32 > 0 ? VideoCiktisi.YenidenDenenebilir(hedef, on, sesSecimi, bayt32) + " " + Atar(bayt32) : "bulunamadı");
+        Kontrol("Hedef MB: bütçe 31 kb/s → saklanır, Butce atar", "False True",
+            bayt31 > 0 ? VideoCiktisi.YenidenDenenebilir(hedef, on, sesSecimi, bayt31) + " " + Atar(bayt31) : "bulunamadı");
+        var saklaKlasoru = Path.Combine(Path.GetTempPath(), "relios-birim-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(saklaKlasoru);
+        try
+        {
+            var yarim = Path.Combine(saklaKlasoru, "film_YouTube.mov.1a.part.mov");
+            File.WriteAllBytes(yarim, [1, 2, 3]);
+            var hata = Exporter.DogrulanamayaniSakla(new BoyutAsildi(400_000_000), hedef, yarim, Path.Combine(saklaKlasoru, "film_YouTube.mov"), ".mov", yenidenDenendi: false);
+            Kontrol("Yeniden denenemeyen aşım: ileti", "True", hata.Message.Contains("Daha düşük bit hızıyla yeniden kodlamaya yer yok", StringComparison.Ordinal).ToString());
+            Kontrol("Yeniden denenemeyen aşım: dosya saklandı", "True",
+                (File.Exists(Path.Combine(saklaKlasoru, "film_YouTube.hedef-asildi.mov")) && hata.Message.EndsWith("Dosya ayrı adla saklandı: film_YouTube.hedef-asildi.mov", StringComparison.Ordinal)).ToString());
+            var ikinci = Path.Combine(saklaKlasoru, "film_YouTube.mov.1b.part.mov");
+            File.WriteAllBytes(ikinci, [4, 5]);
+            var hata2 = Exporter.DogrulanamayaniSakla(new BoyutAsildi(12_000_000), hedef, ikinci, Path.Combine(saklaKlasoru, "film_YouTube.mov"), ".mov");
+            Kontrol("İkinci kodlamada aşım: ileti ve sıradaki ad", "True",
+                (hata2.Message.StartsWith("Çıktı hedef boyutu ikinci kodlamada da aştı", StringComparison.Ordinal) && File.Exists(Path.Combine(saklaKlasoru, "film_YouTube.hedef-asildi_2.mov"))).ToString());
+        }
+        finally
+        {
+            Directory.Delete(saklaKlasoru, recursive: true);
+        }
+
         // Kişisel profillerde ad ve dosya eki çakışmaz (0.23.8'e kadar "A?" ile "A*" aynı eki, "_A_", alıyordu).
         Console.WriteLine();
         Console.WriteLine("--- Kişisel profil adı ve dosya eki, katı okunan yarım liste");

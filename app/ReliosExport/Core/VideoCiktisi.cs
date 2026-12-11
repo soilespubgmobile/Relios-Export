@@ -71,6 +71,31 @@ internal static class VideoCiktisi
         }
     }
 
+    /// <summary>Hedef boyutta görüntünün en düşük bit hızı (kb/s): altında kodlama başlatılmaz.</summary>
+    internal const int EnAzButceKbps = 32;
+
+    /// <summary>
+    /// Hedef boyutta görüntünün bit hızı (kb/s, aşağı yuvarlanmış, sınırsız; atmaz): MB ondalıktır, kap başlıkları, ses
+    /// paketleri ve kodlayıcı sapması için yer bırakılır. <paramref name="pay"/>: ilk çıktı hedefi aştıysa küçültme
+    /// (<see cref="YenidenDenemePayi"/>).
+    /// </summary>
+    internal static double ButceKbps(ProfilAyarlari a, MediaInfo m, SesSecimi ses, double pay = 1)
+    {
+        var toplamKbit = (a.Video.HedefMb * 1000000d * 0.94 - 8192) * 8 / 1000;
+        var sesKbit = BoyutTahmini.SesBitHizi(a.Ses, ses) * BoyutTahmini.SesSuresi(a, m, ses);
+        return Math.Floor((toplamKbit - sesKbit) / BoyutTahmini.VideoSuresi(m) * pay);
+    }
+
+    /// <summary>İlk çıktı hedef boyutu aşınca ikinci kodlamanın küçültme payı (dışa aktarma ve doğrulama aynı hesabı kullanır).</summary>
+    internal static double YenidenDenemePayi(ProfilAyarlari a, long bayt) => 0.85 * a.Video.HedefMb * 1000000 / bayt;
+
+    /// <summary>
+    /// İlk çıktı hedef boyutu aştığında daha düşük bit hızıyla yeniden kodlanabilir mi: ikinci kodlamanın görüntü bütçesi
+    /// en az <see cref="EnAzButceKbps"/> olmalı (0.23.9; değilse ilk çıktı ".hedef-asildi" adıyla saklanır, günlük yazılır).
+    /// </summary>
+    internal static bool YenidenDenenebilir(ProfilAyarlari a, MediaInfo m, SesSecimi ses, long bayt) =>
+        bayt > 0 && BoyutTahmini.VideoSuresi(m) > 0 && ButceKbps(a, m, ses, YenidenDenemePayi(a, bayt)) >= EnAzButceKbps;
+
     public static int? Butce(ProfilAyarlari a, MediaInfo m, SesSecimi ses, double pay = 1)
     {
         if (a.Video.HedefMb == 0) return null;
@@ -80,11 +105,8 @@ internal static class VideoCiktisi
         if (videoSuresi <= 0)
             throw new InvalidOperationException("Süre okunamadığı için boyut hedefi hesaplanamadı.");
 
-        // MB ondalıktır. Kap başlıkları, ses paketleri ve kodlayıcı sapması için yer bırak.
-        var toplamKbit = (a.Video.HedefMb * 1000000d * 0.94 - 8192) * 8 / 1000;
-        var sesKbit = BoyutTahmini.SesBitHizi(a.Ses, ses) * BoyutTahmini.SesSuresi(a, m, ses);
-        var deger = Math.Floor((toplamKbit - sesKbit) / videoSuresi * pay);
-        if (deger < 32) throw new InvalidOperationException("Ses ve kap bilgileri bu hedefe sığmıyor. MB değerini artır veya ses bit hızını düşür.");
+        var deger = ButceKbps(a, m, ses, pay);
+        if (deger < EnAzButceKbps) throw new InvalidOperationException("Ses ve kap bilgileri bu hedefe sığmıyor. MB değerini artır veya ses bit hızını düşür.");
         var kbps = (int)Math.Min(deger, 1000000);
         if (a.Video.Kodlayici == VideoKodlayici.X264)
         {
