@@ -14,7 +14,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-import kare_izgarasi as ki
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I ile de (betiğin klasörü yola eklenmez)
+import kare_izgarasi as ki  # noqa: E402
 
 
 def kareler(ffprobe, yol):
