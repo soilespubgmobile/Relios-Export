@@ -1040,7 +1040,10 @@ def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
         farklar.append(f'{len(vs)} görüntü izi')
         return farklar, ''
     o = vs[0]
-    hevc = v['Kodlayici'] == 'X265'
+    # Ayar dosyasında "Kodlayici" eski sürümlerin okuyabildiği H.264 değeridir (x265 → X264, HEVC NVENC → Nvenc);
+    # gerçek seçim HEVC'de "EkKodlayici"de (ProfilAyarlari.H264Uyumu / EkKodlayici; 0.24.0'da TikTok varsayılanı x265).
+    kod = v.get('EkKodlayici') or v['Kodlayici']
+    hevc = kod == 'X265'
     if o.get('codec_name') != ('hevc' if hevc else 'h264'):
         farklar.append(f'görüntü {o.get("codec_name")}')
     sv = svs[0]
@@ -1062,7 +1065,7 @@ def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
     if p_ == 'kaynak':
         sp_ = sv.get('profile') or ''
         p_ = 'main' if sv.get('codec_name') != 'h264' or not sp_ else 'baseline' if 'Baseline' in sp_ else 'high' if 'High' in sp_ else 'main'
-    if v['Kodlayici'] == 'X264' and x_.get('Gecmeli') and p_ != 'baseline' and p_ not in ('high422', 'high444'):
+    if kod == 'X264' and x_.get('Gecmeli') and p_ != 'baseline' and p_ not in ('high422', 'high444'):
         bh -= bh % 4  # x264: geçmeli 4:2:0'da yükseklik 4'ün katı
     if (int(o['width']), int(o['height'])) != (bw, bh):
         farklar.append(f'boyut {o["width"]}x{o["height"]} (beklenen {bw}x{bh})')
