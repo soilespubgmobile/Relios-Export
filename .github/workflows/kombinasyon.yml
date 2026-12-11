@@ -103,14 +103,16 @@ jobs:
         if: matrix.parca == 1
         run: python -X utf8 tools/nvenc_kisa_gop.py --smoke smoke/ReliosExport.Smoke.exe --fixtures komb --report kisa-gop.json
 
-      - name: Ek kodlayıcı denemeleri için HEVC motoru
-        if: matrix.parca == 1
+      # 0.24.0: TikTok varsayılanı x265 (varsayılan grubunda her parçada gerçek HEVC kodlaması): motor bütün parçalarda.
+      - name: HEVC motoru (onaylı hevc.exe; TikTok varsayılanı ve ek kodlayıcı denemeleri)
         uses: ./.github/actions/hevc-motoru
+
+      - name: HEVC motorunu deneme aracına kopyala
+        run: Copy-Item app/ReliosExport/ffmpeg/hevc.exe smoke/ffmpeg/ -Force
 
       - name: CPU, NVIDIA komutları ve görüntü kopyalama kapsamı
         if: matrix.parca == 1
         run: |
-          Copy-Item app/ReliosExport/ffmpeg/hevc.exe smoke/ffmpeg/
           python -X utf8 -I tools/kodlayici_kapsami.py --smoke smoke/ReliosExport.Smoke.exe --sonuc kodlayici.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
