@@ -101,7 +101,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq nasm ninja-build > /dev/null
           bash tools/tiktok_hevc_linux.sh "$RUNNER_TEMP/hevc" motor
       - name: Motorun surumu
-        run: motor/hevc -hide_banner -version | head -3; motor/hevc -hide_banner -h encoder=libx265 | head -2
+        run: motor/hevc -hide_banner -version | sed -n '1,3p'; motor/hevc -hide_banner -h encoder=libx265 | sed -n '1,2p'
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
@@ -111,7 +111,7 @@ jobs:
           set -euo pipefail
           dotnet publish tools/ReliosExport.Smoke/ReliosExport.Smoke.csproj -c Release -r linux-x64 --self-contained \
             -p:PublishSingleFile=false -o motor/smoke -v q -nologo
-          ls motor/smoke | head -5
+          ls motor/smoke | sed -n '1,5p'
       - uses: actions/upload-artifact@v7
         with:
           name: motor
@@ -134,7 +134,7 @@ jobs:
           set -euo pipefail
           curl -sSL --retry 3 "${{ needs.hazirla.outputs.ffurl }}" -o ff.tar.xz
           mkdir ff && tar -xJf ff.tar.xz -C ff --strip-components=1
-          ff/bin/ffmpeg -hide_banner -version | head -1
+          ff/bin/ffmpeg -hide_banner -version | sed -n '1p'
           ff/bin/ffmpeg -hide_banner -filters | grep -E ' libvmaf ' || { echo "libvmaf yok"; exit 1; }
       - name: Kaynagi indir ve kes
         env:
@@ -208,7 +208,7 @@ jobs:
           set -euo pipefail
           curl -sSL --retry 3 "${{ needs.hazirla.outputs.ffurl }}" -o ff.tar.xz
           mkdir ff && tar -xJf ff.tar.xz -C ff --strip-components=1
-          ff/bin/ffmpeg -hide_banner -version | head -1
+          ff/bin/ffmpeg -hide_banner -version | sed -n '1p'
           nproc
       - uses: actions/download-artifact@v8
         with:
@@ -226,7 +226,7 @@ jobs:
           ln -sf "$PWD/ff/bin/ffmpeg" motor/smoke/ffmpeg/ffmpeg.exe
           ln -sf "$PWD/ff/bin/ffprobe" motor/smoke/ffmpeg/ffprobe.exe
           ln -sf "$PWD/motor/hevc" motor/smoke/ffmpeg/hevc.exe
-          motor/hevc -hide_banner -version | head -1
+          motor/hevc -hide_banner -version | sed -n '1p'
       - name: Olc
         env:
           CRFLER: ${{ inputs.crfler }}
