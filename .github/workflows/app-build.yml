@@ -128,6 +128,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) {exit 1}
           & ./smoke/ReliosExport.Smoke.exe --birim-kontrol
           if ($LASTEXITCODE -ne 0) {exit 1}
+          # 0.24.0: teslim klasörünün temiz ayar dosyası (programın sınıflarıyla yazılır, programın okuyucusuyla denetlenir);
+          # baytları günlükte (base64) ve SHA-256'sı: teslimde bu dosya kullanılır.
+          New-Item -ItemType Directory teslim -Force | Out-Null
+          & ./smoke/ReliosExport.Smoke.exe --teslim-ayarlari teslim/ayarlar.json
+          if ($LASTEXITCODE -ne 0) {exit 1}
+          "TESLIM_AYARLAR_SHA256=" + (Get-FileHash teslim/ayarlar.json -Algorithm SHA256).Hash.ToLowerInvariant()
+          "TESLIM_AYARLAR_B64=" + [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path teslim/ayarlar.json).Path))
           ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall -MedyaKontrolleri {
             param($smokeExe, $motor)
             python -X utf8 tools/kararlilik238.py --smoke $smokeExe --sources codec238-sources --out kararlilik238

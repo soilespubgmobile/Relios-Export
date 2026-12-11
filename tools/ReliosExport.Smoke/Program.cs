@@ -6,6 +6,7 @@ using ReliosExport.Core.Ayarlar;
 // Kullanım: ReliosExport.Smoke.exe <kaynak video> <çıktı klasörü> [--profil tiktok|tiktok-0239|tiktok-nvenc|tiktok-916|instagram|youtube|onerilen-<anahtar>] [--ayar ayar.json]
 //           [--ayarla Yol=Deger ...] [--sadece-komut]
 //           ReliosExport.Smoke.exe --birim-kontrol   (video gerektirmeyen kontroller)
+//           ReliosExport.Smoke.exe --teslim-ayarlari <ayarlar.json> [kayıt yeri]   (0.24.0 teslim klasörünün temiz ayar dosyası)
 //   --ayar          profil ayarlarını JSON dosyasından alır (yoksa profilin fabrika ayarları)
 //   --ayarla        tek bir ayarı değiştirir, ör. --ayarla Video.X264.Mod=IkiGecis --ayarla Ses.Kodlayici=Wav
 //   --sadece-komut  kodlamaz; komutları yer tutucularla (KAYNAK, SES, CIKTI) yazar
@@ -18,6 +19,13 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 if (args.Length >= 1 && args[0] == "--birim-kontrol")
 {
     return BirimKontrol.Calistir();
+}
+
+// 0.24.0: teslim klasörünün temiz ayar dosyası (üç profil fabrika ayarında, test kalıntısı yok, dört ön ayar); programın
+// sınıflarıyla yazılır ve yeniden okunup denetlenir (TeslimAyarlari). Kullanım: --teslim-ayarlari <ayarlar.json> [kayıt yeri]
+if (args.Length >= 2 && args[0] == "--teslim-ayarlari")
+{
+    return TeslimAyarlari.Yaz(args[1], args.Length >= 3 ? args[2] : null);
 }
 
 // Kombinasyon denemesinin kapsam denetimi için programın bütün ayarları (yol, tür, enum değerleri), JSON satırları.

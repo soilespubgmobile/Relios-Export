@@ -2,6 +2,16 @@
 
 Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
 
+## 0.24.0
+
+TikTok'un fabrika ayarı HEVC (x265) oldu: slow, CRF 24, en yüksek bit hızı 6000 kb/s (tampon 12000 kb), SAO açık ve sınırlı (limit-sao, yeni ayar), iş parçacığı sayısı x265'in; anahtar kare en çok 10 saniyede bir, kapalı GOP; boyut ve kare hızı kaynakla aynı; MOV (hvc1). Ses FDK AAC 128 kb/s 48 kHz; ses yüksekliği -14 LUFS'a iki yönde getirilir (kısık ses yükseltilir, yüksek ses kısılır). Ayarlar gerçek oyun kayıtlarında ve TikTok'un yeniden kodlamasının benzetiminde ölçülerek seçildi. Instagram ve YouTube'un fabrika ayarları değişmedi.
+
+Ayar geçişi: hiç değiştirilmemiş 0.16.0–0.23.9 TikTok ayarı (görüntü ve ses ayrı ayrı) yeni fabrika ayarına geçer; değiştirilmiş ayar, ön ayarlar, kendi varsayılan, kayıtlı fabrika ayarı ve kişisel profiller olduğu gibi kalır. Eski sürümün yarım listesi geri yüklenirse liste kendi ayarıyla biter; profil, liste bitip program yeniden açılınca yeni sürüme geçer.
+
+Değişken kare hızlı kaynakta x265'e karelerin çoğunun kare hızı verilir: kalite ve bit hızı sınırı kare süresine göre doğru hesaplanır. x265'te bekleyen satırda “tahmini” boyut yazar (en yüksek bit hızına göre; kesin sınır değildir). HEVC'nin ara dosyası çıktının yanında, işe özel klasörde durur; iş bitince, iptalde ve hatada silinir; boş alan uyarısı onu da sayar. Kodlayıcı adları: “H.264 · x264 (işlemci)”, “H.264 · NVENC (NVIDIA)”, “HEVC / H.265 · x265 (işlemci)”, “HEVC / H.265 · NVENC (NVIDIA)”.
+
+Bilgi: HEVC MOV dosyasını Windows'un kendi oynatıcısında açmak için “HEVC Video Uzantıları” gerekir. 0.24.0'ın ayar dosyası 0.23.9 ile açılırsa 0.23.9 bu sürümde kaydedilen ayarları fabrika ayarına döndürür: eski sürüme dönülecekse o sürüm kendi klasöründeki ayar dosyasıyla açılmalı. 0.17.1 x265'i bilmez; TikTok'u x264 ayarıyla açar.
+
 ## 0.23.9
 
 “Kaynakla aynı” kare hızında karelerin zamanı kaynağa göre seçilir. Kareleri kare hızının ızgarasına oturan kaynak 0.17.1’deki gibi sabit kare hızıyla çıkar; değişken kare hızlı ya da ızgaraya oturmayan kaynağın zamanları 0.23.5’teki gibi korunur. Aynı kural x264, x265, H.264 ve HEVC NVIDIA kodlamasında, tek ve çok geçişte geçerlidir. Çok geçişte geç başlayan görüntünün başı artık çoğalmaz.
