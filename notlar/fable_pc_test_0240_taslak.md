@@ -1,0 +1,36 @@
+# Relios Export 0.24.0 — tek seferlik PC kabul testi (VS Code'daki Claude için)
+
+Bu PC'de (Windows, Ryzen 7 5700X, RTX 5060 Ti 16 GB, NVIDIA sürücüsü 621.47) Relios Export 0.24.0'ın teslim adayını **bir kez, eksiksiz** sına. Bu oturum pahalı ve tek seferlik: bütün hataları bu koşuda bul. Türkçe yaz.
+
+## 0. Kurallar (asla bozma)
+- **Hiçbir şeyi düzeltme.** Kodu, depoyu, dalları değiştirme; GitHub'a hiçbir şey gönderme. Bulduğun her farkı kanıtıyla (dosya / satır / komut / çıktı) **topluca** raporla.
+- **Kullanıcının dosyalarına yazma:** `E:\Relios Export\`, `KÖK\outputs\…`, `D:\` altındaki medya, gerçek `ayarlar.json` ve gerçek yarım liste dosyaları yalnızca **okunur**. Her şeyi LAB'daki kopyalarla yap. Testi kullanıcının programının yanında çalıştırma.
+- Sistem ayarı, sürücü, ağ, güvenlik duvarı, Store eklentisi değiştirme / kurma yok. Gerçek diskleri (C:, D:, E:) doldurma.
+- Aynı anda iki kodlama başlatma. Arayüz kiplerinden (`--uctan-uca`, `--arayuz-taramasi`, `--kuyruk-kontrol`) önce kullanıcıya "şimdi pencereler açılacak, birkaç dakika bilgisayarı kullanma" de ve onayını bekle.
+- Bu metinde olmayan, geri alınamayan ya da kullanıcı dosyasına dokunan bir adım gerekirse **önce kullanıcıya sor**.
+- Tarifteki bir adım bu PC'de yapılamıyorsa (yönetici izni yok, araç yok …) uğraşıp durma: "ÖLÇÜLEMEDİ" ya da "KULLANICI KONTROLÜ" yaz, sonrakine geç.
+
+## 1. Girdiler
+- `KÖK` = `C:\Users\relio\Documents\Codex\2026-12-09\i`
+- Depo: `https://github.com/soilespubgmobile/Relios-Export`, dal `claude/export-0.24.0`, **commit `<PIN — tam karma>`** (yalnızca bu commit sınanır).
+- Bu commit'in GitHub doğrulamaları (hepsi yeşil): app-build `<id>` (birim kontrol `<n>` / 0, uçtan uca `<n>` / 0, arayüz taraması `<n>` / 0, teslim ayar dosyası 19 / 0, `TESLIM_AYARLAR_SHA256=<sha>`), ffmpeg-dogrula `<id>`, kombinasyon `<id>` (`<n>` deneme, 0 sorunlu, kapsamda 0 eksik).
+- **Kullanıcının onayladığı TikTok fabrika ayarı (beklenen değerler buradan; programın kendi çıktısından türetme):** x265 (HEVC Main, 8 bit, 4:2:0) `<hız>`, CRF `<crf>`, en yüksek bit hızı **6000 kb/s**, tampon `<tampon>` kb, `<önden bakış>`, SAO açık + limit-sao, kare iş parçacığı x265'in, anahtar kare en çok 10 sn, kapalı GOP, boyut ve kare hızı kaynakla aynı, MOV (`hvc1`); ses FDK AAC-LC 128 kb/s CBR 48 kHz stereo, −14 LUFS iki yön (kısık yükselir, yüksek kısılır), tepe −1 dBTP. Instagram ve YouTube fabrika ayarları 0.23.9'unkiyle aynı.
+- **Ana tarif:** `KÖK\work\test-0240\danisma-0240-pc.md` (Codex'in PC kabul tarifi). Önce baştan sona oku ve onu uygula (P0 → P1 → P2 → P3, LAB düzeni, vaka durumları, kesinti sonrası sürdürme). Bu metin tariften farklı bir şey söylüyorsa bu metin geçerlidir.
+- Önceki ilgili belgeler (gerektiğinde): `KÖK\work\test-0240\danisma-0240.md` (D: 12 kabul senaryosu; B ve C bölümleri ile D4, D5'in Instagram / 5_prob4 kısmı ve D6 kullanıcı kararıyla geçersiz), `KÖK\work\test-0239\SONUC.md` ve `KÖK\work\test-0239\teslim-0239\SONUC.md` (0.23.9 kanıtları).
+
+## 2. Tarife ekler ve açıklamalar
+1. **Derleme (P0):** tarifin 2. bölümü. İki publish bayt bayt aynı, ProductVersion `0.24.0+<PIN>`, gömülü üç motor onaylı SHA'larla (ffmpeg `396ea8c5…a99c86`, ffprobe `3d271559…fe7fa2a`, hevc `6e47486e…0765`). Smoke'u da aynı commit'ten derle.
+2. **Teslim ayar dosyası:** `ReliosExport.Smoke.exe --teslim-ayarlari <LAB>\teslim\ayarlar.json` çıktısının SHA-256'sı CI'dakiyle (`<sha>`) **aynı** olmalı (ikisi de Windows; programın kendi yazıcısı). Sonra tarifin "Temiz teslim" vakası.
+3. **Değişken kare hızlı kaynakta x265'in kare hızı (0.24.0'da değişti):** kaynağın zamanları korunuyorsa x265'e `fps=` olarak **karelerin çoğunun kare hızı** verilir (sunum sırasında 8 ardışık aralığın pencerelerindeki hızların alt ortancası; standart hıza ‰5 yakınsa o). En yüksek hız bilerek verilmez (x265'in CRF'si kare süresine bağlı). Beklenen: ağır çekim (120 → 30) 30/1, ekran kaydı (VUI 30, kareler 60) 60/1, 59,94 + duraklama 60000/1001, 120 fps patlama + boşluk 120/1, 8 sn 30 + 1 sn 120 + 10 sn 30 → 30/1. Smoke satırları `KAYNAK_ZAMANI=`, `TIPIK_KARE_HIZI=`, `X265_KARE_HIZI=` ile SEI'deki kesir ve gerçek kare zamanları ayrı ayrı yazılsın.
+4. **HEVC ara klasörü (0.24.0'da değişti):** `hevc.mp4` ve (çok geçişte) `x265.stats` çıktı klasöründe, işe özel `<çıktı adı>.<işlem no onaltılık>.part-hevc` klasöründe olmalı; %TEMP%'te değil. Bitişte, iptalde, "Durdur ve kapat"ta ve motor hatasında klasör silinmeli, motor kalmamalı. Boş alan uyarısı HEVC'de çıktı + görüntü ara dosyasını sayar.
+5. **Boyut yazısı:** x265 CRF + en yüksek bit hızında bekleyen satırda **"tahmini …"** (en yüksek × süre + ses; kesin sınır değil, aşılması tek başına hata değil); en yüksek QP < 51 ya da üst sınır yokken tahmin yok.
+6. **Eski yarım liste (0.23.9 → 0.24.0):** 0.23.9 exe'si `KÖK\outputs\Relios Export 0.23.9\Relios Export.exe` (SHA-256 `a3491d30…`): yalnız LAB kopyasıyla gerçek bir v14 x264 TikTok yarım listesi oluştur. 0.24.0'da geri yükle: liste x264 + 44,1 kHz ile bitmeli; liste bitip program kapatılıp açılınca değiştirilmemiş TikTok profili x265 + 48 kHz + iki yöne geçmeli (`kuyruk_gecisleri` işareti sonra silinmeli); değiştirilmiş profil ve kişisel profil olduğu gibi kalmalı.
+7. **Kodlayıcı adları:** "H.264 · x264 (işlemci)", "H.264 · NVENC (NVIDIA)", "HEVC / H.265 · x265 (işlemci)", "HEVC / H.265 · NVENC (NVIDIA)". TikTok'ta NVENC seçilince H.264 NVENC'in eski (0.10.0) ayarları gelir.
+8. **Bilinen sınırlar (hata sayma, ölç ve yaz):** NVENC'e (H.264 ve HEVC) değişken kare hızlı kaynakta FFmpeg'in tahmini kare hızı gider (komut satırından düzeltilemez; kartın gerçek hızı doğrudan okunamıyorsa "doğrudan ölçülemedi"); "en çok 10 sn" anahtar kare sözü değişken kare hızında kesin değil; x264 / x265 üst sınır + çok iş parçacığında aynı videonun iki kodlaması birkaç yüz bayt farklı olabilir (bayt değil ölçü karşılaştır).
+9. **Uzun kayıtlar:** `D:\Edit Videoları\MrBeast\10m.mp4` ve `28m.mp4` uzun değil (48 sn / 11 sn). Uzun deneme için tarifteki gerçek OBS kayıtlarını kullan (10 dk: `D:\Mobil Videolar D\2026-09-10 19-36-27.mov`, 28 dk: `D:\Mobil Videolar D\2026-11-27 15-41-06.mov`'un ilk 1680 sn'si, akış kopyası).
+10. **Kalite (P2):** son x265 TikTok ayarını 0.23.9'un x264 TikTok'uyla (`--profil tiktok-0239`) 3 gerçek kayıtta karşılaştır (hareketli `KÖK\work\test-0240\x265-hiz\hareketli\OBS-1080p60.mov`, sakin `KÖK\work\test-0240\x265-hiz\OBS-1080p60.mov`, bir de dokulu / koyu gerçek SDR kesit): boyut, VMAF NEG (ortalama + en kötü 1 sn), saniyelik PSNR-Y farkı, en kötü saniye; tablo olarak raporla.
+
+## 3. Rapor
+- LAB: `KÖK\work\test-0240\pc-<kısa commit>-<tarih-saat>-<ek>\` (tarifin 8. bölümü): `SONUC.md` + `sonuc.json` + kanıtlar.
+- Oturumun sonunda sohbete **kullanıcının bana (Claude) yapıştıracağı kısa bir özet** yaz: (1) teslimi etkileyen hatalar (her biri: vaka, beklenen / ölçülen, kanıt yolu), (2) vaka sayıları (GEÇTİ / HATA / ÖLÇÜLEMEDİ / KULLANICI KONTROLÜ), (3) kalite tablosu, (4) doğrudan ölçülemeyenler, (5) kullanıcıya kalan kısa kontroller, (6) derlenen exe'nin yolu ve SHA-256'sı, (7) LAB yolu.
+- Teslimi etkileyen hata yoksa ve kullanıcı onaylarsa: teslim klasörü `KÖK\outputs\Relios Export 0.24.0\` (publish A'nın exe'si, Smoke'un ürettiği `ayarlar.json`, `git archive --format=zip <PIN>` kaynak zip'i, `SHA256SUMS.txt`). Kullanıcının gerçek `ayarlar.json`'una dokunma.

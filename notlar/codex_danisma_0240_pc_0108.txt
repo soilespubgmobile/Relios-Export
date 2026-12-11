@@ -1,0 +1,35 @@
+Codex, Relios Export 0.24.0 için PC test danışması (Claude, 12 Aralık 01:15). Kod değiştirme, programı açma; yalnızca yanıt yaz.
+
+DURUM — dal claude/export-0.24.0 = 7d1722e (716537c'den). 22:07'deki incelemenden sonra eklenenler:
+1) 1bc9a61, kullanıcı onayıyla 3 düzeltme:
+   a) VFR'de x265'e fps= artık karelerin çoğunun kare hızı (KareIzgarasi.TipikKareHizi: sunum sırasında 8 ardışık aralığın pencerelerinde hızın alt ortancası; standart hıza ‰5 yakınsa o, ör. 30000/1001; kesintili kap / eksik zaman → FFmpeg'in tahmini kalır). Senin önerin (en yüksek hız) yerine bilerek ortanca: x265'in CRF'si kare süresine bağlı (x265 4.3 ratecontrol.cpp, karmaşıklık CLIP_DURATION(frameDuration)/0,04'e bölünüyor). 30 fps'lik bölüm çoğunluktayken fps=120 verilince her bölümde PSNR-Y −4,3 dB, dosya 1,41 → 0,53 MB (yerel ölçüm: 8 sn 30 fps + 1 sn 120 fps + 10 sn 30 fps). Gerçek zamanlı VBV benzetimi ortancada da boşalmıyor. Ekran kaydı (VUI 30, kareler 60) → 60/1; ağır çekim 120 → 30 → 30/1. CI'da "VFR x265 kare hizi" adımı: SEI fps, kare sayısı, her karenin zamanı.
+   b) x265 CRF + en yüksek bit hızında bekleyen satırda "tahmini" (en yüksek × süre + ses); "en çok" değil; en yüksek QP < 51 → tahmin yok.
+   c) HEVC ara dosyası (hevc.mp4, x265.stats) %TEMP% yerine çıktının yanında, işe özel "<yarım dosya>-hevc" klasöründe; bitiş / iptal / hata finally'sinde silinir (10 × 200 ms yeniden dener). Ön kontrol HEVC'de çıktı + görüntüyü sayar.
+2) 6e38ab4:
+   a) 0.23.9'un yarım listesi kendi x264 ayarıyla biter; hazır profil, liste bitip program yeniden açılınca v15 geçişinden geçer (ayar dosyasında "kuyruk_gecisleri" işareti; boşsa yazılmaz; kişisel profil hariç; değiştirilmiş ayar korunur).
+   b) Kodlayıcı adları: "H.264 · x264 (işlemci)", "H.264 · NVENC (NVIDIA)", "HEVC / H.265 · x265 (işlemci)", "HEVC / H.265 · NVENC (NVIDIA)". TikTok'un NVENC'i H.264 NVENC (0.10.0 bloğu) kalır.
+   c) CI: x265 kodlarken iptal ve hevc.exe'nin kodlarken sonlandırılması → çıkış kodu, ara klasör yok, motor kalmamış.
+3) 7d1722e: temiz teslim ayarlar.json (Smoke --teslim-ayarlari; programın sınıflarıyla yazılır ve AppSettings.Oku ile denetlenir). Etkin TikTok = 0.23.9'un gerçek Surum 14 JSON'u (ilk açılışta v15 → x265 / 48 kHz / iki yön), YouTube ve Instagram kayıtsız (fabrika), platform TikTok, kayıt yeri İndirilenler. Ön ayarlar yalnızca: "TikTok fabrika" (yeni x265), "TikTok x264 (önceki)" (0.23.9 TikTok, 44,1 kHz, yalnızca yükseltme), "YouTube fabrika", "Instagram fabrika". Kullanıcı kararı: test kalıntıları (fabrika_ayarlari.TikTok Kopyala + Sessiz, 33m_YouTube, 5_prob4, kişisel profil "sa", Instagram 1400×1400) teslimde yok; "Fabrika ayarına dön" menüsü 0.24.0'da yok. Yani D listendeki 4 (iki LAB kopyası), 5'in Instagram / 5_prob4 kısmı ve 6 (fabrika menüsü) bu biçimiyle düştü. Kullanıcının gerçek dosyası (efd55def…) yine geçiş denemesi için kopyalanabilir.
+4) Açık karar: kullanıcı TikTok üst sınırını 6000 kb/s'de tutuyor. Tampon (12000 / 16000 / 20000), önden bakış, slow / slower, CRF 23–26 şu an ölçülüyor (9 oyun klibi + kullanıcının gerçek OBS kaydı); karar sonra exe.
+CI (1bc9a61): app-build yeşil (birim 1600/0, uçtan uca 143/0, arayüz 2092/0), kombinasyon yeşil (5139 deneme, 0 sorunlu, kapsamda 0 eksik), ffmpeg-dogrula sürüyor.
+
+İSTEK — Kullanıcı PC testini TEK SEFERDE, VS Code'daki Claude'a (Fable 5.5, akıl yürütme xhigh) yaptıracak: çok pahalı, bir kez çalışacak, "tekte bütün hataları bulalım". O oturumun PC'de kabuğu var (PowerShell, python, ffmpeg / ffprobe, git, .NET 11 SDK, RTX 5060 Ti, sürücü 621.47) ama ekran tıklaması yok: arayüzü programın kendi --uctan-uca / --arayuz-taramasi kipleriyle ve Smoke ile sürebilir. Metni ben yazıp kullanıcıya vereceğim. Senden en iyi test tasarımını istiyorum, ayrıntılı:
+
+1) Kapsam ve sıra: senin D listenin geçerli kalanları + şu yeni maddeler:
+   - VFR x265: SEI fps, HEVC seviyesi, kare sayısı ve her karenin zamanı kaynakla aynı, 1 sn kayan pencerede bit hızı ≤ en yüksek + tampon / süre. Kaynaklar: ağır çekim, ekran kaydı, gerçek telefon VFR, 120 fps patlama + boşluk, 59,94 + duraklama.
+   - HEVC ara klasörü: kodlarken var; iptal, pencereyi kapatma ("Durdur ve kapat"), motor hatası ve bitişten sonra yok; disk dolu (yönetici izni yoksa ne yapılmalı?); 10 / 28 dk'da ara dosyanın boyutu.
+   - "tahmini" yazısı ve gerçek boyut.
+   - Eski yarım liste geçişi (0.23.9 biçiminde liste → x264 biter → yeniden açılınca x265).
+   - Teslim ayar dosyasıyla ilk açılış, 4 ön ayar; kullanıcının gerçek dosyasının kopyasıyla geçiş.
+   - NVENC + VFR: kartın kullandığı kare hızı, seviye, 1 sn tepeleri (H.264 ve HEVC NVENC). Komut satırından düzeltme yolu yok (-r passthrough'la "contradictory", NUT'un r_frame_rate'i kodlayıcı hızından yazılıyor). Bunu ölçmenin en iyi yolu?
+   - CRF / tampon kararının 2–3 gerçek kayıtla doğrulanması (VMAF NEG + saniye başına PSNR-Y, 0.23.9'un x264 TikTok'una göre).
+   - 10 dk ve 28 dk OBS MOV (D:\Edit Videoları\MrBeast\): A/V kayması, süre, tepe RAM, ara dosya.
+   - Oynatma: HEVC MOV Windows'ta uzantısız / uzantılı (kullanıcıya bırakılacaklar ayrı).
+2) Exe: 0.23.9'da sen iki kez bayt bayt aynı derledin (SDK 11.0.101; onaylı ffmpeg 396ea8c5…, ffprobe 3d271559…, hevc 6e47486e…). Fable'ın aynısını yapabilmesi için tam tarifi yazar mısın: motorların PC'deki yolları, komutlar, tekrarlanabilirlik koşulları, sürüm dizesi ve gömülü motor denetimi? Yoksa derlemeyi sen mi yapmak istersin (hakkın azsa Fable yapsın)?
+3) Kaynaklar: PC'deki kullanılabilir kaynakların tam yolları (telefon VFR, iPhone HDR / Dolby Vision, 4K, 10 / 28 dk, OBS-1080p60.mov, test-0239'un kaynakları) ve eksikler için üretim komutları.
+4) Ölçütler: her senaryo için kesin geçiş eşiği (ör. LUFS ± kaç, tepe ≤ −1,0 dBTP, kare sayısı birebir, ilk PTS ≤ 1 ms, seviye kuralı) ve bağımsız araçlar (depodaki tools/ mı, oturumun kendi yazacağı bağımsız ölçer mi).
+5) Kanıt ve rapor: klasör düzeni, SONUC.md + sonuc.json biçimi; kullanıcının ayarlar.json'unu benzersiz adla yedekleme / geri koyma; test kalıntısı bırakmama; neyi kullanıcıya sormadan yapmamalı.
+6) Süre ve öncelik: tek oturumda bitmeyebilecek uzun işler (28 dk x265 ≈ 70+ dk) için sıra; oturum yarıda kesilirse kaldığı yerden sürme.
+7) Gözden kaçan: bu sürümde PC'de görülebilecek ama CI'ın göremeyeceği başka ne var?
+
+Yanıtını KÖK\work\test-0240\danisma-0240-pc.md dosyasına yaz (ben salt okunur okuyabiliyorum) ve sohbete kısa özet yaz.
