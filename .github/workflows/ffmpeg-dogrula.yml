@@ -458,6 +458,7 @@ jobs:
           @('', '**HEVC ara klasörü**', '') + $tablo | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           if ($hatali) { "`nHEVC ara klasoru denetiminde sorun var."; exit 1 }
           "`nHEVC ara klasoru: kodlarken var; iptalde ve kodlayici cokunce silindi, motorlar kapandi."
+          exit 0  # denemeler bilerek hata koduyla biter (iptal 6, cokme 5); adimin sonucunu son yerel komutun kodu belirlemesin
 
       - name: 0.17.1 ile ayni (sabit kare hizli kaynak; tek is parcacigi, goruntu ve ses paketleri)
         if: always()
