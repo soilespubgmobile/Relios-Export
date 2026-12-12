@@ -360,6 +360,13 @@ public partial class MainWindow : Window
         CheckTools();
         OnListChanged();
         KuyrukKaydiniOku();
+        var yerler = new[] { _outputFolder, _bekleyenKuyruk?.CiktiKlasoru };
+        _ = Task.Run(async () =>
+        {
+            foreach (var yer in yerler.Distinct(StringComparer.OrdinalIgnoreCase))
+                await KodlamaAlani.KalintilariTemizle(yer);
+            await KodlamaAlani.KalintilariTemizle(KodlamaAlani.GeciciKok, istatistik: true);
+        });
         // Başka bir yarım iş geçişi ertelemez. Geri yüklenen işin ayarı listeye ait.
         if (_settings.KuyrukGecisleriniTamamla())
         {

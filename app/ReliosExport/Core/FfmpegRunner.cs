@@ -1034,7 +1034,7 @@ public static class Exporter
 
     public static string HevcAraKlasoru(string yarimDosya, string uzanti) => yarimDosya[..^uzanti.Length] + "-hevc";
 
-    internal static async Task<bool> AraKlasoruSil(string klasor, int deneme = 10)
+    internal static async Task<bool> AraKlasoruSil(string klasor, int deneme = 10, bool? istatistik = null)
     {
         for (int i = 0; i < deneme; i++)
         {
@@ -1043,6 +1043,8 @@ public static class Exporter
                 if ((File.GetAttributes(klasor) & FileAttributes.ReparsePoint) != 0) return false;
                 var dosyalar = Directory.GetFileSystemEntries(klasor);
                 if (dosyalar.Any(d => !KodlamaAlani.BilinenDosya(Path.GetFileName(d)) ||
+                        (istatistik != true && Path.GetFileName(d).StartsWith("gecis-", StringComparison.Ordinal)) ||
+                        (istatistik == true && Path.GetFileName(d) == "hevc.mp4") ||
                         (File.GetAttributes(d) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)) return false;
                 foreach (var dosya in dosyalar) File.Delete(dosya);
                 Directory.Delete(klasor);

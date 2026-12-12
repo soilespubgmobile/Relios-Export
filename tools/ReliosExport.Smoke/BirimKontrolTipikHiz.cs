@@ -200,6 +200,22 @@ internal static partial class BirimKontrol
             Kontrol("Kilitli görüntüde silme başarısız", "False", Exporter.AraKlasoruSil(yer, 1).GetAwaiter().GetResult().ToString());
         }
         Exporter.AraKlasoruSil(yer).GetAwaiter().GetResult();
+        var kapanan = Path.Combine(kok, $"relios-7fffffff-{Guid.NewGuid():N}.part.mov");
+        var eskiYer = Exporter.HevcAraKlasoru(kapanan, ".mov");
+        var baska = Path.Combine(kok, "indirilen.part");
+        var benzer = Path.Combine(kok, "relios-7fffffff-baska.part.mov");
+        foreach (var d in new[] { ornek, kapanan, baska, benzer }) File.WriteAllText(d, "1");
+        Directory.CreateDirectory(eskiYer);
+        File.WriteAllText(Path.Combine(eskiYer, "hevc.mp4"), "1");
+        var yabanci = Path.Combine(eskiYer, "notlar.txt");
+        File.WriteAllText(yabanci, "1");
+        KodlamaAlani.KalintilariTemizle(kok).GetAwaiter().GetResult();
+        Kontrol("Açılışta yalnız ölü işin yarım dosyası temizlenir", "False True True True True True",
+            $"{File.Exists(kapanan)} {File.Exists(ornek)} {File.Exists(baska)} {File.Exists(benzer)} {File.Exists(yabanci)} {File.Exists(Path.Combine(eskiYer, "hevc.mp4"))}");
+        File.Delete(yabanci);
+        KodlamaAlani.KalintilariTemizle(kok).GetAwaiter().GetResult();
+        Kontrol("Ölü işin yalnız görüntü içeren klasörü kaldırıldı", "False", Directory.Exists(eskiYer).ToString());
+        foreach (var d in new[] { ornek, baska, benzer }) File.Delete(d);
         Directory.Delete(kok);
 
         // Silme: içindekilerle (hevc.mp4, x265.stats), yoksa sessiz.

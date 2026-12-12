@@ -1,5 +1,8 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using ReliosExport.Core.Ayarlar;
 
@@ -64,8 +67,53 @@ internal sealed class KodlamaAlani(string yarim, Action<string> uyar) : IAsyncDi
     public async ValueTask DisposeAsync()
     {
         foreach (var klasor in new[] { _videoKlasoru, GecisKlasoru })
-            if (klasor != null && !await Exporter.AraKlasoruSil(klasor))
+            if (klasor != null && !await Exporter.AraKlasoruSil(klasor, istatistik: klasor == GecisKlasoru))
                 uyar("Ara klasör temizlenemedi. " + klasor);
+    }
+
+    // Önceki sürümlerin PID içermeyen veya yalnızca PID içeren adları sahiplik kanıtlamaz.
+    internal static async Task KalintilariTemizle(string? klasor, bool istatistik = false)
+    {
+        if (string.IsNullOrWhiteSpace(klasor) || !Path.IsPathFullyQualified(klasor) || !YerelYol.Uygun(klasor)) return;
+        try
+        {
+            if (!Directory.Exists(klasor) || File.GetAttributes(klasor).HasFlag(FileAttributes.ReparsePoint)) return;
+            foreach (var yol in Directory.EnumerateFileSystemEntries(klasor, "relios-*"))
+            {
+                var es = Regex.Match(Path.GetFileName(yol),
+                    @"^relios-([1-9a-f][0-9a-f]{0,7})-[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}\.part(-hevc|-stats|\.mov|\.mp4)\z");
+                if (!es.Success || (es.Groups[2].Value == "-stats") != istatistik ||
+                    !int.TryParse(es.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var pid)
+                    || pid <= 0 || !SahibiKapandi(pid)) continue;
+                try
+                {
+                    var tur = File.GetAttributes(yol);
+                    if (tur.HasFlag(FileAttributes.ReparsePoint)) continue;
+                    if (es.Groups[2].Value.StartsWith('-'))
+                    {
+                        if (tur.HasFlag(FileAttributes.Directory))
+                            await Exporter.AraKlasoruSil(yol, 1, istatistik);
+                    }
+                    else if (!tur.HasFlag(FileAttributes.Directory)) File.Delete(yol);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // Çıkarılabilir disk ya da kapalı klasör açılışı engellemez.
+        }
+    }
+
+    private static bool SahibiKapandi(int pid)
+    {
+        try
+        {
+            using var islem = Process.GetProcessById(pid);
+            return false; // İşlem numarası yeniden kullanılmış da olabilir.
+        }
+        catch (ArgumentException) { return true; }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException) { return false; }
     }
 
     internal static bool BilinenDosya(string ad) => ad is
