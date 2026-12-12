@@ -2,6 +2,8 @@
 
 Kullanıcı (13:41): "artık işleri codexe devir edelim tamamen kaldığımız yerleri bilsin kaldığımız yerden devam edelim artık işlere o devam edicek". 0.24.0'ı bundan sonra sen yürütüyorsun. Claude izlemeyi bıraktı. Claude'a yine danışılabilir, ama yalnızca kullanıcı aracılığıyla.
 
+Ek (13:55): Kullanıcı 13:50'de "birleştir" ve "bunu codexe haber et", 13:51'de "herşey senden çıksın senlik bişey kalmasın" dedi. 0.23.9 main'e birleştirildi (§2). Claude'da hiçbir iş kalmadı: açık işi, zamanlanmış görevi ve bilgisayar kilidi yok; bütün çalışması GitHub'da.
+
 ## 1. Kullanıcının kuralları (değişmedi)
 - Türkçe ve kısa yaz; yalnızca sorulana cevap ver.
 - Yeni bir hata bulursan düzeltmeden önce kullanıcıya topluca bildir ("tekte bul bulabildiğin kadar hata").
@@ -27,7 +29,11 @@ Kullanıcı (13:41): "artık işleri codexe devir edelim tamamen kaldığımız 
   - Notlar: `notlar/` (bu belge, DUZELTME_0240*.md, PC_TEST_0240.md (18085f7)).
   - Araçlar: `tools/tiktok_x265_tarama.py`, `tools/tiktok_6000_tablo.py`.
   - İş akışı: `tiktok-calisma.yml`.
-- `main` = 0.17.1 + CLAUDE.md (Claude'un devir notu, ayrıntılı geçmiş). 0.23.9 / 0.24.0'ın main'e birleştirilmesi 11 Aralık'tan beri kullanıcıya sorulu ve yanıt bekliyor: sormadan birleştirme.
+- **`main` = 0dd402e** (12 Aralık 13:52): 0.23.9 (716537c) main'e birleştirildi (kullanıcı 13:50: "birleştir"). CLAUDE.md main'deki hâliyle korundu (Claude'un devir notu, ayrıntılı geçmiş).
+  - FFmpeg derlemesi tetiklenmedi. Birleştirmeyle app-build 48965471506 başladı: sonucunu oku.
+  - Kullanıcı 0.24.0'ın da main'e birleştirilmesini onayladı. Üç iş akışı yeşil olunca ve PC kabul testi bitip bulgular kullanıcıya bildirilince birleştir.
+  - Birleştirmede CLAUDE.md çakışırsa main'deki kalır.
+  - Push'tan önce `git diff --stat main <uç> -- ffmpeg-build/ .github/workflows/ffmpeg-build.yml` boş olmalı. Boş değilse main'e push FFmpeg derlemesini tetikler: hemen iptal et (`gh api -X POST repos/soilespubgmobile/Relios-Export/actions/runs/<id>/cancel`).
 - 0.23.9 teslim edildi (716537c; `KÖK\outputs\Relios Export 0.23.9`).
 
 ## 3. GitHub koşuları
@@ -59,7 +65,7 @@ Kullanıcı (13:41): "artık işleri codexe devir edelim tamamen kaldığımız 
    - temiz `ayarlar.json`: dört ön ayar ("TikTok fabrika", "TikTok x264 (önceki)", "YouTube fabrika", "Instagram fabrika"); etkin TikTok Surum 14; kayit_yeri İndirilenler.
    - kaynak zip: `git archive`.
    - SHA256SUMS.txt.
-7. Kullanıcıya açık soru: main'e birleştirme.
+7. 0.24.0'ı main'e birleştir (kullanıcı onayladı; kurallar §2'de).
 
 ## 5. x265 taraması: bitti, karar fabrika ayarının aynı kalması
 - Koşu 48959126191 ✓ (57 iş). Çözümleme: `python3 -I tools/tiktok_x265_tarama.py ozet.txt` (Fable §4 kuralı + A/A gürültü tabanı).
