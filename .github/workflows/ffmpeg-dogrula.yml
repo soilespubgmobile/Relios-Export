@@ -326,13 +326,15 @@ jobs:
           ffmpeg -v error -y -f lavfi -i "testsrc2=size=640x360:rate=60000/1001:duration=2" @x264 -video_track_timescale 60000 (Join-Path $d 'sabit_5994.mp4')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $kok = (Resolve-Path kaynaklar).Path
-          # Beklenen tipik kare hizi (kaynaklar boyle uretildi; "-": izgara) ve izgarada x265'in kare hizi (FFmpeg'inki).
+          # "-" ise program fps dayatmaz. 09'un 60 fps tabaninda kare dusurme ve zaman titremesi
+          # esit PTS uretiyor. Zamanlar korunur, tipik hiz belirsizdir. SEI yine FFmpeg'in
+          # verdigi 60/1 olmali (48/1 dosyanin ortalama hizi). Izgarada da FFmpeg'in hizini denetle.
           $denemeler = @(
             @{ k = (Join-Path $d 'agir_cekim.mp4'); tipik = '30/1' },
             @{ k = (Join-Path $d 'ekran_kaydi.mp4'); tipik = '60/1' },
             @{ k = (Join-Path $d 'duraklama_5994.mp4'); tipik = '60000/1001' },
-            @{ k = (Join-Path $d 'sabit_5994.mp4'); tipik = '-'; izgara = '60000/1001' },
-            @{ k = (Join-Path $kok '09_degisken_kare_hizi.mp4'); tipik = $null }
+            @{ k = (Join-Path $d 'sabit_5994.mp4'); tipik = '-'; motor = '60000/1001' },
+            @{ k = (Join-Path $kok '09_degisken_kare_hizi.mp4'); tipik = '-'; motor = '60/1' }
           )
           $satirlar = @(); $hatali = 0
           foreach ($t in $denemeler) {
@@ -350,9 +352,9 @@ jobs:
             $kalan = [string]($log | Where-Object { $_ -like 'PARCA_KALAN=*' } | Select-Object -Last 1)
             if ($kalan -cne 'PARCA_KALAN=') { $sorun += "bitince kalan yarım dosya / ara klasör: '$kalan'" }
             if ($tipik -cne $es) { $sorun += "tipik kare hızı program $tipik, eş $es" }
-            if ($null -ne $t.tipik -and $tipik -cne $t.tipik) { $sorun += "tipik kare hızı $tipik, beklenen $($t.tipik)" }
+            if ($tipik -cne $t.tipik) { $sorun += "tipik kare hızı $tipik, beklenen $($t.tipik)" }
             if ($x265 -cne $tipik) { $sorun += "x265'e verilen $x265, tipik $tipik" }
-            $beklenen = if ($tipik -ne '-') { $tipik } else { $t.izgara }
+            $beklenen = if ($t.tipik -ne '-') { $t.tipik } else { $t.motor }
             $cikti = Get-ChildItem -LiteralPath $cikis -File -Filter '*_TikTok.mov' -ErrorAction SilentlyContinue | Select-Object -First 1
             $denetim = ''
             if (-not $cikti) { $sorun += 'çıktı yok' }
