@@ -296,3 +296,149 @@ Hepsi [K]: farkı (b89ea9f → 863700e) okuyarak; çalıştırmadım.
 - Program derlenmedi; NVENC ve `hevc.exe` yolu denenmedi.
 - kombinasyon bu dalda çalışmadığı için sonucu yok.
 - `kararlilik237.py`, `ProfilYedegi.cs` ve arayüz dosyalarının farkı satır satır okunmadı.
+
+---
+
+## 5. 0.24.0 adayı, PC kabul testi öncesi bağımsız inceleme: `claude/export-0.24.0` @ a1b222a
+
+12 Aralık 2026, 13:00 (TR). İncelenen: `git diff 716537c..a1b222a -- app/` (24 dosya, +666 / −90). Kod değiştirilmedi; program derlenip çalıştırılmadı (.NET SDK yok). Satır numaraları a1b222a'daki dosyalara göre.
+
+**Dayanak işaretleri**
+
+- **[K]** = a1b222a'nın kaynağını okudum (dosya:satır).
+- **[Ö]** = kendi ölçümüm: Linux, FFmpeg 6.1.1 + libx265 3.5 (Ubuntu paketi). Program FFmpeg 9.0.3 + x265 4.3 kullanıyor.
+- **[B]** = kendi benzetimim: `TipikKareHizi`'ni C# kodundan Python'a yeniden yazdım; deponun eşi `tools/kare_izgarasi.py --tipik` denediğim örnekte aynı sonucu verdi.
+- **[x265 3.5]** = x265 3.5'in kaynağını okudum (Ubuntu arşivindeki kaynak paketi). 4.3'ü okumadım.
+- **[Ç]** = çıkarım; Windows'ta ölçülmedi, PC testinde doğrulanmalı.
+
+CI (kendi okumam, 12 Aralık 12:55): a1b222a'da app-build 48952580941 ✓, kombinasyon 48952585304 ✓, ffmpeg-dogrula 48952583482 sürüyordu.
+
+### 5.1 Karar
+
+- Diff'te çökme ya da veri kaybı yolu bulmadım. v15 geçişi, `LimitSao` ve `EkKodlayici` alanları sağlam.
+- Dokuz riskli nokta var (5.2). İkisi orta: x265'in bit hızı hedefli kiplerinde değişken kare hızlı kaynakta bit hızının kayması (B1, ölçtüm) ve kuyruk işaretinin her eski sürümü kabul etmesi (B2).
+- F1, F2, F3, F5 doğru; F4 büyük ölçüde zararsız (5.3). Hiçbiri testi ertelemeyi gerektirmiyor; B1 ve B2'nin beklenen sonucu testten önce tanımlanmalı, yoksa test "hata mı, tasarım mı" sorusunda takılır.
+
+### 5.2 Diff'te bulunanlar (önem sırasıyla)
+
+**B1 [Orta] x265 bit hızı hedefli kipler + değişken kare hızı: fps = tipik hız, ortalama bit hızını ve hedef boyutu kaydırıyor.**
+`HevcSecenekleri.cs:16-19, 190`, `VideoCiktisi.cs:133`. `fps=` yalnız CRF için değil, Bit hızı / İki geçiş / CBR / Hedef MB'de de veriliyor. x265 kare başına bit = bit hızı / fps hesaplar; gerçek ortalama = istenen × (ortalama fps / fps parametresi).
+[Ö] 10 sn 30 fps + 2 sn 120 fps (ortalama 45 fps), `-b:v 1000k`: fps=30 → 1532 kb/s, fps=120 → 367 kb/s, fps=45 → 997 kb/s. Bu klipte programın tipik hızı 30/1 [B]: hedefin %53 üstü.
+Sonuç: Hedef MB'de tipik < ortalama ise ilk kodlama aşar, ikinci kodlama kurtarır (iki kat süre); tipik > ortalama ise dosya hedefin çok altında kalır (kalite boşa gider, uyarı yok). CRF + en yüksek bit hızında (TikTok varsayılanı) aynı oran VBV'ye de uygulanır [Ç]: anlık en yüksek ≈ 6000 × (anlık fps / tipik).
+0.23.9'da fps FFmpeg'in tahminiydi, o da ortalamadan sapabiliyordu; yeni olan seçimin bilinçli yapılması. Öneri: bit hızı hedefli kiplerde ortalama kare hızı (kare sayısı / süre), CRF'de tipik.
+
+**B2 [Orta] Kuyruk işareti 1–14 arası her sürümü kabul ediyor; tamamlarken profilin o anki içeriğini o sürümden baştan yükseltiyor.**
+`KuyrukGecisi.cs:43-51, 57-75`; `KuyrukKaydi.cs:24` (kayıt sürümü 1..15 kabul); `AppSettings.cs:215-221, 237-241, 263-268`. [K]
+İşaret < 3 (YouTube) ya da < 4 (TikTok) ise sonraki açılışta profil fabrika ayarına döner; < 6 ise kap MOV olur; < 10 ise eşitleme açılır. Kullanıcının liste bittikten sonra yaptığı değişiklikler de gider.
+Gerçek kullanımda yarım liste yazan bütün sürümlerin ayar sürümü 14, yani yalnız elle bozulmuş ya da bulandırılmış kayıtta olur; ama test planında bulandırma var. Öneri: işareti yalnız 14 için kabul et ya da tamamlamada yalnız sürüm 15 adımını uygula.
+
+**B3 [Düşük-orta] Tamamlama "o anki içeriğe" bakıyor: bilerek seçilen eski x264 ayarı bir kez geri alınır.**
+`KuyrukGecisi.cs:62-71`, `AppSettings.cs:338-356`. [K] Eski liste biter, kullanıcı "TikTok x264 (önceki)" ön ayarını yükler (içeriği tam `TikTok0230()`), programı kapatıp açar: profil sessizce x265'e döner. Teslim dosyasında bu ön ayar olduğu için senaryo gerçekçi. İkinci yüklemede kalır (işaret silinmiş olur). Öneri: işareti, kullanıcı ön ayar yükleyince ya da varsayılana dönünce sil; ya da teslim notuna yaz.
+
+**B4 [Düşük] İşaret ile kayıt ayrı dosyalarda; işaret kaybolabilir ya da hiç tamamlanmayabilir.**
+`MainWindow.Kuyruk.cs:83, 157-158`, `MainWindow.xaml.cs:364, 748-761`, `AppSettings.cs:359`. [K]
+(a) Geri yüklemeden sonra kayıt Surum 15 ile yeniden yazılır; `ayarlar.json` o sırada yazılamazsa (salt okunur klasör, kilitli dosya) ve program o hâlde sonlanırsa işaret yok olur, ikinci geri yüklemede yeniden konmaz (15 kabul edilmez): profil kalıcı x264'te kalır. Olağan kapanışta program "Ayarlar diske kaydedilemedi" diye sorar; çökmede sormaz.
+(b) Tamamlama yalnız açılışta, bekleyen liste yokken çalışır. Listede hep bitmeyen bir satır varsa (bulunamayan kaynak) ya da kullanıcı her kapanışta yarım liste bırakıyorsa geçiş hiç olmaz.
+
+**B5 [Düşük] HEVC ara klasörünün adı yarım dosya adından 1 karakter uzun; yarım ad tam 255 karakterse klasör oluşturulamaz.**
+`FfmpegRunner.cs:242-247, 1048, 868`. [K] `YarimDosyaAdi` 255'i aşınca GUID'li ada geçiyor, ama tam 255'te geçmiyor; `…part-hevc` adı 256 olur. TikTok + `.mov` için kaynak adının gövdesi 229, 230 ya da 231 karakter (işlem numarası 5, 4, 3 onaltılık hane). Satır "Hata: …" olur (sistemin İngilizce iletisi), günlük yazılmaz. 0.23.9'da yoktu.
+
+**B6 [Düşük] Ara klasörün oluşturulması ve ilk silinmesi `try` bloğunun dışında.**
+`FfmpegRunner.cs:851-868` (`try` 873'te). [K] Oluşturma hata verirse günlük yazılmaz; ses ölçümü ve deneme kodlamaları (uzun videoda dakikalar) daha önce yapıldığı için boşa gider.
+
+**B7 [Düşük] Silinemeyen ara klasör sessizce kalır.**
+`FfmpegRunner.cs:1054-1068` (10 × 200 ms), `:171` (iptalde 10 sn bekleme). [K][Ç] `hevc.mp4` başka bir süreçte açıksa (oynatıcı, Explorer küçük resmi, antivirüs, eşitleme istemcisi) çıktı tamamdır ama klasörde tam boyutlu `hevc.mp4` kalır. Bildirim yok, sonraki açılışta temizlik yok.
+
+**B8 [Düşük, kuramsal] Aynı işlem numaralı kalıntı.**
+`FfmpegRunner.cs:862-866`. [K][Ç] Baştaki silme 2 sn sonra vazgeçip devam eder. Çökmüş kopyanın öksüz `hevc.exe`'si hâlâ yazıyorsa ve yeni kopya aynı işlem numarasını aldıysa iki süreç aynı `hevc.mp4`'e yazabilir. Ada GUID eklemek bunu kaldırır.
+
+**B9 [Düşük] `TipikKareHizi` sınır durumları.** `KareIzgarasi.cs:183-261`. [B]
+- Ortanca kare sayısına göre, süreye göre değil: 3 sn 30 fps + 3 sn 120 fps → 120/1. Süresi uzun ama karesi az olan yavaş bölüm düşük kalitede kalır (devir notundaki kendi ölçümünüz: 30 fps'lik bölüme 120 verilince −4,3 dB).
+- Paket sayılıyor, kare değil: alan başına paket (PAFF) → 2 kat; görünmeyen alt-ref paketi her 6 karede → 30 yerine 34,3, her 4 karede → 39,8. Gerçek dosyayla doğrulamadım.
+- 16 kareden kısa klipte tek uzun boşluk sonucu belirler: 9 kare 60 fps + 10 sn sonra son kare → 1/1.
+- İki bölümün sınırındaki pencere ortanca olabilir: 10 sn 30 fps + 2,5 sn 120 fps (kare sayısı eşit) → 960/23 (41,7).
+
+**B10 [Bilgi] Kare zamanı taraması artık değişken kare hızlı kaynakta her kodlayıcıda çalışıyor.**
+`MediaProbe.cs:616-629`; sonuç yalnız x265'te kullanılıyor (`HevcSecenekleri.cs:17`). [K] x264 / NVENC / HEVC NVENC'te uzun kayıtta gereksiz bekleme ve bellek (JSON).
+
+**B11 [Bilgi] Boş alan uyarısı tahmin yokken hiç çıkmıyor.**
+`OnKontrol.cs:62-71`, `BoyutTahmini.cs:129-131`. [K] 4K60'ta (en düşük VBV hesabı 11 664 kb/s > 6000), sınırsız CRF'de ve HEVC NVENC'te tahmin yok; ara dosya + çıktı için uyarı da yok. Ön deneme `fps=` parametresiz (`OnKontrol.cs:79`): zararsız.
+
+**Sorun bulmadıklarım**
+
+- v15 (`AppSettings.cs:338-356, 364-365`): `LimitSao` boşken yazılmıyor, `EkKodlayici` x264'te boş; `AyniAyar` iki tarafta aynı JSON'u üretiyor. Kişisel profiller `Yukselt`'ten hiç geçmiyor (`OzelProfiller.cs:197-198`): olduğu gibi kalıyorlar. [K]
+- limit-sao, SAO'yu hız ayarı ya da tune kapattıysa (ultrafast, superfast, grain) x265'te sessizce kapanıyor (`encoder.cpp:3913`). [x265 3.5]
+- Yazma izni olmayan klasör (5.3, F4). Kodlayıcı adları, pencere, ipuçları. [K]
+
+### 5.3 F1–F5
+
+**F1: doğru, önemsiz.** [B] Milisaniye tabanında 30 → 30000/1001, 59,94 → 60/1, 120 → 120000/1001; ek olarak 48 → 48000/1001, 144 → 1000/7, 240 → 8000/33. Yalnız zamanları korunan kaynakta kullanılıyor; etki %0,1–1. Düzeltmeye değmez.
+
+**F2: doğru ama dar; düşük-orta.** `VideoCiktisi.cs:132-145`. [K][x265 3.5]
+- `x265.stats` yalnız x265'in kipi "İki geçiş" iken yazılıyor (Hedef MB açık olsa da: `VideoCiktisi.cs:132`). TikTok varsayılanı (tek geçiş CRF) ve başka kipteki Hedef MB (tek geçiş bit hızı: `HevcSecenekleri.cs:28`) etkilenmez.
+- `x265_fopen` = `_wfopen`, `\\?\` eklemiyor (`common.cpp:197-208`); en uzun ad `x265.stats.cutree.temp` (`ratecontrol.cpp:685-688`). Yol = çıktının tam yolu + 37–39 karakter (işlem numarasının hane sayısına göre): çıktının tam yolu 221–223 karakterden uzunsa 260'ı aşar.
+- `hevc.exe` uzun yol bildirimi taşısa bile Windows'ta `LongPathsEnabled` varsayılan kapalı. İkilisini inceleyemedim.
+- `hevc.mp4` (çıktı yolu + 23–25) FFmpeg'in kendi uzun yol desteğine kalıyor; 9.0.3 kaynağını okuyamadım. [Ç]
+- Hata olursa temiz: kodlayıcı açılmaz, satır hatalı olur. Öneri: istatistik dosyaları (küçük) `%TEMP%`'te kalsın.
+
+**F3: doğru; orta (veri kaybı yok, disk ve işlemci).** [K][Ç]
+- Job Object yok; açılışta `*.part` / `*.part-hevc` temizliği yok.
+- HEVC aşamasında boru uygulamanın içinden geçiyor (`VideoCiktisi.cs:180-190`, `FfmpegRunner.cs:150-156`): uygulama ölürse `ffmpeg.exe` kırık boruyla, `hevc.exe` girdi bitti diye kendiliğinden kapanır ve geçerli görünen, yarım bir `hevc.mp4` bırakır. H.264'te ve son birleştirmede öksüz `ffmpeg.exe` işi sonuna kadar sürdürür.
+- Yeni olan: kalıntının yeri. 0.23.9'da `%TEMP%`'teydi, şimdi kullanıcının çıktı klasöründe.
+- Temizlik eklenecekse `*.part*` kalıbıyla silmeyin: Firefox yarım indirmeleri `.part` adını kullanır, varsayılan kayıt yeri İndirilenler. Yalnız `*.<onaltılık>.part-hevc` klasörü, işlem numarası ölü ve içinde yalnız `hevc.mp4` / `x265.stats*` varsa.
+
+**F4: büyük ölçüde yanlış alarm; düşük.** [K] `OnKontrol.KlasoruDene` (`OnKontrol.cs:14-34`) ara klasörden önce çalışıyor; yazılamayan klasörde "Kayıt klasörü bekleniyor" durumu açılıyor (`MainWindow.xaml.cs:1516-1521`). Geriye kalan: dosya oluşturmaya izin verip klasöre vermeyen ACL ve B5; ikisinde de satır Türkçe iletiyle hatalı olur (`HataAciklamasi.cs:82`), günlük yazılmaz.
+
+**F5: doğru, 0.24.0'a özgü değil; düşük-orta.** [Ö][K]
+- [Ö] Büyüyen MKV: okuma başladığında 120 paket vardı, çıktı 256 kare oldu, FFmpeg kod 0 ile bitti (hata yok).
+- Program kaynağı en az beş ayrı geçişte okuyor (bilgi, kare zamanları, ses ölçümü, görüntü, ses); her biri başka uzunluk görür. `Dogrula` süre farkı > 0,35 sn ise çıktıyı `.dogrulanamadi` adıyla saklar (`VideoCiktisi.cs:228-230`).
+- x265 slow gerçek zamandan yavaş: okuyucu kaydı hiç yakalayamaz, iş kayıt durana kadar sürer; hızlı kodlayıcıda (NVENC) fark 0,35 sn'nin altında kalıp doğrulamadan geçebilir.
+- Öneri: dışa aktarmadan önce ve sonra kaynağın boyutunu ve değişme zamanını karşılaştır.
+
+### 5.4 PC testine eklenecek 20 vaka
+
+Codex'in P0–P3'ünü ve taslağındaki başlıkları yinelemedim. Her vakada "beklenen" doğru davranış, "tahmin" bugünkü kodun yapacağını düşündüğüm şey.
+
+1. **Ad uzunluğu uçurumu.** Kaynak adının gövdesi 226–236 karakter, her uzunluk; TikTok x265 ve HEVC NVENC. Beklenen: hepsi kodlanır. Tahmin: bir uzunlukta hata (B5).
+2. **Uzun yol × x265 iki geçiş.** Çıktının tam yolu 215, 221, 224, 230, 245, 259 karakter; tek geçiş TikTok 236–259. Önce `LongPathsEnabled` değerini ve `hevc.exe` bildirimini kaydet (değiştirme). Tahmin: 221–223'ten sonra iki geçiş açılmaz (F2).
+3. **Özel karakterli ad × x265 iki geçiş ve tek geçiş.** `'` `%` `=` `;` `,` `#` `&` `[ ]`, emoji, Türkçe, birleşik aksan (NFD), sağdan sola yazı. Beklenen: ASCII adlıyla aynı kare sayısı; kalıntı yok. İstatistik yolu artık çıktı adını içeriyor.
+4. **Değişken kare hızı × x265 bit hızı kipleri.** 10 sn 30 + 2 sn 120 fps, tersi (kare çoğunluğu 120) ve gerçek ekran kaydı; Bit hızı, İki geçiş, CBR, Hedef MB. Ölç: gerçek ortalama bit hızı, boyut, ikinci kodlama oldu mu. Tahmin: istenen × ortalama / tipik (B1).
+5. **Tipik hız: paket ≠ kare.** VP8 WebM, PAFF H.264 (MKV ve MP4), yumuşak telecine MPEG-2, baştan kırpılmış düzenleme listeli MOV, açık GOP HEVC. `X265_KARE_HIZI` ile çözülen karelerin ortanca hızını (`ffprobe -show_frames`) karşılaştır; fark > %5 bulgu (B9).
+6. **Tipik hız: kare çoğunluğu ≠ süre çoğunluğu.** 3 sn 30 + 3 sn 120 fps ve gerçek iPhone ağır çekim. Bölüm bölüm VMAF NEG / PSNR ve 1 sn bit hızı tepeleri, 0.23.9 x264 çıktısıyla. Karar: yavaş bölümdeki kayıp kabul edilir mi (B9).
+7. **Uç zamanlar** (Codex'in 1 / 59 kare vakasına ek). 2 kare 20 sn arayla; 9 kare + 10 sn sonra son kare; 0,2 fps; 240 fps; 1000 fps. Beklenen: kare sayısı ve zamanlar kaynakla aynı, x265 hata vermez; SEI'deki fps'i kaydet.
+8. **Bulandırılmış işaret.** Yarım listede `Ayarlar.Surum` 1, 3, 5, 9, 11, 13 (TikTok, YouTube, Instagram); ayrıca `ayarlar.json`'a elle `kuyruk_gecisleri`. Geri yükle, bitir, profili değiştir (MP4, CRF, eşitleme kapalı), kapat, aç. Beklenen: değişiklikler kalır. Tahmin: kalmaz (B2).
+9. **İşaret + bilerek x264.** 0.23.9 listesi geri yüklenir, biter, "TikTok x264 (önceki)" yüklenir, kapat / aç. Ayrı: geri yükle, başlatmadan "Varsayılana dön". Karar gerektirir (B3).
+10. **İşaretin ömrü.** (a) Listede bulunamayan kaynak, üç açılış, Sil, açılış. (b) Eski TikTok listesinden sonra hep bekleyen yeni YouTube listesi. (c) `ayarlar.json` salt okunurken geri yükle, uygulamayı sonlandır, aç, geri yükle, bitir, aç (B4).
+11. **Ara dosya kilitliyken.** `hevc.mp4`'ü silme paylaşımı olmadan açık tut (oynatıcı ya da PowerShell); bitiş, iptal ve hata yollarında. Explorer büyük simge görünümünde açıkken. Beklenen: çıktı doğru; kalıntı varsa kullanıcı görür. Tahmin: sessiz kalıntı (B7).
+12. **Yabancı `.part` dosyaları.** Çıktı klasörüne `film.mov.part`, `x.part.mov`, `klasor.part-hevc\dosya` koy, özetlerini al; 20 dışa aktarma, iptal, sonlandırma. Beklenen: hiçbiri değişmez. Ek: işlem numarasını okuyup tam ara klasör adıyla sahte klasör koy; program onu siler (`FfmpegRunner.cs:862-866`), belgelensin.
+13. **Oturum ve güç.** HEVC ve NVENC kodlarken: 2 dk uyku, uyan; oturumu kapat / yeniden başlat isteği (onay penceresi, kalıntı); NVENC sırasında ekran kartı sürücüsünü yeniden başlat (Win+Ctrl+Shift+B); uzak masaüstü bağlan / ayır. Programda uyku önleme yok; 28 dk'lık x265 işinde bilgisayar uyuyabilir.
+14. **Kayıt sürerken kaynak.** OBS MKV, parçalı MOV, klasik MOV; x265 (yavaş) ve NVENC (hızlı). Beklenen: açık hata ya da uyarı; kayıt bozulmaz. Tahmin: klasik MOV okuma hatası, diğerleri `.dogrulanamadi` ya da sessiz kısa çıktı (F5).
+15. **Çıkarılabilir ve FAT sürücü.** exFAT ve FAT32 USB'ye HEVC; FAT32'de 4 GB'ı aşan `hevc.mp4` (kayıpsız 4K). HEVC aşamasında USB'yi çıkar, "Kayıt klasörü bekleniyor"da geri tak: eski ara klasör siliniyor mu, iş sürüyor mu.
+16. **Hedef MB ikinci kodlama × HEVC.** İlk kodlama aşsın (4. vakanın kaynağı). İkinci başlamadan ilk `hevc.mp4` silinmiş mi; ikinci sırasında iptal; ikinci de aşarsa `.hedef-asildi` ve kalıntı yok.
+17. **İki kopya aynı çıktıya HEVC.** 0.24.0 iki ayrı klasörden, sonra 0.23.9 + 0.24.0; aynı video, aynı klasör, aynı anda; biri iptal. Beklenen: `ad` ve `ad_2`, kimse ötekinin ara klasörünü silmez.
+18. **Gerçek ayar dosyasının kopyası.** `fabrika_ayarlari.TikTok` (Kopyala + Sessiz) ve değiştirilmiş ses varken v15. "Varsayılana dön" ve "Fabrika ayarına dön" ne yüklüyor, fabrika notu ne yazıyor; x265 + 44,1 kHz karışık durumda dışa aktarma.
+19. **Gömülü motor kaybolursa.** Kuyruk ortasında çıkarılmış `hevc.exe` / `ffmpeg.exe` silinir ya da kilitlenir. Beklenen: her satır temiz hata, program kapanmaz, yeniden açınca düzelir.
+20. **Bölge biçimi.** Windows bölge biçimi ar-SA, fa-IR, de-DE iken kısa TikTok, Hedef MB ve iki geçiş. Komutlardaki sayılar, `fps=`, günlük adı, tarih. Kullanıcının onayıyla; test sonunda geri alınır.
+
+### 5.5 Testin kullanıcının verisine zarar verebileceği noktalar
+
+1. **Canlı ayar klasörü.** Bozuk ya da üst sürümden gelen `ayarlar.json` okununca program fabrika ayarıyla açılır ve ilk kayıtta dosyanın yerine yazar; `ayarlar.okunamayan.json` her seferinde üzerine yazılır (`AppSettings.cs:404`), `yarim-liste.okunamayan.json` da (`KuyrukKaydi.cs:59`). 0.23.9, 0.24.0'ın dosyasını açarsa Surum 15 olan her profili ve ön ayarı fabrika ayarına çevirir. Bulandırma ve sürüm geçişi yalnız LAB'daki kopyalarda; `E:\Relios Export\ayarlar.json` ve teslim klasörlerinin özeti testten önce ve sonra alınmalı.
+2. **Teslim dosyasındaki kayıt yeri İndirilenler.** İlk açılışta çıktılar ve ara klasörler gerçek İndirilenler'e gider. LAB kopyasında önce `kayit_yeri` LAB'a çevrilmeli. Bulandırılmış yarım liste de kayıt yerini değiştirir (`MainWindow.Kuyruk.cs:162`): listelerdeki `CiktiKlasoru` LAB içinde olmalı.
+3. **`*.part*` kalıbıyla temizlik.** İndirilenler'de Firefox'un yarım indirmeleri `.part` adını taşır. Test betikleri yalnız LAB içinde, tam yolla silmeli; yolunda boş kalabilecek değişken olan silme komutu olmamalı.
+4. **Süreç sonlandırma.** `taskkill /IM ffmpeg.exe` kullanıcının başka programlarının ffmpeg'ini ve varsa süren 0.23.9 işini de öldürür. Yalnız test kopyasının süreç ağacındaki işlem numaraları.
+5. **Aynı exe iki kez.** Test exe'si kullanıcının açık programıyla aynı yol ve sürümdeyse ikinci açılış yeni pencere açmaz, açık olanı öne getirir (`AppPaths.cs:66-72`): otomasyon kullanıcının gerçek listesine ve ayarlarına tıklar. Test exe'si kendi klasöründe, canlı kopya kapalı olmalı.
+6. **Disk doldurma.** C:, D:, E: doldurulmamalı (süren OBS kaydı, tarayıcı, `ayarlar.json` yazımı bozulur). Yalnız ayrı USB ya da sabit boyutlu sanal disk.
+7. **Kaynak dosyalar.** Bozma, silme, taşıma, kayıt sürerken okuma denemeleri yalnız kopyalarla ve atılacak bir OBS kaydıyla; D:'deki asıllar salt okunur kalmalı.
+8. **Güç ve oturum denemeleri.** Oturumu kapatma, uyku ve sürücü sıfırlama diğer programlardaki kaydedilmemiş işi ve testi süren Codex oturumunu da keser. En sona, kullanıcı başındayken.
+9. **NVENC yükü.** 273 birleşim ve eşzamanlılık denemeleri kullanıcı OBS'te kayıt ya da yayın yaparken çalışmamalı (oturum sınırı, düşen kare).
+10. **Sistem ayarları.** Güvenlik duvarı kuralı, bölge biçimi, `LongPathsEnabled`: önceki değer kaydedilip geri konmalı; `LongPathsEnabled` hiç değiştirilmemeli (F2'yi gizler). Geçici klasör topluca silinmemeli: açık olan canlı kopyanın gömülü motorları (`AppContext.BaseDirectory\ffmpeg`) ve HDR tabloları (`%TEMP%\Relios Export`) oradadır [Ç].
+
+Programın kendisinde veri riski olarak yalnız şunu gördüm: HEVC işi başlarken çıktı klasöründe tam `<çıktı adı>.<işlem numarası>.part-hevc` adlı klasör varsa içindekilerle silinir (`FfmpegRunner.cs:862-866`). Adın rastlantıyla tutması beklenmez; bağlantı noktası (junction) ise .NET hedefi değil bağlantıyı siler [Ç].
+
+### 5.6 Bu bölümde sınanamayanlar
+
+- FFmpeg 9.0.3 kaynağı yine okunmadı (ffmpeg.org daha önce kapalıydı; başka yoldan aramadım). `-x265-stats` seçeneği yerel 6.1.1'de yok; CI'daki iki geçiş denemeleri geçtiği için 9.0.3'te var sayıyorum.
+- x265 4.3 kaynağı okunmadı (3.5 okundu). `hevc.exe` ikilisi incelenmedi (uzun yol bildirimi).
+- Windows'a özgü her şey çıkarım: boru kapanınca alt süreçlerin davranışı, uzun yol, Explorer / antivirüs kilitleri, işlem numarası yeniden kullanımı.
+- Program derlenmedi; C# davranışı okunarak çıkarıldı. NVENC denenmedi.
+- B9'daki paket ≠ kare durumları gerçek VP8 / PAFF dosyasıyla doğrulanmadı.
