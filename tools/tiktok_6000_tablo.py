@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """6000 turu (12 Aralık; tiktok-calisma koşusu 48884790450): SONUC satırlarından varyant / CRF başına, şimdiki 0.24.0
 TikTok'a (x265 slow 6000 / 12000 limit-sao CRF 24) ve 0.23.9'un x264'üne (8000 / 12000 CRF 24) göre: toplam boyut oranı,
-hız oranı, ölçülerin farkı (ortalama / en kötü klip). NEG p5 = karelerin en kötü %5'inin VMAF NEG'i. CAMBI'de + = daha
-az bantlanma. Kullanım: python3 -I tiktok_6000_tablo.py ozet.txt (ya da olc işlerinin günlükleri)."""
+hız oranı, ölçülerin farkı (ortalama / en kötü klip). VMAF p5 = STANDART VMAF'ın en kötü %5 karesi (tiktok_calisma.py yalnız
+"vmaf"ı sıralar; 12 Aralık düzeltmesi: eskiden yanlışlıkla "NEG p5" yazıyordu). CAMBI'de + = daha az bantlanma. Kullanım: python3 -I tiktok_6000_tablo.py ozet.txt (ya da olc işlerinin günlükleri)."""
 import json, sys, math, collections
 
 def kisa(v):
@@ -25,7 +25,7 @@ for yol in sys.argv[1:]:
         veri[(kisa(d["varyant"]), d["crf"])][d["klip"]] = d
 
 def ssimdb(s): return -10 * math.log10(max(1e-9, 1 - s))
-OL = [("dogrudan", "vmaf_neg", "NEG"), ("dogrudan", "vmaf_p5", "NEG p5"), ("dogrudan", "psnr_y", "PSNR"), ("dogrudan", "ssim", "SSIMdB"),
+OL = [("dogrudan", "vmaf_neg", "NEG"), ("dogrudan", "vmaf_p5", "VMAF p5"), ("dogrudan", "psnr_y", "PSNR"), ("dogrudan", "ssim", "SSIMdB"),
       ("dogrudan", "cambi", "CAMBI"), ("dogrudan", "vmaf_tel", "tel"), ("S1", "vmaf_neg", "S1 NEG"), ("S2", "vmaf_neg", "S2 NEG")]
 def q(d, b, o):
     x = d[b][o]
