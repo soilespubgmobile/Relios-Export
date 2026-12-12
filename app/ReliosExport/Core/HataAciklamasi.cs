@@ -95,8 +95,11 @@ public static class HataAciklamasi
     /// </summary>
     public static bool CokmeMi(int kod) => (uint)kod is >= 0xC0000000u and <= 0xC0FFFFFFu;
 
+    private static string MotorDosyasi(string yol) =>
+        Path.GetFileNameWithoutExtension(yol.Replace('\\', '/')).ToLowerInvariant();
+
     private static string MotorAdi(string yol) =>
-        Path.GetFileNameWithoutExtension(yol.Replace('\\', '/')).ToLowerInvariant() switch
+        MotorDosyasi(yol) switch
         {
             "hevc" => "HEVC kodlayıcı (hevc.exe)",
             "ffprobe" => "Video okuyucu (ffprobe)",
@@ -123,8 +126,23 @@ public static class HataAciklamasi
         return $"{ad} hata verdi (kod {kod}).";
     }
 
-    public static string CokmeAciklamasi(int kod, string yol = "ffmpeg") =>
-        $"{MotorAdi(yol)} beklenmedik biçimde kapandı (kod 0x{(uint)kod:X8}{((uint)kod == 0xC0000005u ? ", erişim ihlali" : (uint)kod == 0xC0000409u ? ", iç denetim" : string.Empty)}). Yeniden deneyin.";
+    public static string CokmeAciklamasi(int kod, string yol = "ffmpeg")
+    {
+        var ad = MotorAdi(yol);
+        var ayrinti = (uint)kod switch
+        {
+            0xC0000005u => ", erişim ihlali",
+            0xC0000409u => ", iç denetim",
+            _ => string.Empty,
+        };
+        var neden = MotorDosyasi(yol) switch
+        {
+            "ffprobe" => "video dosyası okunamadı; bozuk ya da desteklenmeyen bir dosya olabilir.",
+            "hevc" => "bu ayar birleşimi kodlayıcıda bir hataya yol açıyor. Ayarları değiştirip yeniden deneyin.",
+            _ => "bu ayar birleşimi kodlayıcıda bir hataya yol açıyor. Ayarları değiştirip (ör. nicemleme matrisi, geçmeli kodlama, iş parçacığı) yeniden deneyin.",
+        };
+        return $"{ad} beklenmedik biçimde kapandı (kod 0x{(uint)kod:X8}{ayrinti}): {neden}";
+    }
 
     /// <summary>Bilinen bir hata ise Türkçe açıklaması, değilse null.</summary>
     public static string? Bul(string ffmpegCiktisi)

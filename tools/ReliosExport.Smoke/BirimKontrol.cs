@@ -2401,6 +2401,15 @@ internal static partial class BirimKontrol
             Iceriyor("Çökme mesajı " + ad, HataAciklamasi.MotorMesaji(dosya, -1073741819, "", false),
                 $"{ad} beklenmedik biçimde kapandı (kod 0xC0000005");
         }
+        Kontrol("FFmpeg çökmesinde ayar örnekleri",
+            "FFmpeg beklenmedik biçimde kapandı (kod 0xC0000005, erişim ihlali): bu ayar birleşimi kodlayıcıda bir hataya yol açıyor. Ayarları değiştirip (ör. nicemleme matrisi, geçmeli kodlama, iş parçacığı) yeniden deneyin.",
+            HataAciklamasi.CokmeAciklamasi(-1073741819, "ffmpeg.exe"));
+        Kontrol("HEVC çökmesinde kodlayıcıya uygun öneri",
+            "HEVC kodlayıcı (hevc.exe) beklenmedik biçimde kapandı (kod 0xC0000409, iç denetim): bu ayar birleşimi kodlayıcıda bir hataya yol açıyor. Ayarları değiştirip yeniden deneyin.",
+            HataAciklamasi.CokmeAciklamasi(unchecked((int)0xC0000409), "hevc.exe"));
+        Kontrol("Okuyucu çökmesinde dosyaya ilişkin öneri",
+            "Video okuyucu (ffprobe) beklenmedik biçimde kapandı (kod 0xC000001D): video dosyası okunamadı; bozuk ya da desteklenmeyen bir dosya olabilir.",
+            Ilk(MediaProbe.OkumaHatasi("", unchecked((int)0xC000001D)).Message));
         foreach (var isaret in new[] { "[error]", "[fatal]", "[panic]", "x265 [error]:", "Conversion failed!" })
             Kontrol("Motor hata satırı " + isaret, "True", HataAciklamasi.HataSatiri(isaret).ToString());
         Kontrol("Yalnız bilgi ve uyarı", "False", HataAciklamasi.HataSatiri("[info] 1 frame, [warning] ...").ToString());
