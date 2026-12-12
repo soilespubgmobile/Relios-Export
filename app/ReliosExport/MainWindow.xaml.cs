@@ -360,8 +360,8 @@ public partial class MainWindow : Window
         CheckTools();
         OnListChanged();
         KuyrukKaydiniOku();
-        // 0.24.0: geri yüklenen eski yarım liste bittiyse (bekleyen liste yok) profili yeni sürümün ayar geçişinden geçir.
-        if (_bekleyenKuyruk == null && _settings.KuyrukGecisleriniTamamla())
+        // Başka bir yarım iş geçişi ertelemez. Geri yüklenen işin ayarı listeye ait.
+        if (_settings.KuyrukGecisleriniTamamla())
         {
             AyarlariBagla();
             AyarlariDiskeYaz();
@@ -544,6 +544,8 @@ public partial class MainWindow : Window
     private void OnAyarDegisti(object? sender, EventArgs e)
     {
         if (!IsBusy) _islenenKuyrukAyari = null;
+        if (!_kuyrukYukleniyor && !IsBusy && SelectedProfile.OzelId == null)
+            _settings.KuyrukGecisleri.Remove(SelectedProfile.Id);
         _kayit.Stop();
         _kayit.Start();
         SonuclariGuncelle();

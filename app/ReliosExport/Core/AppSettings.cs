@@ -206,8 +206,11 @@ public sealed partial class AppSettings
     /// Kaydedilmiş bir ön ayarı profilin ayarı yapar. Ön ayar kullanıcının adını verip kaydettiği ayardır:
     /// eski sürümde kaydedildiyse de sesi kaydedildiği gibi kalır (ses varsayılanının değişmesi ona yansımaz).
     /// </summary>
-    public ProfilAyarlari OnAyariYukle(ExportProfileId id, ProfilAyarlari kayit) =>
-        Profiller[id] = Yukselt(id, kayit, onAyar: true);
+    public ProfilAyarlari OnAyariYukle(ExportProfileId id, ProfilAyarlari kayit)
+    {
+        KuyrukGecisleri.Remove(id);
+        return Profiller[id] = Yukselt(id, kayit, onAyar: true);
+    }
 
     private static ProfilAyarlari Yukselt(ExportProfileId id, ProfilAyarlari? a, bool onAyar)
     {

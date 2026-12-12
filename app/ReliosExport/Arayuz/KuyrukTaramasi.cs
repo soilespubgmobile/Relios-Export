@@ -61,10 +61,11 @@ internal static class KuyrukTaramasi
             var e2 = AcEski();
             try
             {
-                Dene(e2.KuyrukBildirimi.IsVisible && AppSettings.Load().KuyrukGecisleri.ContainsKey(ExportProfileId.TikTok),
-                    "liste beklerken geçiş yapılmaz");
+                Dene(e2.KuyrukBildirimi.IsVisible && AppSettings.Load().KuyrukGecisleri.Count == 0,
+                    "bekleyen liste profilin geçişini engellemez");
                 e2.RbTikTok.IsChecked = true;
-                Dene(e2.KontrolAyarlari.Video.Kodlayici == VideoKodlayici.X264, "liste beklerken TikTok eski ayarında kalır");
+                Dene(e2.KontrolAyarlari.Video.Kodlayici == VideoKodlayici.X265, "hazır profil yeni ayarında");
+                Dene(KuyrukKaydi.Oku(eskiYol)?.Ayarlar.Surum == 14, "iş ayarı ayrı, sürümü korunur");
                 Bas(e2.KuyrukSil);
                 Dene(!File.Exists(eskiYol), "eski liste silindi");
             }

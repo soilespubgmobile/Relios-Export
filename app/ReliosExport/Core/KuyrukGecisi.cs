@@ -4,14 +4,8 @@ using ReliosExport.Core.Ayarlar;
 namespace ReliosExport.Core;
 
 /// <summary>
-/// 0.24.0: eski bir sürümün yarım listesi (KuyrukKaydi; ör. 0.23.9'un x264 TikTok ayarıyla, ayar sürümü 14) geri yüklenince
-/// liste kendi kaydedildiği ayarla biter: kayıt ön ayar gibi yüklenir (OnAyariYukle, onAyar: true), yeni sürümün ayar
-/// geçişi ona uygulanmaz. Ama böylece etkin profil de kalıcı olarak o eski ayarda kalırdı (Codex, 11 Aralık). İşaret:
-/// geri yüklenen kaydın sürümü (hazır profil başına; birden çok kayıtta en eskisi). Liste bitip program yeniden açıldığında
-/// (bekleyen liste yokken) profil o sürümden yeniden yükseltilir: değiştirilmemiş blok yeni varsayılana geçer, kullanıcının
-/// değiştirdiği kalır. İşaret ayrı alanda durur: <see cref="ProfilAyari(ExportProfileId)"/> her erişimde ayar geçişini
-/// çalıştırdığı için profilin sürümünü geri çekmek, geri yüklenen işin kendisini yeni ayara çevirirdi. Eski sürümler bu
-/// alanı bilmez, okurken atlar.
+/// Yarım liste kendi ayarını ve v14 bilgisini bağımsız saklar. Açılışta profil v15'e geçebilir.
+/// Liste geri yüklenirse iş yine eski ayarla yapılır. Kullanıcının sonraki seçimi geçişi iptal eder.
 /// </summary>
 public sealed partial class AppSettings
 {
@@ -36,24 +30,26 @@ public sealed partial class AppSettings
         }
     }
 
-    /// <summary>
-    /// Geri yüklenen yarım listenin hazır profilini işaretler: kaydın ayar sürümü bugünkünden eskiyse (1 ile
-    /// <see cref="ProfilAyarlari.GuncelSurum"/> arası); profilde işaret varsa küçüğü kalır.
-    /// </summary>
     public void KuyrukGecisiniKaydet(ExportProfileId id, int surum)
     {
-        if (surum is < 1 or >= ProfilAyarlari.GuncelSurum)
-        {
-            return;
-        }
-
-        KuyrukGecisleri[id] = KuyrukGecisleri.TryGetValue(id, out var eski) ? Math.Min(eski, surum) : surum;
+        if (surum == 14) KuyrukGecisleri[id] = 14;
     }
 
-    /// <summary>
-    /// İşaretli profilleri kaydın sürümünden yeniden yükseltir (ayar geçişi, onAyar: false) ve işaretleri siler.
-    /// Yalnızca bekleyen liste yokken çağrılır. Bir işaret vardıysa true (ayarlar kaydedilmeli).
-    /// </summary>
+    public void KuyrukAyariniYukle(ExportProfile profil, ProfilAyarlari kayit)
+    {
+        OnAyariYukle(profil, kayit);
+        if (profil.OzelId == null) KuyrukGecisiniKaydet(profil.Id, kayit.Surum);
+    }
+
+    // Ayarlar dosyası yazılamasa bile yarım listeden sürüm bilgisi kaybolmasın.
+    public ProfilAyarlari KuyrukIcin(ExportProfile profil, ProfilAyarlari ayar)
+    {
+        if (profil.OzelId != null || KuyrukGecisleri.GetValueOrDefault(profil.Id) != 14) return ayar;
+        var kopya = ayar.Kopya();
+        kopya.Surum = 14;
+        return kopya;
+    }
+
     public bool KuyrukGecisleriniTamamla()
     {
         if (KuyrukGecisleri.Count == 0)
@@ -63,7 +59,7 @@ public sealed partial class AppSettings
 
         foreach (var (id, surum) in KuyrukGecisleri)
         {
-            if (Profiller.TryGetValue(id, out var a) && a is not null)
+            if (surum == 14 && Profiller.TryGetValue(id, out var a) && a is not null)
             {
                 a.Surum = surum;
                 Profiller[id] = Yukselt(id, a, onAyar: false);

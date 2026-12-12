@@ -80,7 +80,7 @@ public partial class MainWindow
             else
             {
                 var p = SelectedProfile;
-                new KuyrukKaydi(1, p.Kimlik, p.DisplayName, p.Id, _islenenKuyrukAyari ?? _ayarlar, _outputFolder, kalan).Yaz(_kuyrukYolu);
+                new KuyrukKaydi(1, p.Kimlik, p.DisplayName, p.Id, _settings.KuyrukIcin(p, _islenenKuyrukAyari ?? _ayarlar), _outputFolder, kalan).Yaz(_kuyrukYolu);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -151,11 +151,7 @@ public partial class MainWindow
         sekme.IsChecked = true;
         if (!silinmis)
         {
-            // 0.24.0: eski sürümün kaydı (ör. 0.23.9'un x264 TikTok'u, ayar sürümü 14) liste bitene kadar olduğu gibi
-            // kullanılır; hazır profil liste bitip program yeniden açılınca yeni sürümün ayar geçişinden geçer
-            // (AppSettings.KuyrukGecisleriniTamamla). Kişisel profilin ayarı kullanıcınındır: işaretlenmez.
-            if (p.OzelId == null) _settings.KuyrukGecisiniKaydet(p.Id, k.Ayarlar.Surum);
-            _settings.OnAyariYukle(p, k.Ayarlar);
+            _settings.KuyrukAyariniYukle(p, k.Ayarlar);
         }
         AyarlariBagla();
         _islenenKuyrukAyari = null;

@@ -6,7 +6,7 @@ using ReliosExport.Core.Ayarlar;
 /// <summary>
 /// 0.24.0: eski sürümün yarım listesi (KuyrukKaydi, ör. 0.23.9'un x264 TikTok'u, ayar sürümü 14) kendi ayarıyla biter; hazır
 /// profil liste bitip program yeniden açılınca yeni sürümün ayar geçişinden geçer (AppSettings.KuyrukGecisleri, MainWindow:
-/// KuyruguUygula işaretler, açılışta bekleyen liste yoksa KuyrukGecisleriniTamamla).
+/// KuyruguUygula işaretler, açılışta KuyrukGecisleriniTamamla).
 /// </summary>
 internal static partial class BirimKontrol
 {
@@ -24,8 +24,7 @@ internal static partial class BirimKontrol
         var kayit = Varsayilanlar.TikTok0230();
         kayit.Surum = 14;
         var ayar = new AppSettings();
-        ayar.KuyrukGecisiniKaydet(ExportProfileId.TikTok, kayit.Surum);
-        ayar.OnAyariYukle(ExportProfileId.TikTok, kayit.Kopya());
+        ayar.KuyrukAyariniYukle(Profiles.Get(ExportProfileId.TikTok), kayit);
         var yuklenen = ayar.ProfilAyari(ExportProfileId.TikTok);
         Kontrol("Geri yüklenen eski liste: TikTok kendi ayarıyla (x264, 44,1 kHz, sürüm 15)", "X264 44100 15",
             $"{yuklenen.Video.Kodlayici} {yuklenen.Ses.OrnekHizi} {yuklenen.Surum}");
@@ -33,7 +32,7 @@ internal static partial class BirimKontrol
         Kontrol("İşaret ayar dosyasında (kuyruk_gecisleri)", "{\"TikTok\":14}", JsonSerializer.Serialize(ayar.KuyrukGecisleriDosyada));
         Kontrol("İşaretli dosyayı 0.16.1 okur (bilmediği alanı atlar)", "okundu", EskiSurumOkur(J(ayar)) is null ? "okunamadı" : "okundu");
 
-        // Program kapanıp açılır, liste hâlâ bekliyor: işaret ve iş ayarı kalır (geçiş yalnızca bekleyen liste yokken).
+        // Program kapanıp açılır, liste hâlâ bekliyor: işaret ve iş ayarı kalır.
         var okunan = AppSettings.Oku(J(ayar))!;
         Kontrol("Okunan dosyada işaret", "TikTok=14", Isaretler(okunan));
         Kontrol("Liste beklerken TikTok kendi ayarında kalır (x264)", "X264", okunan.ProfilAyari(ExportProfileId.TikTok).Video.Kodlayici.ToString());
@@ -52,8 +51,7 @@ internal static partial class BirimKontrol
         var degisik = new AppSettings();
         var k2 = Varsayilanlar.TikTok0230();
         k2.Surum = 14;
-        degisik.KuyrukGecisiniKaydet(ExportProfileId.TikTok, k2.Surum);
-        degisik.OnAyariYukle(ExportProfileId.TikTok, k2);
+        degisik.KuyrukAyariniYukle(Profiles.Get(ExportProfileId.TikTok), k2);
         degisik.ProfilAyari(ExportProfileId.TikTok).Video.X264.Crf = 22;
         degisik.KuyrukGecisleriniTamamla();
         var d2 = degisik.ProfilAyari(ExportProfileId.TikTok);
@@ -65,14 +63,13 @@ internal static partial class BirimKontrol
         var k3 = Varsayilanlar.TikTok0230();
         k3.Surum = 14;
         k3.Ses.EsitlemeHedef = -16;
-        sesli.KuyrukGecisiniKaydet(ExportProfileId.TikTok, k3.Surum);
-        sesli.OnAyariYukle(ExportProfileId.TikTok, k3);
+        sesli.KuyrukAyariniYukle(Profiles.Get(ExportProfileId.TikTok), k3);
         sesli.KuyrukGecisleriniTamamla();
         var s3 = sesli.ProfilAyari(ExportProfileId.TikTok);
         Kontrol("Kendi sesi (hedef -16, 44,1 kHz) kalır, video yeni fabrika ayarına geçer", $"{J(yeni.Video)} -16 44100",
             $"{J(s3.Video)} {S(s3.Ses.EsitlemeHedef)} {s3.Ses.OrnekHizi}");
 
-        // 5) İşaret kuralları: güncel ya da geçersiz sürüm işaretlenmez; birden çok kayıtta en eskisi kalır; dosyadaki tanınmayan
+        // 5) İşaret kuralları: güncel ya da geçersiz sürüm işaretlenmez; yalnız 14 kabul edilir; dosyadaki tanınmayan
         //    profil adı ve geçersiz sürüm atlanır (kişisel profil MainWindow'da işaretlenmez: ayarı kullanıcınındır).
         var kural = new AppSettings();
         kural.KuyrukGecisiniKaydet(ExportProfileId.TikTok, ProfilAyarlari.GuncelSurum);
@@ -82,9 +79,19 @@ internal static partial class BirimKontrol
         kural.KuyrukGecisiniKaydet(ExportProfileId.TikTok, 14);
         kural.KuyrukGecisiniKaydet(ExportProfileId.TikTok, 12);
         kural.KuyrukGecisiniKaydet(ExportProfileId.TikTok, 14);
-        Kontrol("Birden çok kayıtta en eski sürüm kalır", "TikTok=12", Isaretler(kural));
+        Kontrol("Eski işaretler v14 geçişini geriye çekmez", "TikTok=14", Isaretler(kural));
         var dosyadan = AppSettings.Oku("""{ "kuyruk_gecisleri": { "TikTok": 14, "Snapchat": 13, "YouTube": 0, "Instagram": 99 } }""");
         Kontrol("Dosyadan: tanınmayan ad ve geçersiz sürüm atlanır", "TikTok=14", dosyadan is null ? "okunamadı" : Isaretler(dosyadan));
+        var sahte = AppSettings.Oku("""{ "kuyruk_gecisleri": { "TikTok": 1, "Instagram": 13 } }""")!;
+        Kontrol("Sahte işaret eski yükseltmeleri çalıştırmaz", "False", sahte.KuyrukGecisleriniTamamla().ToString());
+        var yedek = ayar.KuyrukIcin(Profiles.TikTok, yuklenen);
+        Kontrol("Yarım liste v14, bağlı profil v15", "14 15", $"{yedek.Surum} {yuklenen.Surum}");
+        var kurtar = new AppSettings();
+        kurtar.KuyrukAyariniYukle(Profiles.TikTok, yedek);
+        Kontrol("Ayar dosyası yokken işaret listeden geri gelir", "TikTok=14", Isaretler(kurtar));
+        kurtar.OnAyariYukle(ExportProfileId.TikTok, Varsayilanlar.TikTok0230());
+        Kontrol("Bilinçli eski ön ayar otomatik yükselmez", "False X264",
+            $"{kurtar.KuyrukGecisleriniTamamla()} {kurtar.ProfilAyari(ExportProfileId.TikTok).Video.Kodlayici}");
         var bosAlan = AppSettings.Oku("""{ "kuyruk_gecisleri": null }""");
         Kontrol("Dosyadan: boş alan okunur", "0", bosAlan is null ? "okunamadı" : bosAlan.KuyrukGecisleri.Count.ToString(CultureInfo.InvariantCulture));
         Kontrol("İşaret yokken dosyaya yazılmaz", "False", J(new AppSettings()).Contains("kuyruk_gecisleri", StringComparison.Ordinal).ToString());
@@ -99,8 +106,7 @@ internal static partial class BirimKontrol
         var yt = new AppSettings();
         var ytKayit = Varsayilanlar.YouTube();
         ytKayit.Surum = 14;
-        yt.KuyrukGecisiniKaydet(ExportProfileId.YouTube, ytKayit.Surum);
-        yt.OnAyariYukle(ExportProfileId.YouTube, ytKayit);
+        yt.KuyrukAyariniYukle(Profiles.Get(ExportProfileId.YouTube), ytKayit);
         yt.KuyrukGecisleriniTamamla();
         var ytSon = yt.ProfilAyari(ExportProfileId.YouTube);
         Kontrol("YouTube kaydı geçişte değişmez", J(Varsayilanlar.YouTube().Video) + J(Varsayilanlar.YouTube().Ses), J(ytSon.Video) + J(ytSon.Ses));
