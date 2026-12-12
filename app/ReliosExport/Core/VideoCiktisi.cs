@@ -182,7 +182,8 @@ internal static class VideoCiktisi
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
         };
         foreach (var arg in komut) psi.ArgumentList.Add(arg);
-        using var kaynak = Process.Start(psi) ?? throw new IOException("Kaynak video açılamadı.");
+        using var kaynak = new Process { StartInfo = psi };
+        using var grup = MotorGrubu.Baslat(kaynak);
         var hata = kaynak.StandardError.ReadToEndAsync();
         try
         {

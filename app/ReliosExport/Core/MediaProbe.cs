@@ -265,7 +265,8 @@ public static class MediaProbe
             psi.ArgumentList.Add(a);
         }
 
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException("Video okuyucu (ffprobe) başlatılamadı.");
+        using var p = new Process { StartInfo = psi };
+        using var grup = MotorGrubu.Baslat(p);
         var stdoutTask = p.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = p.StandardError.ReadToEndAsync(ct);
         try { await p.WaitForExitAsync(ct); }

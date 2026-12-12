@@ -142,10 +142,7 @@ public sealed class FfmpegRunner
             }
         };
 
-        if (!p.Start())
-        {
-            throw new InvalidOperationException("ffmpeg başlatılamadı.");
-        }
+        using var grup = MotorGrubu.Baslat(p);
 
         async Task Aktar()
         {

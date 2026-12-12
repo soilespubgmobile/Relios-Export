@@ -135,6 +135,20 @@ internal static partial class BirimKontrol
     {
         Console.WriteLine();
         Console.WriteLine("--- HEVC ara dosyası çıktının yanında (0.24.0, Exporter.HevcAraKlasoru; boş alan: çıktı + görüntü)");
+        if (OperatingSystem.IsWindows())
+        {
+            // Yalnızca bu denemenin oluşturduğu, standart girdide bekleyen alt işlem.
+            using var motor = new System.Diagnostics.Process
+            {
+                StartInfo = new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /q")
+                { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, CreateNoWindow = true }
+            };
+            using (var grup = MotorGrubu.Baslat(motor))
+                Kontrol("Motor açık grupta çalışıyor", "True", (grup != null && !motor.HasExited).ToString());
+            Kontrol("Son tanıtıcı kapandığında motor kapanır", "True", motor.WaitForExit(5000).ToString());
+            if (!motor.HasExited) motor.Kill();
+        }
+
         var cikti = Path.Combine(Path.GetTempPath(), "relios-birim-ara", "klip_TikTok.mov");
         var yarim = Exporter.YarimDosyaAdi(cikti, ".mov");
         var ara = Exporter.HevcAraKlasoru(yarim, ".mov");
