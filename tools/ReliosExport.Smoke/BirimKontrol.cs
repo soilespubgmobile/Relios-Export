@@ -2959,6 +2959,14 @@ internal static partial class BirimKontrol
         Kontrol("Çöktü ama x264 düzeltmesi yok (NVENC)", "yok", ArgsBuilder.X264Duzelt("...", nv, coktu: true) ?? "yok");
 
         // Bellek yetmedi (GitHub'da ölçüldü: 2160×3840'ta 128 iş parçacığı ~47 GB, 64: 23,8 GB, 32: 12,5 GB, 16: 7 GB).
+        var video405 = Varsayilanlar.TikTok0230();
+        video405.Video.X264.IsParcacigi = 1;
+        video405.Video.X264.IleriBakis = 0;
+        const string yetersiz = "x264 [error]: malloc of size 3687808 failed";
+        Kontrol("video405: gerçek bellek hatası, azaltılacak ayar yok", "True yok",
+            $"{ArgsBuilder.BellekYetmedi(yetersiz)} {ArgsBuilder.X264Duzelt(yetersiz, video405) ?? "yok"}");
+        Kontrol("video405: düşük seviye uyarısı bellek hatası değil", "False",
+            ArgsBuilder.BellekYetmedi("frame MB size (68x68) > level limit (396)").ToString());
         const string Bellek = "x264 [error]: malloc of size 42881664 failed\n[vost#0:0/libx264 @ 0x1] [enc:libx264 @ 0x2] Error while "
                               + "opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\nCould not open encoder before EOF";
         Kontrol("Bellek yetmedi: x264'ün iletisi", "True", ArgsBuilder.BellekYetmedi(Bellek).ToString());

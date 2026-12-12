@@ -591,6 +591,37 @@ KENAR = [
 # ================================================================================================= çalıştır
 
 
+def bellek_yogun(d):
+    """Büyük kare + çok iş parçacığı diğer kodlayıcıya hiç bellek bırakmayabilir."""
+    a = dict(s.split('=', 1) for s in d.get('ayarla', []) if '=' in s)
+    if d.get('komut') or a.get('Video.Kodlayici') != 'X264':
+        return False
+    boyut = a.get('Video.BoyutSecimi', '')
+    if boyut == 'ozel':
+        boyut = a.get('Video.Genislik', '') + 'x' + a.get('Video.Yukseklik', '')
+    m = re.fullmatch(r'(\d+)x(\d+)', boyut)
+    if not m:
+        return False
+    alan = int(m[1]) * int(m[2])
+    t = a.get('Video.X264.IsParcacigi', '')
+    return alan >= 3840 * 2160 or (alan >= 1920 * 1080 and t.isdecimal() and int(t) >= 64)
+
+
+def sirali_gruplar(denemeler):
+    # Tam liste aynı sırada, aynı ayarlarla, birer kez çalışır. Büyük işten önce ve sonra havuz boşalır.
+    grup = []
+    for d in denemeler:
+        if bellek_yogun(d):
+            if grup:
+                yield grup
+                grup = []
+            yield [d]
+        else:
+            grup.append(d)
+    if grup:
+        yield grup
+
+
 def calistir(arg):
     with open(arg.durumlar, encoding='utf-8') as f:
         durumlar = json.load(f)
@@ -611,7 +642,7 @@ def calistir(arg):
         return deneme_calistir(d, arg, manifest, kaynak_bilgi, ff)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=arg.paralel) as ex:
-        for i, s in enumerate(ex.map(bir, benim)):
+        for s in itertools.chain.from_iterable(ex.map(bir, grup) for grup in sirali_gruplar(benim)):
             sonuclar.append(s)
             durum = 'OK  ' if s['tamam'] else 'FARK'
             print(f'{durum} {s["ad"]} ({s["sure"]:.1f} sn) {s.get("ozet", "")}', flush=True)
@@ -713,8 +744,12 @@ def deneme_calistir(d, arg, manifest, kaynak_bilgi, ff):
         gurultu = ('Task finished', 'Terminating thread', 'Nothing was written', 'Error sending frames', 'Conversion failed',
                    'Could not open encoder before EOF', 'Error while opening encoder', 'using cpu capabilities', 'using SAR')
         with open(gunluk_yolu, encoding='utf-8-sig', errors='replace') as gf:
-            gunluk += ['GÜNLÜK| ' + y.strip()[:300] for y in gf.read().splitlines()
+            satirlar = gf.read().splitlines()
+            gunluk += ['GÜNLÜK| ' + y.strip()[:300] for y in satirlar
                        if any(o in y for o in onemli) and not any(g in y for g in gurultu)][:12]
+            # İlk 12 satırı profil/istatistikler doldurabilir. Asıl bellek hatası kaybolmasın.
+            gunluk += ['BELLEK| ' + y.strip()[:300] for y in satirlar
+                       if 'malloc of size' in y.lower() or 'cannot allocate memory' in y.lower()][:3]
     sonuc['gunluk'] = gunluk
     ayar = None
     for x in gunluk:
