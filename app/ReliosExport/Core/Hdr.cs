@@ -529,7 +529,7 @@ public static class Hdr
             args.AddRange(["-hwaccel", "cuda"]);
         }
 
-        args.AddRange(["-i", input, "-map", "0:v:0", "-an", "-sn", "-dn"]);
+        args.AddRange(["-i", input, "-map", "0:V:0", "-an", "-sn", "-dn"]);
         var vf = new List<string>();
         if (ArgsBuilder.NvdecBicimi(a, media) is { } nvdec)
         {

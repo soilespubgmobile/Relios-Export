@@ -1,6 +1,117 @@
 # Relios Export
 
-TikTok, Instagram ve YouTube için video dışa aktarma programı (FFmpeg + FDK AAC). Tamamen çevrimdışı.
+Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram ve YouTube hazır profillerle gelir.
+
+## 0.23.9
+
+“Kaynakla aynı” kare hızında karelerin zamanı kaynağa göre seçilir. Kareleri kare hızının ızgarasına oturan kaynak 0.17.1’deki gibi sabit kare hızıyla çıkar; değişken kare hızlı ya da ızgaraya oturmayan kaynağın zamanları 0.23.5’teki gibi korunur. Aynı kural x264, x265, H.264 ve HEVC NVIDIA kodlamasında, tek ve çok geçişte geçerlidir. Çok geçişte geç başlayan görüntünün başı artık çoğalmaz.
+
+Bilinen sınır: ızgaraya yarım kare kaymış sabit kare hızlı kaynak (ör. 24 fps MKV ile 48 kHz AAC) zamanları korunarak çıkar.
+
+Doğrulamayı geçemeyen çıktı silinmez: `.dogrulanamadi` ekli adla saklanır ve günlük yazılır. Hedef boyutu aşan çıktı bir kez daha düşük bit hızıyla kodlanır; ikinci kodlama da aşarsa ya da ikinci kodlamanın görüntü bit hızı 32 kb/s'nin altına inecekse çıktı `.hedef-asildi` ekli adla saklanır, günlükte neden yazar. Yarım kalan liste bozuk olsa da program açılır. Kişisel profillerin adları ve dosya ekleri çakışmaz. Ağ yolu, sanal sürücü (subst) ya da bağlantı üzerinden de reddedilir. Boş alan yalnızca WAV ses kesin sığmıyorsa dışa aktarmayı durdurur; diğer durumlarda uyarı gösterilir.
+
+## 0.23.8
+
+DXV3 HQ görüntüsü YCgCo matrisinden BT.709’a çevrilir. Kaynak boyutunda DVCPRO HD aktarılırken MOV dosyasının görünür alanı, H.263I aktarılırken çözülmüş karenin piksel oranı kullanılır. DPX ve VVC akışında kare boyutu değiştiğinde ortadan kırpma yeni kareye göre hesaplanır. Harici sesin ilk örneği videonun başlangıcına yerleştirilir. Kullanıcının ses gecikmesi ayarı bundan sonra uygulanır.
+
+## 0.23.7
+
+MKV kaynakta geç başlayan görüntünün süresi ve kaynak kare hızındaki son karenin gösterim bitişi korunur. MP4 kapak resmi, asıl görüntü izinden ayrılır. Hedef boyut hesabı videonun süresini ve seçilen sesin çıktıdaki süresini kullanır.
+
+Eksik SDR renk bilgileri karelerden tamamlanır. BT.1361 ve SMPTE 428 aktarımları BT.709’a dönüştürülür. Gömülü motorun dönüştüremediği log100, log316 ve BT.2020 sabit parlaklık tanımları için Başlat öncesinde açıklama gösterilir.
+
+## 0.23.5
+
+H.264 işlemci ve NVIDIA kodlamasında “Kaynakla aynı” seçeneği, değişken kare hızlı kaydın gösterim zamanlarını tek ve çok geçişli kodlamada korur. Hedef boyutu ile etkin x264 ek parametresi `qp` veya `crf` çakıştığında Başlat düğmesi kapanır. Uyarıdan ek parametreleri düzenleyebilir veya boyut sınırını kaldırabilirsin.
+
+## 0.23.4
+
+H.264 NVENC, ek parametrelerle etkinleştirilen intra yenilemede de referans B-kareleri kapatır. x264, kayıpsız modu belirlerken ek parametrelerdeki etkin QP veya CRF değerini kullanır. NVIDIA sürücüsü kısa GOP nedeniyle kodlamayı reddettiğinde uygulama anahtar kare aralığını artırmayı veya B-kare sayısını azaltmayı önerir.
+
+## 0.23.3
+
+H.264 NVIDIA kodlamasında intra yenileme açıkken referans B-kare kullanımı devre dışı kalır. B-kare sayısı korunur. x264 kayıpsız kodlamada renk örneklerini korumak için hızlı P atlamayı kapatır ve VBV sınırlarını uygulamaz. x265, `placebo` ile 16 piksellik CTU seçildiğinde desteklenen dönüşüm derinliğini kullanır.
+
+## 0.23.2
+
+Ayarlar diske yazılamadığında pencere uyarı gösterir. **Yeniden dene** geçerli ayarları tekrar kaydeder. Silinemeyen ön ayar listede kalır. Geçersiz bir profil yedeği seçersen geçerli bir dosya seçinceye kadar **Profili ekle** düğmesi kapanır.
+
+Program, pencereye döndüğünde aynı yoldaki harici sesin ve başarılı çıktının boyutunu ve son yazma zamanını kontrol eder. Değişen sesin süre ve kanal bilgileri yeniden okunur. Çıktı değişmişse ön ayarı kaydederken son başarılı işlemin ayarlarını kullandığını görürsün. Bir videonun ilk dışa aktarma denemesi hata verirse profil değiştirdikten sonra da o oturumda hata ayrıntısına ve günlüğüne dönebilirsin.
+
+## 0.23.1
+
+Satır menüsünde ön ayar kaydı için **Bu çıktının ayarlarını ön ayar olarak kaydet…** seçeneğini kullanabilirsin. Bu komut o profille başarıyla oluşturulan dosyada görünür. İşlem sırasında kayıt klasörünü değiştirirsen, önceki klasörde biten videonun satırı işlem biter bitmez güncellenir.
+
+## 0.23.0
+
+Farklı klasörlerden gelen aynı adlı videolar listede `final.mp4`, `final.mp4 (2)`, `final.mp4 (3)` olarak görünür. İmleci adın üzerinde tutarak kaynağın tam yolunu görebilirsin. Aynı klasörde videoyla aynı adı taşıyan birden fazla ses varsa, satırın durum ipucu otomatik seçilen sesi ve diğer eşleşmeleri gösterir.
+
+A/B karşılaştırması kaynak videonun boyutunu ve son yazma zamanını denetler. Dosya aynı yolda değişmişse bilgilerini yeniden okur. Başarılı bir çıktının satır menüsündeki **Bu çıktının ayarlarını ön ayar olarak kaydet…** komutu, o video için işlem başlatılırken seçilen ayarları saklar.
+
+Kayıt klasörüne yazılamazsa sıra o videoda bekler. **Yeniden dene** aynı klasörü kullanır. **Klasör seç…** ile yeni bir yerel klasör seçtiğinde işlem aynı videodan, başlangıçtaki ayarlarla devam eder. **İptal** beklemeyi de sonlandırır.
+
+## 0.22.0
+
+Videonun **⋯ → Yalnız bu videoyu işle** komutu tek satırı mevcut profil ile işler. Yeniden deneme iptal edilirse veya hata verirse satır son denemeyi gösterir. Önceki başarılı dosyaya aynı menüden ulaşabilirsin.
+
+Görüntü kopyalama ve hedef boyut birlikte seçildiğinde Video → Kodlayıcı bölümünde boyut sınırını kaldırabilir veya başka bir kodlayıcı seçebilirsin.
+
+Kişisel profilin **⋯ → Profili dosyaya kaydet…** komutu güncel ayarlarını, fabrika ayarını ve varsa kişisel varsayılanını yerel bir `.reliosprofil` dosyasına yazar. **＋ Profil ekle → Dosyadan ekle…** ile yeni bir sekmeye yüklenir. A/B sahne başlangıcı saniye, dakika:saniye veya saat:dakika:saniye kabul eder.
+
+Kodlayıcı testleri GitHub’da x264, x265 ve görüntü kopyalama ile dosya üretir. NVIDIA seçeneklerinde üretilen komutları denetler. NVIDIA ekran kartı olan bir bilgisayarda aynı testler `tools/kodlayici_kapsami.py --smoke <Smoke.exe> --sonuc kodlayici.json --gpu` ile gerçek kodlama yapar.
+
+## 0.21.0
+
+Kayıpsız kodlama ve hedef boyut çakıştığında Video → Kodlayıcı bölümünde birini seçebilirsin. Hedef ve çıktı boyutlarında 1 MB = 1.000.000 bayttır. Sessiz MP4 çıktısı, önceki ses ayarı WAV olsa da MP4 kalır.
+
+Okunamayan dosyanın ⋯ menüsünden yeniden denetleyebilir veya kaynağını seçebilirsin. Aynı oturumda önceki profile dönünce tamamlanan çıktı tekrar görünür. Kişisel profilin ⋯ menüsünden adını değiştirebilirsin. Temizle sonrasındaki Geri al listeyi o oturumda geri getirir. A/B penceresinde Kareyi %100 incele iki asıl çıktının aynı andaki karelerini gösterir. İki görünüm birlikte kaydırılır.
+
+## 0.20.0 kişisel profili silme
+
+Kendi eklediğin sekmede **⋯ → Profili sil…** ile profil adını kontrol edip silmeyi onaylayabilirsin. Videolar ve ayrıca kaydettiğin ön ayarlar korunur. Seçili profili silince program onun temel aldığı hazır profile döner. Silinen profile bağlı yarım kalan liste de geri yüklendiğinde bu hazır profilin ayarlarını kullanır.
+
+## 0.19.3 yarım kalan liste
+
+**Videolar → ⋯ → Yarım kalan listeyi hatırla** başlangıçta açıktır. Bekleyen dosyalar, elle seçilen sesler, profil ayarları ve çıktı klasörü yerel olarak saklanır. Uygulamayı yeniden açtığında **Geri yükle** listeyi getirir. Kodlama **Başlat** ile başlar. Yarım kodlanan video baştan alınır ve hazır durumuna geçmiş videolar geri yüklenmez.
+
+**Listeyi sil** saklanan oturumu temizler. Özelliği menüden kapatmak kaydı siler ve o andan sonra yeni kayıt oluşturulmasını durdurur. Sıradaki işler ve video dosyaları korunur. Son iş tamamlanınca veya açık liste temizlenince kuyruk kaydı kendiliğinden silinir.
+
+## 0.19.2 dışa aktarma ve karşılaştırma
+
+Başlat ön kontrolü, seçilen kodlayıcıyı çıktı boyutu ve kare hızında sınar. x265 için üç test karesi, diğer kodlayıcılar için bir test karesi kullanır. H.264 işlemci ve NVIDIA için profil, piksel biçimi ve kodlayıcı ayarları da kullanılır. Aynı kuyrukta etkin ayar veya boyut değiştiğinde deneme tekrarlanır.
+
+A/B sahne karşılaştırmasında A ve B için aynı kodlayıcıyı seçebilir, her tarafın ayrıntılarını kendi ayar düğmesinden değiştirebilirsin. Kazananı seçmek o kodlayıcının ayarlarını profile uygular. On saniyelik örnek sessiz ve boyut sınırı kapalı hazırlanır. Asıl dışa aktarmanın sesi ve boyut hedefi profilde saklanır.
+
+HEVC işlemci tarafında blok kenarı filtresi ve iki ofseti (tC, beta), HEVC NVIDIA tarafında referans kare sayısı bulunur. Boş değerler hız ayarı veya sürücünün seçimini kullanır. Kayıpsız x265 kodlamasında blok kenarı filtresi geçersizdir.
+
+## 0.19.1 kodlayıcı ayarları
+
+| Kodlayıcı | Yeni ayrıntılı ayarlar |
+| --- | --- |
+| H.264 işlemci (x264) | Etkin VBV ile CRF üst sınırı. En yüksek bit hızı ve tampon girildiğinde, hedef CRF’den büyük bir değer zor sahnelerde kalite düşüşünü sınırlar. |
+| H.264 NVIDIA ve HEVC NVIDIA | VBR için en küçük ve en büyük QP. Cb ve Cr renk bileşenleri için ayrı QP ofsetleri. |
+| HEVC işlemci (x265) | Uyarlamalı B-kare seçimi, referans B-kareleri, P ve B karelerinde ayrı ağırlıklı tahmin, en küçük ve en büyük QP, ayrı Cb ve Cr QP ofsetleri. |
+
+Yeni alanlar isteğe bağlıdır. Boş bırakılan alan hız ayarını korur. NVIDIA VBR’de yalnız en büyük QP yazıldığında alt sınır 0 kullanılır. Kayıpsız modda QP sınırları ve renk ofsetleri uygulanmaz. Hedef MB ile bit hızı yeniden hesaplanır. Sıkı bir kalite sınırı yüzünden dosya verilen boyuta sığmazsa uygulama başarı bildirmeden durur.
+
+## 0.19.0 kodlayıcı ayarları
+
+**Video → Kodlayıcı → Tüm HEVC ayarları…** seçili işlemci veya NVIDIA kodlayıcısının ayarlarını açar. Ana sekmede kodlama modu, hız, içerik ayarı, bit derinliği ve bit hızı seçilir. Kare ve kalite sekmesinde kodlayıcıya özgü seçenekler, Komut sekmesinde uygulanacak parametreler görülür. Tamam değişiklikleri kaydeder. İki kodlayıcının ayarları her profilde ayrı saklanır.
+
+x265 sabit kalite, sabit QP, ortalama bit hızı, iki geçiş, CBR ve kayıpsız görüntü kodlayabilir. NVIDIA HEVC tarafında CQ, QP, VBR, CBR ve kayıpsız modlar vardır. NVIDIA çok geçişli analizini çeyrek veya tam çözünürlükte yapabilir. NVIDIA H.264 ve HEVC için ileri bakış derinliği pozitifse 0–3 analiz seviyesi seçilebilir. NVIDIA HEVC’nin UHQ ayarı B-kare sayısını 4 veya otomatik kabul eder. Hedef MB, ses dahil çıktı dosyasını sınırlar ve bit hızını belirler. Kayıpsız HEVC için hedefi sıfıra ayarlayın. Kayıpsızlık kodlayıcıya ulaşan kareleri kapsar. Seçtiğiniz ölçekleme, kare hızı ve renk dönüşümü kodlamadan önce uygulanır.
+
+x264 için en büyük dilim boyutu (bayt) ve NVIDIA H.264 için CBR/VBR modlarında GOP bit hızı dengeleme eklendi. x264 Psy-RD ve Psy-Trellis kutularından biri doldurulduğunda diğerinin değeri seçili içerik ayarından alınır.
+
+## 0.18.0 kullanımı
+
+- **＋ Profil ekle** ile adını yaz ve başlangıç ayarlarını kopyalayacağın profili seç. Her profilin son ayarları, kişisel varsayılanı ve fabrika ayarı ayrı saklanır.
+- **Video → Kodlayıcı** altında işlemci için **HEVC / H.265 · x265**, NVIDIA için **HEVC / H.265 · NVENC** bulunur. **10 bit** kapalıyken Main 8 bit, açıkken Main 10 kullanılır. Kalite değeri düştükçe hedef kalite yükselir. 10 bit seçiminde de HDR kaynaklar mevcut BT.709 SDR dönüşümünden geçer.
+- Aynı menüde **Görüntüyü kopyala** seçeneği video izini yeniden kodlamadan sesi değiştirir. **Hedef boyut** ses dahil ondalık MB sınırıdır. Sıfır yazıldığında kapanır ve kalite ayarı kullanılır.
+- Video satırındaki **⋯** menüsünden farklı adlı bir ses dosyası seçilebilir veya başlangıcı seçilen en çok 10 saniye iki kodlayıcıyla karşılaştırılabilir. A/B önizleme sessiz çalışır ve her iki örneğin dosya boyutunu ve kodlama süresini gösterir.
+- **Varsayılan → Şu anki ayarları fabrika ayarı yap** iki onayla seçilen profilin fabrika ayarını kaydeder. **Başlat** kaynak dosyaları, çıktı klasörü ve seçilen kodlayıcıyı yerelde kontrol eder. Biten dosyanın video ve ses bilgileri son ad verilmeden önce yeniden okunur.
+
+GitHub Actions, onaylı 9.0.3 ana motorunun SHA-256 değerlerini doğrular. Görüntü kodlamasında kullanılan ek HEVC motoru FFmpeg 9.0.3, x265 4.3 ve NVENC başlıkları 13.1.15.0 kaynaklarından derlenir. Sürümler ve kaynak kimlikleri `tools/build-hevc.sh` içinde sabittir. Çalışma anında üç araç da tek EXE içinden açılır. Windows test makinesi `tools/offline-check.ps1` ile giden bağlantılar engellenmişken derlemeyi sınar.
+
 
 - `app/ReliosExport/` : Program (.NET 11 WPF, tek exe; FFmpeg içinde). Arayüz Relios Vision / Relios Color /
   Relios Audio ile aynı tasarım dilinde.
@@ -12,7 +123,7 @@ TikTok, Instagram ve YouTube için video dışa aktarma programı (FFmpeg + FDK 
     High profil, 16 referans kare, önden bakış 250 (diğer x264 ayarları hız ayarının: 8 B-kare, B-piramit, umh, subme 10,
     trellis 2, 8x8 DCT); anahtar kare en çok 10 saniyede bir (en az ve sahne eşiği x264'ün); çözünürlük, kare hızı
     (60 fps korunur) ve seviye kaynakla aynı (16 referans kare yetmezse yükselir: 1080p'de 5.1); ses FDK AAC-LC 128 kb/s
-    44,1 kHz stereo; MOV. 60 saniyelik video en çok ~59 MB (bekleyen satırda "en çok" yazar). TikTok yüklenen videoyu
+    44,1 kHz stereo; MOV. 60 saniyelik video en çok ~62 MB (bekleyen satırda "en çok" yazar). TikTok yüklenen videoyu
     kendisi yeniden kodlar: TikTok'un kendi sayfalarındaki video bilgisine göre 1080p sürümü H.265, dikey 1080×1920
     60 fps PUBG videolarında 2,2–2,4 Mb/s (bütün 1080p 60 fps örneklerde 1,6–3,4 Mb/s); 60 fps yalnızca 1080p sürümde
     kalıyor, 720p ve 540p 30 fps.
@@ -102,7 +213,7 @@ TikTok, Instagram ve YouTube için video dışa aktarma programı (FFmpeg + FDK 
     büyük hata kalıyordu (kayıpsız 4:4:4'te CIEDE2000 ortalama / %99: SD BT.601 0,80 / 9,1 → 0,23 / 0,75). 4:2:0 çıktıda
     (bütün varsayılanlar) 0.16.1'deki gibi: 0.17.0'daki yalnızca `full_chroma_int` orada 10 bit kaynakta renkleri biraz
     kötüleştiriyordu (SDR BT.2020: 0,58 → 0,74; gözle görülmez), 8 bit kaynakta etkisizdi. BT.709 kaynakta değişen bir
-    şey yok. SDR BT.2020 kaynakta renkler BT.709'a çevrilmez (yalnızca matris; HDR olmayan BT.2020 video seyrek).
+    şey yok. 0.23.6 ile BT.2020 ve Display P3 SDR kaynaklar, renk primerleri ve aktarım eğrisi kullanılarak BT.709’a dönüştürülür.
   - Varsayılan kayıt yeri: İndirilenler klasörü.
   - Dikey 9:16 ayarı (1216×2160, 29,97 fps, x264 Main@L5.0 CRF 18, FDK AAC 128 kb/s 48 kHz; önceki TikTok
     varsayılanı) yalnızca kodda durur: YouTube varsayılanının temeli ve GitHub doğrulamasının hedef ayarı.

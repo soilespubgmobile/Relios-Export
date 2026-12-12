@@ -104,14 +104,16 @@ internal static class ArayuzTaramasi
         var gecis = Path.Combine(cikti, GecisAdi);
         rapor.AppendLine("Arayüz taraması · deneme videosu: " + kaynak);
         var media = await MediaProbe.ProbeAsync(Tools.Ffprobe, kaynak, CancellationToken.None);
-        rapor.AppendLine($"Kaynak: {media.Width}×{media.Height} · {media.FrameRate:0.###} fps · {media.DurationSeconds:0.##} sn · ses izi {media.SesAkislari.Count}");
+        // Dışa aktarmadaki gibi kaynak kare hızının zaman çizgisi de okunur (KareIzgarasi): komutlar aynı kararla yazılır.
+        media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, kaynak, media, CancellationToken.None);
+        rapor.AppendLine($"Kaynak: {media.Width}×{media.Height} · {media.FrameRate:0.###} fps · {media.DurationSeconds:0.##} sn · ses izi {media.SesAkislari.Count} · {media.KaynakZamani?.Satir}");
 
         string CiktiYolu(ProfilAyarlari a) => Path.Combine(cikti, "tarama" + ArgsBuilder.Uzanti(a));
 
         async Task<string> Komut(ProfilAyarlari a)
         {
             var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, a.Ses, media, kaynak, CancellationToken.None);
-            var plan = ArgsBuilder.Olustur(a, media, kaynak, ses, CiktiYolu(a), gecis);
+            var plan = ArgsBuilder.Olustur(a, media, kaynak, ses, CiktiYolu(a), gecis, hazirVideo: a.Video.Hevc ? "HEVC.mp4" : null);
             return string.Join("\n", plan.Gecisler.Select(g => ArgsBuilder.KomutMetni(g)));
         }
 
@@ -119,7 +121,7 @@ internal static class ArayuzTaramasi
         // Sonuç: null = çalıştı (ya da atlandı), değilse hata yazısı.
         async Task<string?> Kodla(ProfilAyarlari a)
         {
-            if (a.Video.Kodlayici == VideoKodlayici.Nvenc)
+            if (a.Video.Kodlayici is VideoKodlayici.Nvenc or VideoKodlayici.HevcNvenc)
             {
                 atlanan++;
                 return Atlandi;
@@ -128,6 +130,13 @@ internal static class ArayuzTaramasi
             var cikis = CiktiYolu(a);
             try
             {
+                if (a.Video.Hevc || a.Video.HedefMb > 0)
+                {
+                    var dosya = await Exporter.ExportAsync(kaynak, cikti, Profiles.TikTok, a, null, null, default);
+                    SessizSil(dosya);
+                    calisan++;
+                    return null;
+                }
                 var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, a.Ses, media, kaynak, CancellationToken.None);
                 var plan = ArgsBuilder.Olustur(a, media, kaynak, ses, cikis, gecis);
                 foreach (var g in plan.Gecisler)
@@ -443,6 +452,12 @@ internal static class ArayuzTaramasi
             ("TikTok · x264 CRF 24 (en çok 8000 kb/s) · FDK AAC 44,1 kHz (varsayılan)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTok())),
             ("Instagram · x264 CRF 23 (en çok 12000 kb/s) · FDK AAC 192 kb/s 48 kHz (varsayılan)", ExportProfileId.Instagram, () => Ozel(Varsayilanlar.Instagram())),
             ("TikTok · NVENC CBR · WAV (0.10.0'ın varsayılanı; GitHub'da ekran kartı yok: komut denetlenir)", ExportProfileId.TikTok, () => Ozel(Varsayilanlar.TikTokNvenc())),
+            ("HEVC · işlemci · kalite ve bit derinliği", ExportProfileId.TikTok, () =>
+            {
+                var a = Ozel(Varsayilanlar.TikTok());
+                a.Video.Kodlayici = VideoKodlayici.X265;
+                return a;
+            }),
             ("TikTok · NVENC sabit kalite", ExportProfileId.TikTok, () =>
             {
                 var a = Ozel(Varsayilanlar.TikTokNvenc());
@@ -494,6 +509,42 @@ internal static class ArayuzTaramasi
             else if (ad.StartsWith("TikTok · NVENC CBR", StringComparison.Ordinal))
             {
                 await NvencPenceresiniDene();
+            }
+        }
+
+        foreach (var kod in new[] { VideoKodlayici.X265, VideoKodlayici.HevcNvenc })
+        {
+            var a = Ozel(Varsayilanlar.TikTok());
+            a.Video.Kodlayici = kod;
+            await BaglamaGec(ExportProfileId.TikTok, a);
+            foreach (bool kaydet in new[] { false, true })
+            {
+                var dlg = await DiyalogAc<HevcPenceresi>(w, w.BtnHevcAyrintili);
+                Durumlu($"{kod} ayrıntılı ayar penceresi", dlg != null, "açıldı", "açılmadı");
+                if (dlg == null) break;
+                var panel = kod == VideoKodlayici.X265 ? dlg.X265Ana : dlg.HevcNvencAna;
+                var liste = Denetimler(panel, kod.ToString());
+                var preset = liste.Select(d => d.Oge).OfType<ComboBox>().First(c =>
+                    c.GetBindingExpression(Selector.SelectedValueProperty)?.ParentBinding.Path.Path == "OnAyar");
+                string yeni = kod == VideoKodlayici.X265 ? "slow" : "p7";
+                preset.SelectedValue = yeni;
+                await Bosta(dlg);
+                Durumlu($"{kod} seçilen hız komut önizlemesinde", dlg.KomutKutusu.Text.Contains("-preset " + yeni),
+                    yeni, dlg.KomutKutusu.Text);
+                dlg.Sekmeler.SelectedIndex = 1;
+                await Bosta(dlg);
+                var detay = kod == VideoKodlayici.X265 ? dlg.X265Detay : dlg.HevcNvencDetay;
+                var renk = Denetimler(detay, kod.ToString()).Select(d => d.Oge).OfType<TextBox>().First(t =>
+                    t.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path.Path == "CbQpOfseti");
+                await Yaz(dlg, renk, "-2");
+                var renkKomutu = kod == VideoKodlayici.X265 ? "cbqpoffs=-2" : "-qp_cb_offset -2";
+                Durumlu($"{kod} renk ofseti önizlemede", dlg.KomutKutusu.Text.Contains(renkKomutu), renkKomutu, dlg.KomutKutusu.Text);
+                Bas(Dugme(dlg, kaydet ? "Tamam" : "Vazgeç"));
+                await Kapandi(w, dlg);
+                Esit2($"{kod} {(kaydet ? "Tamam" : "Vazgeç")} hız ayarı", kaydet ? yeni : kod == VideoKodlayici.X265 ? "medium" : "p5",
+                    w.KontrolAyarlari.Video.EtkinHevc.OnAyar);
+                int? renkSonucu = kod == VideoKodlayici.X265 ? w.KontrolAyarlari.Video.X265.CbQpOfseti : w.KontrolAyarlari.Video.HevcNvenc.CbQpOfseti;
+                Esit2($"{kod} renk ofseti kaydet veya vazgeç", kaydet ? "-2" : "", renkSonucu?.ToString() ?? "");
             }
         }
 
@@ -578,6 +629,7 @@ internal static class ArayuzTaramasi
 
         // ------------------------------------------------------------------ 4. Ön ayarlar
         await OnAyarlariDene();
+        await OzelProfilDene();
 
         // ------------------------------------------------------------------ 5. Bağlama hataları
         Bolum("WPF bağlama (binding) iletileri");
@@ -609,6 +661,128 @@ internal static class ArayuzTaramasi
             Kontrol(ad, beklenen, sonuc, Equals(beklenen?.ToString(), sonuc?.ToString()));
 
         // ------------------------------------------------------------------ Varsayılan menüsü
+        async Task OzelProfilDene()
+        {
+            Bolum("Kişisel profil ve fabrika ayarını kaydetme");
+            w.RbYouTube.IsChecked = true;
+            await Bosta(w);
+            var once = AyarDosyasi.Yaz(w.KontrolAyarlari);
+            var ekle = Mantiksal(w).OfType<Button>().Single(x => Equals(x.Content, "＋ Profil ekle"));
+            var pencere = await DiyalogAc<ProfilEklePenceresi>(w, ekle);
+            Durumlu("＋ Profil ekle penceresi", pencere != null, "açıldı", "açılmadı");
+            if (pencere is null) return;
+            var ad = "Gece arşivi";
+            if (w.KontrolAyarDosyasi.TumProfiller().Any(p => p.DisplayName == ad)) ad += " " + Guid.NewGuid().ToString("N")[..6];
+            pencere.Ad.Text = ad;
+            pencere.Temel.SelectedItem = Profiles.YouTube;
+            Bas(Mantiksal(pencere).OfType<Button>().Single(x => Equals(x.Content, "Profil oluştur")));
+            await Kapandi(w, pencere);
+            var profil = pencere.Sonuc ?? throw new InvalidOperationException("Profil eklenemedi.");
+            Esit2("Oluşturulan sekme seçildi", ad, w.AyarProfilAdi.Text);
+            Esit2("Başlangıç ayarları kopyalandı", once, AyarDosyasi.Yaz(w.KontrolAyarlari));
+            w.KontrolAyarlari.Video.Kodlayici = VideoKodlayici.X265;
+            w.KontrolAyarlari.Video.Hevc10Bit = true;
+            await Bosta(w);
+            var kayit = AyarDosyasi.Yaz(w.KontrolAyarlari);
+            async Task Karar(bool kaydet)
+            {
+                w.KontrolVarsayilanMenusu(true);
+                var ilk = await DiyalogAc<ConfirmDialog>(w, w.BtnFabrikaYap);
+                Durumlu("Fabrika değişikliği ilk onayı", ilk != null, "açıldı", "açılmadı");
+                if (ilk == null) return;
+                var ikinci = await DiyalogAc<ConfirmDialog>(w, ilk.BtnYes);
+                Durumlu("Fabrika değişikliği ikinci onayı", ikinci != null, "açıldı", "açılmadı");
+                if (ikinci == null) return;
+                Bas(kaydet ? ikinci.BtnYes : ikinci.BtnNo);
+                await Kapandi(w, ikinci);
+            }
+            await Karar(false);
+            Esit2("İkinci onaydan vazgeçilince fabrika korunur", once, AyarDosyasi.Yaz(w.KontrolAyarDosyasi.Fabrika(profil)));
+            await Karar(true);
+            Esit2("İki onayla seçili profilin fabrikası kaydedilir", kayit, AyarDosyasi.Yaz(w.KontrolAyarDosyasi.Fabrika(profil)));
+            var sekme = w.ProfilSekmeleri.Children.OfType<RadioButton>().Single(t => Equals(t.Tag, profil));
+            Bas(Gorsel(sekme).OfType<Button>().Single());
+            await Bosta(w);
+            var isim = await DiyalogAc<ProfilEklePenceresi>(w, w.BtnProfilAdiniDegistir) ?? throw new InvalidOperationException("Ad penceresi açılmadı.");
+            isim.Ad.Text = "TikTok";
+            Bas(isim.Kaydet);
+            await Bosta(w);
+            Esit2("Aynı profil adı engellenir", true, isim.IsVisible && isim.Hata.Text.Length > 0);
+            ad += " 4K";
+            isim.Ad.Text = ad;
+            Bas(isim.Kaydet);
+            await Kapandi(w, isim);
+            Esit2("Yeniden adlandırmada profil kimliği aynı", profil.Kimlik, isim.Sonuc?.Kimlik);
+            profil = isim.Sonuc!;
+            Esit2("Profilin yeni adı seçili sekmede", ad, w.AyarProfilAdi.Text);
+            var okunan = AppSettings.Load();
+            Esit2("Kişisel profil diskte seçili", profil.Kimlik, okunan.Platform);
+            Esit2("Kişisel profilin fabrikası yeniden okunur", kayit, AyarDosyasi.Yaz(okunan.Fabrika(profil)));
+            bool hazirKorunuyor = Profiles.All.All(p => !okunan.ProfiliSilmeyiDene(p, false));
+            Esit2("Hazır profiller silinemez", true, hazirKorunuyor);
+            using (File.Open(Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Esit2("Ayar dosyasına yazılamazsa silme geri alınır", true, !okunan.ProfiliSilmeyiDene(profil, true)
+                    && okunan.OzelProfiller.ContainsKey(profil.Kimlik) && okunan.Platform == profil.Kimlik && okunan.SilinenKuyrukProfili != profil.Kimlik);
+            }
+            await SilmeOnayi(w, false);
+            Esit2("Vazgeçince kişisel profil diskte kalır", true, AppSettings.Load().OzelProfiller.ContainsKey(profil.Kimlik));
+
+            // İkinci açılışta önceki oturumdan kalan dosyalar henüz ekrana yüklenmemiştir.
+            var yol = Path.Combine(cikti, "silme-kuyrugu.json");
+            new KuyrukKaydi(1, profil.Kimlik, ad, profil.Id, w.KontrolAyarlari.Kopya(), cikti, [new(kaynak, null)]).Yaz(yol);
+            var ikinci = new MainWindow(yol) { Owner = w, Width = w.MinWidth, Height = w.MinHeight };
+            ikinci.Show();
+            try
+            {
+                await Bosta(ikinci);
+                await SilmeOnayi(ikinci, true);
+                Esit2("Seçili profil silinince temel profil seçilir", true, ikinci.RbYouTube.IsChecked);
+                Esit2("Bekleyen kuyruk silme sonrasında geri yüklenebilir", true, ikinci.KuyrukBildirimi.IsVisible);
+            }
+            finally { ikinci.Close(); }
+            var yeniden = new MainWindow(yol) { Owner = w };
+            yeniden.Show();
+            try
+            {
+                Bas(yeniden.KuyrukGeriYukle);
+                await Bosta(yeniden);
+                Esit2("Yeniden açılış ve geri yükleme silinmiş profili oluşturmaz", false, yeniden.KontrolAyarDosyasi.OzelProfiller.ContainsKey(profil.Kimlik)
+                    || yeniden.KontrolAyarDosyasi.TumProfiller().Any(t => t.DisplayName == ad));
+                Esit2("Kuyrukta kaynak ve temel profil ayarları korunur", true, yeniden.KontrolSatirlar.Single().Path == kaynak
+                    && yeniden.RbYouTube.IsChecked == true && AyarDosyasi.Yaz(yeniden.KontrolAyarlari) == once);
+            }
+            finally { yeniden.Close(); }
+            w.RbYouTube.IsChecked = true;
+            await Bosta(w);
+            w.KontrolAyarDosyasi.OnAyarlar.Add(new KayitliOnAyar { Ad = ad, Profil = profil.Id, OzelProfilAdi = ad, Ayarlar = w.KontrolAyarlari.Kopya() });
+            await SilmeOnayi(w, true);
+            Esit2("Başka sekmenin menüsünden silince seçili sekme korunur", true, w.RbYouTube.IsChecked);
+            var son = AppSettings.Load();
+            Esit2("Kişisel sekme kalkar ve ad verilmiş ön ayar kalır", true, !son.OzelProfiller.ContainsKey(profil.Kimlik)
+                && son.OnAyarlar.Any(o => o.OzelProfilAdi == ad && o.Ad == ad));
+            Esit2("YouTube sekmesinin ayarları bağımsız", once, AyarDosyasi.Yaz(w.KontrolAyarlari));
+
+            async Task SilmeOnayi(MainWindow sahip, bool sil)
+            {
+                var sekme = sahip.ProfilSekmeleri.Children.OfType<RadioButton>().Single(t => Equals(t.Tag, profil));
+                sekme.BringIntoView();
+                sahip.UpdateLayout();
+                var dugme = Gorsel(sekme).OfType<Button>().Single();
+                Esit2("Hazır sekmelerde silme menüsü yok", false, Gorsel(sahip.RbYouTube).OfType<Button>().Any());
+                Bas(dugme);
+                await Bosta(sahip);
+                Esit2("Seçenekler doğru kişisel sekmeye bağlı", true, sahip.ProfilMenusu.IsOpen && sahip.ProfilMenusu.PlacementTarget == dugme);
+                if (sahip != w) KuyrukTaramasi.MenuluGoruntu(sahip, sahip.ProfilMenuIcerigi, Path.Combine(cikti, "profil-menusu.png"));
+                var dlg = await DiyalogAc<ConfirmDialog>(sahip, sahip.BtnProfiliSil)
+                    ?? throw new InvalidOperationException("Profil silme onayı açılmadı.");
+                Esit2("Silme onayında doğru ad ve güvenli varsayılan", true, dlg.TitleText.Text.Contains(ad) && dlg.BtnNo.IsDefault);
+                if (sahip != w) EkranGoruntusu.Pencere(dlg, Path.Combine(cikti, "profil-silme-onayi.png"));
+                Bas(sil ? dlg.BtnYes : dlg.BtnNo);
+                await Kapandi(sahip, dlg);
+            }
+        }
+
         async Task VarsayilaniDene()
         {
             Bolum("Varsayılan menüsü: farkların adları ve değerleri");
@@ -650,7 +824,7 @@ internal static class ArayuzTaramasi
             var hepsi = AyarFarklari.BulMetinden(degismis.ToJsonString(), AyarDosyasi.Yaz(Varsayilanlar.TikTok()));
             Esit2("Bütün ayarlar değişince: arayüzde adı olmayan ayar", "yok",
                 hepsi.Where(f => !AyarFarklari.AdiVar(f.Yol) || f.Ad == f.Yol).Select(f => f.Yol).DefaultIfEmpty("yok").Aggregate((x, y) => x + ", " + y));
-            Esit2("Bütün ayarlar değişince: farklı ayar sayısı (video 10 + x264 65 + NVENC 23 + ses 14 + FDK 11 + anahtar kare 6)", 129, hepsi.Count);
+            Esit2("Bütün ayarlar değişince: farklı ayar sayısı", 201, hepsi.Count);
             Esit2("Sürüm fark sayılmaz", false, hepsi.Any(f => f.Yol == "Surum"));
             foreach (var (ad, x, y) in new[]
                      {
@@ -980,6 +1154,8 @@ internal static class ArayuzTaramasi
             foreach (var mod in new[] { X264Modu.Crf, X264Modu.SabitQp, X264Modu.OrtalamaBitHizi, X264Modu.IkiGecis })
             {
                 p.Sonuc.Mod = mod;
+                p.Sonuc.VbvMaks = 6000;
+                p.Sonuc.VbvTampon = 12000;
                 p.Sonuc.Deblock = true;
                 p.Sonuc.Psy = true;
                 await Bosta(w);
@@ -1155,7 +1331,7 @@ internal static class ArayuzTaramasi
             async Task<bool> NotGorunur()
             {
                 var aciklama = Mantiksal(kok).OfType<TextBlock>()
-                    .FirstOrDefault(t => t.Text.StartsWith("Kayıpsız", StringComparison.Ordinal));
+                    .FirstOrDefault(t => t.Name == "NvencKayipsizNotu");
                 if (aciklama is null)
                 {
                     return false;
@@ -1633,6 +1809,7 @@ internal static class ArayuzTaramasi
         {
             "Genislik" => "200",
             "Yukseklik" => "356",
+            "CrfTavani" => "35",
             "Crf" => "20",
             "Qp" => "25",
             "Cq" => "25",

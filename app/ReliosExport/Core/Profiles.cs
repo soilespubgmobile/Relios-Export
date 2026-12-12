@@ -10,7 +10,11 @@ public enum ExportProfileId
     Instagram,
 }
 
-public sealed record ExportProfile(ExportProfileId Id, string DisplayName, string FileSuffix);
+public sealed record ExportProfile(ExportProfileId Id, string DisplayName, string FileSuffix)
+{
+    public string? OzelId { get; init; }
+    public string Kimlik => OzelId ?? Id.ToString();
+}
 
 public static class Profiles
 {

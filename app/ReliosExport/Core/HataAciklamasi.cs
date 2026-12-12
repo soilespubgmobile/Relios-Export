@@ -9,6 +9,8 @@ public sealed class FfmpegHatasi(string mesaj, string gunluk, int? cikisKodu = n
     /// <summary>ffmpeg'in hata çıktısı (uzunsa başı ve sonu).</summary>
     public string Gunluk { get; } = gunluk;
 
+    public string? CalistirilanKomut { get; init; }
+
     /// <summary>ffmpeg'in çıkış kodu (biliniyorsa). Windows'ta çökmede NTSTATUS: ör. 0xC0000005 erişim ihlali.</summary>
     public int? CikisKodu { get; } = cikisKodu;
 
@@ -43,6 +45,8 @@ public static class HataAciklamasi
             "NVENC: B-kareler referans olarak kullanılınca referans kare (DPB) en az 3 olmalı. Referans kare sayısını artırın ya da B-kare referans modunu kapatın (ek parametrelerdeki -dpb_size de)."),
         (["Adaptive quantization is not supported with lossless encoding"],
             "NVENC kayıpsız kodlamada uyarlamalı nicelemeyi (AQ) kabul etmiyor: ek parametrelerdeki -spatial-aq / -temporal-aq'yu kaldırın."),
+        (["Gop Length should be greater than number of B frames + 1"],
+            "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın."),
         (["InitializeEncoder failed", "Provided device doesn't support required NVENC features", "Lossless encoding not supported",
           "B frames as references are not supported", "Weighted prediction"],
             "NVENC bu ayarları kabul etmedi (profil, seviye, B-kare ya da ağırlıklı tahmin kartta desteklenmiyor). NVENC ayarlarını değiştirin."),
@@ -56,6 +60,8 @@ public static class HataAciklamasi
             "FDK AAC bu birleşimi kabul etmedi: profil, bit hızı, örnekleme hızı ve kanal sayısı birbirine uymuyor (ör. HE-AAC için bit hızı çok yüksek)."),
         (["Incomplete MB-tree stats file", "stats file", "ratecontrol_init: can't open stats file"],
             "Çok geçişli x264'te geçiş dosyası okunamadı. Bir kez daha deneyin; sürerse tek geçişli (CRF) kullanın."),
+        (["QuadtreeTUMaxDepthInter", "QuadtreeTUMaxDepthIntra"],
+            "x265 seçilen CTU boyutu ile dönüşüm derinliğini birlikte kullanamadı. CTU için ön ayar değerini seçin."),
         (["moov atom not found", "Invalid data found when processing input", "could not find codec parameters"],
             "Video dosyası okunamadı: bozuk, yarım kopyalanmış ya da desteklenmeyen bir dosya."),
         (["No such file or directory"],

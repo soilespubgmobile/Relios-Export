@@ -102,7 +102,8 @@ internal static class UctanUca
         await Bekle(() => Durum("sessiz.mov").Contains("en çok", StringComparison.Ordinal), 30);
         Kontrol("Sessiz videonun tahmini boyutu", "… en çok … KB/MB", Durum("sessiz.mov"),
             Durum("sessiz.mov").Contains("en çok", StringComparison.Ordinal));
-        Esit("Bozuk dosyanın tahmini yok", "Bekliyor", Durum("bozuk.mp4"));
+        await Bekle(() => Satir("bozuk.mp4")?.State == ItemState.Failed, 30);
+        Esit("Bozuk dosya eklenince bildirilir", "Kaynak okunamadı", Durum("bozuk.mp4"));
         Esit("Düğme", "Başlat", Dugme());
         Esit("Düğme etkin", true, w.BtnStart.IsEnabled);
 
@@ -403,7 +404,7 @@ internal static class UctanUca
         Esit("ayarlar.json: son seçilen platform", "TikTok", platform);
 
         // ------------------------------------------------------------------ 8. Kayıt yeri yok (çıkarılmış disk)
-        Bolum("8. Kayıt yeri bulunamıyor (olmayan sürücü): anlaşılır Türkçe hata");
+        Bolum("8. Çıkarılmış kayıt diski: sıra bekler, kullanıcı iptal edebilir");
         var surucu = "QRSTUVWXYZ".Select(c => c + @":\").FirstOrDefault(d => !Directory.Exists(d));
         if (surucu is null)
         {
@@ -416,12 +417,15 @@ internal static class UctanUca
             await Task.Delay(300);
             if (await Tikla(w.BtnStart, "Başlat"))
             {
-                await Bitir("Olmayan kayıt yerine dışa aktarma", 120);
+                var bekliyor = await Bekle(() => w.KlasorUyarisi.IsVisible || !w.KontrolMesgul, 30);
+                Kontrol("Çıkarılmış diskte sıra bekliyor", "Kayıt klasörü bekleniyor", Durum("sessiz.mov"),
+                    bekliyor && w.KlasorUyarisi.IsVisible && w.KontrolMesgul && Durum("sessiz.mov") == "Kayıt klasörü bekleniyor");
+                if (w.KontrolMesgul) await Tikla(w.BtnStart, "İptal");
+                await Bitir("Bekleyen sırayı iptal", 30);
             }
 
-            Esit("Olmayan kayıt yeri: durum", ItemState.Failed, Satir("sessiz.mov")?.State);
-            Kontrol("Olmayan kayıt yeri: Türkçe açıklama", "Hata: Kayıt yeri bulunamadı: …", Durum("sessiz.mov"),
-                Durum("sessiz.mov").StartsWith("Hata: Kayıt yeri bulunamadı:", StringComparison.Ordinal));
+            Esit("Olmayan kayıt yerinde bekleme iptal edildi", ItemState.Canceled, Satir("sessiz.mov")?.State);
+            Esit("Klasör uyarısı kapandı", false, w.KlasorUyarisi.IsVisible);
             w.KontrolCiktiKlasoru(cikti);
             if (await Tikla(w.BtnClear, "Temizle"))
             {

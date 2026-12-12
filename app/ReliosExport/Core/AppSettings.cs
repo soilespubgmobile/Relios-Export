@@ -11,6 +11,13 @@ public sealed class KayitliOnAyar
     [JsonPropertyName("ad")]
     public string Ad { get; set; } = string.Empty;
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OzelProfilAdi { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OzelProfilId { get; set; }
+    [JsonIgnore]
+    public string ProfilEtiketi => OzelProfilAdi ?? Profil.ToString();
+
     [JsonPropertyName("profil")]
     public ExportProfileId Profil { get; set; }
 
@@ -33,8 +40,11 @@ public sealed class KendiVarsayilan
 /// Programın hatırladığı ayarlar: program klasöründeki "ayarlar.json" (taşınabilir, kurulum yok).
 /// Klasör yazılamıyorsa ayarlar sessizce kaydedilmez; program yine çalışır.
 /// </summary>
-public sealed class AppSettings
+public sealed partial class AppSettings
 {
+    [JsonPropertyName("liste_hafizasi_kapali"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ListeHafizasiKapali { get; set; }
+
     [JsonPropertyName("kayit_yeri")]
     public string? OutputFolder { get; set; }
 
@@ -52,6 +62,20 @@ public sealed class AppSettings
     /// <summary>Kullanıcının kendi varsayılanları (profil başına en çok bir; olmayan profilin varsayılanı fabrika ayarı).</summary>
     [JsonIgnore]
     public Dictionary<ExportProfileId, KendiVarsayilan> KendiVarsayilanlar { get; set; } = [];
+
+    [JsonIgnore]
+    public Dictionary<ExportProfileId, KendiVarsayilan> FabrikaAyarlari { get; set; } = [];
+
+    [JsonPropertyName("fabrika_ayarlari"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, KendiVarsayilan>? FabrikaDosyada
+    {
+        get => BosIse(FabrikaAyarlari.ToDictionary(p => p.Key.ToString(), p => p.Value));
+        set => Ekle(FabrikaAyarlari, value?.Where(p => p.Value?.Ayarlar != null).ToDictionary(p => p.Key, p => p.Value));
+    }
+
+    public ProfilAyarlari Fabrika(ExportProfileId id) =>
+        FabrikaAyarlari.TryGetValue(id, out var k) && k?.Ayarlar != null
+            ? Yukselt(id, k.Ayarlar.Kopya(), onAyar: true) : Varsayilanlar.For(id);
 
     // ---------------------------------------------------------------- ayar dosyasındaki hâli
     //
@@ -153,7 +177,7 @@ public sealed class AppSettings
     public ProfilAyarlari Varsayilan(ExportProfileId id) =>
         KendiVarsayilanlar.TryGetValue(id, out var k)
             ? Yukselt(id, k.Ayarlar.Kopya(), onAyar: true)
-            : Varsayilanlar.For(id);
+            : Fabrika(id);
 
     /// <summary>Profilin kendi varsayılanı (yoksa null).</summary>
     public KendiVarsayilan? KendiVarsayilani(ExportProfileId id) => KendiVarsayilanlar.GetValueOrDefault(id);
@@ -341,7 +365,9 @@ public sealed class AppSettings
     {
         try
         {
-            return JsonSerializer.Deserialize<AppSettings>(json, AyarDosyasi.Secenekler) ?? new AppSettings();
+            var ayarlar = JsonSerializer.Deserialize<AppSettings>(json, AyarDosyasi.Secenekler) ?? new AppSettings();
+            ayarlar.OzelProfilAdlariniDuzelt();
+            return ayarlar;
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException or InvalidOperationException)
         {
@@ -364,18 +390,28 @@ public sealed class AppSettings
         return new AppSettings();
     }
 
-    public void Save()
+    public void Save() => KaydetmeyiDene();
+
+    public bool KaydetmeyiDene()
     {
         try
         {
             Directory.CreateDirectory(AppPaths.VeriKlasoru);
             var temp = FilePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(this, AyarDosyasi.Secenekler));
+            // Geçici dosya diske yazılıp (Flush(true): işletim sisteminin önbelleğinde kalmaz) sonra eski dosyanın yerine
+            // taşınır: elektrik kesilse de ya eski ya yeni dosya tam kalır.
+            using (var akis = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(akis, this, AyarDosyasi.Secenekler);
+                akis.Flush(flushToDisk: true);
+            }
+
             File.Move(temp, FilePath, overwrite: true);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Salt okunur klasör: kaydetmeden devam.
+            return false;
         }
     }
 }

@@ -34,11 +34,24 @@ public partial class NvencPenceresi : Window
         WindowTheme.Apply(this);
     }
 
-    private void KomutuYaz() => KomutKutusu.Text = ArgsBuilder.NvencKomutMetni(_onizleme, _fps);
+    private bool KomutuYaz()
+    {
+        try
+        {
+            KomutKutusu.Text = ArgsBuilder.NvencKomutMetni(_onizleme, _fps);
+            return true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            KomutKutusu.Text = ex.Message;
+            return false;
+        }
+    }
 
     private void OnTamam(object sender, RoutedEventArgs e)
     {
         GirisKutulari.Uygula(this);
-        DialogResult = true;
+        if (KomutuYaz()) DialogResult = true;
+        else Sekmeler.SelectedIndex = Sekmeler.Items.Count - 1;
     }
 }

@@ -3,9 +3,11 @@ name: Relios Export (uygulama)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'codex/export-0.18.0', 'codex/export-0.19.0', 'codex/export-0.19.1', 'codex/export-0.19.2', 'codex/export-0.19.3', 'codex/export-0.20.0', 'codex/export-0.21.0', 'codex/export-0.22.0', 'codex/export-0.23.0', 'codex/export-0.23.1', 'codex/export-0.23.2', 'codex/export-0.23.3', 'codex/export-0.23.4', 'codex/export-0.23.5', 'codex/export-0.23.6', 'codex/export-0.23.7', 'codex/export-0.23.8', 'claude/export-0.23.9']
     paths:
       - 'app/**'
+      - 'tools/**'
+      - '.github/actions/hevc-motoru/**'
       - 'ffmpeg-build/ONAYLI_DERLEME'
       - '.github/workflows/app-build.yml'
 
@@ -60,6 +62,14 @@ jobs:
           }
           if ($dogrulanan -ne 2) { "HATA: ffmpeg-build/ONAYLI_SHA256 icinde iki dosya bekleniyordu (dogrulanan: $dogrulanan)"; exit 1 }
 
+      - name: Standart Windows test makinesi
+        run: |
+          Get-CimInstance Win32_ComputerSystem | Select-Object NumberOfLogicalProcessors, TotalPhysicalMemory
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version
+
+      - name: Kararlı HEVC motorunu hazırla
+        uses: ./.github/actions/hevc-motoru
+
       # WPF'in DirectWriteForwarder.dll'i C++/CLI: paketin icinden yuklenemez, diske acilmasi gerekir.
       # IncludeAllContentForSelfExtract ffmpeg.exe ve ffprobe.exe'yi de ilk acilista ayni yere acar.
       - name: Derle (tek exe, self-contained, FFmpeg icinde)
@@ -71,6 +81,117 @@ jobs:
           -p:IncludeAllContentForSelfExtract=true
           -p:EnableCompressionInSingleFile=true
           -o out
+
+      # Örnekler önbellekte (0.23.9): anahtar listelerin özeti; önbellekten gelen her dosyanın SHA-256'sı yine denetlenir,
+      # eksik ya da farklı olan resmî adresinden yeniden indirilir (sabit IP yedeği yok: --retry).
+      - name: Doğrulama örneklerinin önbelleği
+        id: ornek-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            codec238-sources
+            decoder-samples
+          key: dogrulama-ornekleri-${{ hashFiles('tools/kararlilik238-kaynaklar.json', 'tools/cozucu238-ornekler.json', 'tools/kodlayici-ornekleri/cozucu238.zip') }}
+
+      - name: 0.23.8 için doğrulama örneklerini hazırla
+        run: |
+          New-Item -ItemType Directory codec238-sources -Force | Out-Null
+          $sources = Get-Content tools/kararlilik238-kaynaklar.json -Raw | ConvertFrom-Json -AsHashtable
+          foreach ($item in $sources.GetEnumerator()) {
+            $file = Join-Path codec238-sources $item.Key
+            if ((Test-Path -LiteralPath $file) -and (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $item.Value.sha256) {
+              "önbellekten: $($item.Key)"
+              continue
+            }
+            curl.exe --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 10 --max-time 180 --output $file $item.Value.url
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $item.Value.sha256) {
+              throw "Örnek doğrulanamadı ($($item.Key))"
+            }
+            "indirildi: $($item.Key)"
+          }
+
+      - name: Çözücü denetimi için doğrulanmış örnekleri hazırla
+        run: python -X utf8 tools/cozucu238.py --samples decoder-samples --prepare
+
+      - name: Doğrulama örneklerini önbelleğe al
+        if: steps.ornek-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            codec238-sources
+            decoder-samples
+          key: ${{ steps.ornek-cache.outputs.cache-primary-key }}
+
+      - name: Birim kontrolleri ve çevrimdışı çıktı testi
+        run: |
+          dotnet publish tools/ReliosExport.Smoke/ReliosExport.Smoke.csproj -c Release -r win-x64 --self-contained true -o smoke
+          if ($LASTEXITCODE -ne 0) {exit 1}
+          & ./smoke/ReliosExport.Smoke.exe --birim-kontrol
+          if ($LASTEXITCODE -ne 0) {exit 1}
+          ./tools/offline-check.ps1 -AppExe 'out/Relios Export.exe' -SmokeExe smoke/ReliosExport.Smoke.exe -RunDir offline-tests -Firewall -MedyaKontrolleri {
+            param($smokeExe, $motor)
+            python -X utf8 tools/kararlilik238.py --smoke $smokeExe --sources codec238-sources --out kararlilik238
+            if ($LASTEXITCODE -ne 0) {throw 'Altı kaynak biçiminin çevrimdışı çıktı denemesi başarısız'}
+            python -X utf8 tools/cozucu238.py --samples decoder-samples --ffmpeg "$motor/ffmpeg.exe" --report decoder-results.json
+            if ($LASTEXITCODE -ne 0) {throw '98 çözücünün çevrimdışı envanter denetimi başarısız'}
+          }
+
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        if: always()
+        with:
+          name: kararlilik238
+          path: kararlilik238/sonuc.json
+
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        if: always()
+        with:
+          name: cozucu238
+          path: decoder-results.json
+
+      - name: Sunum süresi, ses, geometri ve SDR renk regresyonları
+        run: python -X utf8 tools/kararlilik236.py --smoke smoke/ReliosExport.Smoke.exe --out kararlilik236
+
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        if: always()
+        with:
+          name: kararlilik236
+          path: kararlilik236/sonuc.json
+
+      - name: x264 ve x265 gerçek çıktı, H.264 NVENC komut regresyonları
+        run: python tools/kodlayici_regresyonlari.py --smoke smoke/ReliosExport.Smoke.exe --out codec-regression
+
+      - name: H.264 kaynak kare zamanları ve hedef boyutu uyarısı
+        run: python -X utf8 tools/h264_kare_zamanlari.py --smoke smoke/ReliosExport.Smoke.exe --out vfr-regression
+
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        if: always()
+        with:
+          name: h264-kare-zamanlari
+          path: vfr-regression/vfr-sonuc.json
+
+      - name: Kodlayıcı regresyon sonuçları
+        if: always()
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: kodlayici-regresyonlari
+          path: codec-regression/regresyon.json
+          if-no-files-found: warn
+
+      - name: 0.23.7 kaynak izleri, süre, boyut ve renk
+        run: python -X utf8 tools/kararlilik237.py --smoke smoke/ReliosExport.Smoke.exe --out kararlilik237
+
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        if: always()
+        with:
+          name: kararlilik237
+          path: kararlilik237/sonuc.json
+          if-no-files-found: warn
 
       - name: Tek exe kontrolu
         run: |
@@ -298,6 +419,7 @@ jobs:
           }
 
       - name: Ciktiyi yukle
+        if: github.event.repository.private
         uses: actions/upload-artifact@v7
         with:
           name: relios-export-win64

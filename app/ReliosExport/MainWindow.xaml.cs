@@ -37,6 +37,33 @@ public sealed class FileItem : INotifyPropertyChanged
     private string? _gunlukYolu;
     private DateTime? _baslangic;
 
+    internal sealed record DosyaDamgasi(string Yol, long Boyut, long Zaman)
+    {
+        internal static DosyaDamgasi? Oku(string? yol)
+        {
+            if (yol == null) return null;
+            try
+            {
+                var dosya = new FileInfo(yol);
+                return dosya.Exists ? new(yol, dosya.Length, dosya.LastWriteTimeUtc.Ticks) : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        }
+    }
+
+    internal sealed record IsinGirdisi(string Ayarlar, string Klasor, DosyaDamgasi? Kaynak, DosyaDamgasi? Ses);
+    internal sealed record Deneme(ItemState Durum, string Metin, string? Ayrinti, string? Gunluk);
+    internal sealed record Sonuc(IsinGirdisi Girdi, string Cikti, DosyaDamgasi? CiktiDamgasi, string Durum, string? Ayrinti)
+    {
+        internal bool CiktiDegisti => CiktiDamgasi != DosyaDamgasi.Oku(Cikti);
+    }
+    internal Dictionary<string, Sonuc> Sonuclar { get; } = [];
+    internal Dictionary<string, Deneme> SonDenemeler { get; } = [];
+    internal bool AyarFarkli { get; set; }
+    internal bool KaynakSorunu { get; set; }
+    internal bool SesSorunu { get; set; }
+    internal int IncelemeSirasi { get; set; }
+
     public FileItem(string path) => Path = path;
 
     /// <summary>Başarısız olduysa ffmpeg günlüğünün yazıldığı dosya.</summary>
@@ -85,8 +112,33 @@ public sealed class FileItem : INotifyPropertyChanged
 
     public string FileName => System.IO.Path.GetFileName(Path);
 
+    private int _adSirasi = 1;
+    public string ListeAdi => _adSirasi == 1 ? FileName : $"{FileName} ({_adSirasi})";
+
+    internal void ListeAdiniGuncelle(int sira)
+    {
+        if (_adSirasi == sira) return;
+        _adSirasi = sira;
+        OnChanged(nameof(ListeAdi));
+    }
+
     /// <summary>Videonun yanındaki aynı adlı ses dosyası (yoksa null).</summary>
+    public string? ElleSes { get; set; }
     public string? HariciSes { get; set; }
+    internal string[] SesAdaylari { get; private set; } = [];
+
+    internal void SesAdaylariniOku()
+    {
+        SesAdaylari = Core.HariciSes.AdaylariBul(Path).ToArray();
+        HariciSes = ElleSes ?? SesAdaylari.FirstOrDefault();
+        if (HariciAkisYolu != null && (!string.Equals(HariciAkisYolu, HariciSes, StringComparison.OrdinalIgnoreCase)
+            || HariciSesDamgasi != DosyaDamgasi.Oku(HariciSes)))
+        {
+            HariciAkis = null;
+            HariciAkisYolu = null;
+            HariciSesDamgasi = null;
+        }
+    }
 
     /// <summary>Bittiğinde oluşan dosya.</summary>
     public string? OutputPath { get; set; }
@@ -94,10 +146,26 @@ public sealed class FileItem : INotifyPropertyChanged
     /// <summary>Kaynağın ffprobe bilgisi (eklenince arka planda okunur; tahmini dosya boyutu için).</summary>
     public MediaInfo? Medya { get; set; }
 
+    private DosyaDamgasi? _medyaDamgasi;
+    internal bool MedyaEskidi => _medyaDamgasi != null && _medyaDamgasi != DosyaDamgasi.Oku(Path);
+
+    internal async Task<MediaInfo> GuncelMedyayiOku(CancellationToken ct = default)
+    {
+        var damga = DosyaDamgasi.Oku(Path);
+        if (damga != null && damga == _medyaDamgasi && Medya != null) return Medya;
+        Medya = null;
+        var medya = await MediaProbe.ProbeAsync(Tools.Ffprobe, Path, ct);
+        if (damga == null || damga != DosyaDamgasi.Oku(Path))
+            throw new IOException("Video okunurken değişti. Yeniden dene.");
+        _medyaDamgasi = damga;
+        return Medya = medya;
+    }
+
     /// <summary>Aynı adlı ses dosyasının bilgisi (örnekleme hızı, kanal) ve hangi dosyaya ait olduğu.</summary>
     public SesAkisi? HariciAkis { get; set; }
 
     public string? HariciAkisYolu { get; set; }
+    internal DosyaDamgasi? HariciSesDamgasi { get; set; }
 
     public ItemState State
     {
@@ -210,22 +278,29 @@ public partial class MainWindow : Window
         [MarshalAs(UnmanagedType.LPStruct)] Guid rfid, uint dwFlags, IntPtr hToken, out IntPtr ppszPath);
 
     private readonly ObservableCollection<FileItem> _files = [];
+    private readonly Dictionary<string, int> _adSayilari = new(StringComparer.OrdinalIgnoreCase);
+    private List<FileItem>? _temizlenen;
+    private string? _temizlenenProfil;
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _kayit;
     private readonly bool _ready;
     private ProfilAyarlari _ayarlar = null!;
     private CancellationTokenSource? _cts;
-    private ExportProfileId _lastProfile;
+    private TaskCompletionSource? _klasorBeklemesi;
+    private string _lastProfile;
     private string _outputFolder;
     private bool _ffmpegOk;
     private bool _closeWhenDone;
 
-    public MainWindow()
+    public MainWindow() : this(KuyrukKaydi.VarsayilanYol) { }
+
+    internal MainWindow(string? kuyrukYolu)
     {
+        _kuyrukYolu = kuyrukYolu;
         InitializeComponent();
 
         _settings = AppSettings.Load();
-        _outputFolder = string.IsNullOrWhiteSpace(_settings.OutputFolder) ? DefaultOutputFolder : _settings.OutputFolder;
+        _outputFolder = YerelYol.Uygun(_settings.OutputFolder) ? _settings.OutputFolder! : DefaultOutputFolder;
         OutputFolderBox.Text = _outputFolder;
         if (string.Equals(_settings.Platform, nameof(ExportProfileId.YouTube), StringComparison.OrdinalIgnoreCase))
         {
@@ -240,13 +315,34 @@ public partial class MainWindow : Window
         _kayit = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(600) };
         _kayit.Tick += (_, _) =>
         {
-            _kayit.Stop();
-            _settings.Save();
+            KaydetHemen();
         };
 
-        _lastProfile = SelectedProfile.Id;
+        foreach (var profil in _settings.TumProfiller().Where(p => p.OzelId != null))
+        {
+            var sekme = SekmeEkle(profil);
+            if (_settings.Platform == profil.Kimlik) sekme.IsChecked = true;
+        }
+        _lastProfile = SelectedProfile.Kimlik;
         FileList.ItemsSource = _files;
-        _files.CollectionChanged += (_, _) => OnListChanged();
+        _files.CollectionChanged += (_, e) =>
+        {
+            void Numarala(FileItem item)
+            {
+                int sira = _adSayilari.GetValueOrDefault(item.FileName) + 1;
+                _adSayilari[item.FileName] = sira;
+                item.ListeAdiniGuncelle(sira);
+            }
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add && e.NewItems?.Count == 1
+                && e.NewStartingIndex == _files.Count - 1)
+                Numarala(_files[^1]);
+            else
+            {
+                _adSayilari.Clear();
+                foreach (var item in _files) Numarala(item);
+            }
+            OnListChanged();
+        };
         VersionText.Text = "Relios Export v" + AppVersion;
         Activated += (_, _) =>
         {
@@ -254,6 +350,8 @@ public partial class MainWindow : Window
             {
                 CheckTools();
                 HariciSesleriYenile();
+                SonuclariGuncelle();
+                EtiketleriYaz();
             }
         };
 
@@ -261,6 +359,7 @@ public partial class MainWindow : Window
         AyarlariBagla();
         CheckTools();
         OnListChanged();
+        KuyrukKaydiniOku();
     }
 
     /// <summary>Dışa aktarma sürüyor mu (satırlardaki "çıkar" düğmesi buna bakar).</summary>
@@ -287,7 +386,8 @@ public partial class MainWindow : Window
     }
 
     private ExportProfile SelectedProfile =>
-        RbYouTube.IsChecked == true ? Profiles.YouTube : RbInstagram.IsChecked == true ? Profiles.Instagram : Profiles.TikTok;
+        ProfilSekmeleri.Children.OfType<RadioButton>().FirstOrDefault(x => x.IsChecked == true)?.Tag as ExportProfile
+        ?? (RbYouTube.IsChecked == true ? Profiles.YouTube : RbInstagram.IsChecked == true ? Profiles.Instagram : Profiles.TikTok);
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -312,22 +412,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        var id = SelectedProfile.Id;
+        var id = SelectedProfile.Kimlik;
         if (id != _lastProfile)
         {
-            // Liste seçili platform için dışa aktarılır: önceki platformdaki sonuçlar sıfırlanır.
+            // Yeni profilin kayıtlı sonucu aşağıda AyarlariBagla ile gösterilir.
             foreach (var item in _files)
             {
-                item.Reset();
+                if (!item.KaynakSorunu) item.Reset();
+                item.AyarFarkli = false;
             }
 
+            _islenenKuyrukAyari = null;
             _lastProfile = id;
         }
 
         AyarlariBagla();
         OnListChanged();
-        _settings.Platform = id.ToString();
-        _settings.Save();
+        _settings.Platform = id;
+        if (!_kuyrukYukleniyor) KaydetHemen();
     }
 
     private void OnListChanged()
@@ -342,6 +444,7 @@ public partial class MainWindow : Window
             StatusText.Text = IdleStatus();
         }
 
+        if (_ready) EtiketleriYaz();
         UpdateStartState();
     }
 
@@ -357,6 +460,23 @@ public partial class MainWindow : Window
         return done > 0 ? $"{done} video hazır" : string.Empty;
     }
 
+    private void OnHedefiKaldir(object sender, RoutedEventArgs e) => _ayarlar.Video.HedefMb = 0;
+
+    private void OnHedefKodlayici(object sender, RoutedEventArgs e)
+    {
+        if (_ayarlar.Video.Kodlayici == VideoKodlayici.Kopyala)
+        {
+            VideoKodlayiciSecimi.Focus();
+            VideoKodlayiciSecimi.IsDropDownOpen = true;
+        }
+        else if (VideoCiktisi.HedefEkKalite(_ayarlar.Video) != null)
+        {
+            if (_ayarlar.Video.Kodlayici == VideoKodlayici.Nvenc) NvencAyrintilariniAc(true);
+            else X264AyrintilariniAc(ekParametreler: true);
+        }
+        else VideoCiktisi.BitHizinaGec(_ayarlar.Video);
+    }
+
     private void UpdateStartState()
     {
         if (!_ready)
@@ -364,15 +484,28 @@ public partial class MainWindow : Window
             return;
         }
 
+        bool tekrar = TekrarIslenecekMi;
+        string? uyari = _ayarlar == null ? null : _files.Count == 0
+            ? VideoCiktisi.HedefCakismaUyarisi(_ayarlar, null)
+            : _files.Where(f => tekrar || f.State != ItemState.Done)
+                .Select(f => VideoCiktisi.HedefCakismaUyarisi(_ayarlar, f.Medya)).FirstOrDefault(u => u != null);
+        var renkUyarisi = _ayarlar == null ? null : _files.Where(f => tekrar || f.State != ItemState.Done)
+            .Select(f => ArgsBuilder.SdrRenkUyarisi(_ayarlar, f.Medya) is { } mesaj ? f.ListeAdi + " · " + mesaj : null)
+            .FirstOrDefault(mesaj => mesaj != null);
+        bool uyumsuz = uyari != null || renkUyarisi != null;
+        HedefIslemleri.Visibility = uyari != null ? Visibility.Visible : Visibility.Collapsed;
+        HedefUyarisi.Text = uyari ?? renkUyarisi ?? "";
+        HedefKodlayiciDugmesi.Content = _ayarlar?.Video.Kodlayici == VideoKodlayici.Kopyala ? "Kodlayıcı seç…"
+            : _ayarlar != null && VideoCiktisi.HedefEkKalite(_ayarlar.Video) != null ? "Ek parametreleri düzenle…" : "Bit hızıyla kodla";
+        HedefUyumsuz.Visibility = uyumsuz ? Visibility.Visible : Visibility.Collapsed;
         BtnStart.IsEnabled = IsBusy
             ? _cts is { IsCancellationRequested: false }
-            : _ffmpegOk && _files.Count > 0;
+            : _ffmpegOk && _files.Count > 0 && !uyumsuz;
         if (!IsBusy)
         {
             // Bütün videolar bittiyse düğme "Tekrar işle" olur: hepsi paneldeki o anki ayarlarla yeniden kodlanır.
-            var tekrar = TekrarIslenecekMi;
             BtnStart.Content = tekrar ? "Tekrar işle" : "Başlat";
-            BtnStart.ToolTip = tekrar
+            BtnStart.ToolTip = uyumsuz ? HedefUyarisi.Text : tekrar
                 ? "Bütün videoları şu anki ayarlarla yeniden işler. Önceki dosyalar silinmez; yenileri ayrı adla kaydedilir."
                 : null;
         }
@@ -391,9 +524,11 @@ public partial class MainWindow : Window
             _ayarlar.Degisti -= OnAyarDegisti;
         }
 
-        _ayarlar = _settings.ProfilAyari(SelectedProfile.Id);
+        if (!IsBusy) _islenenKuyrukAyari = null;
+        _ayarlar = _settings.ProfilAyari(SelectedProfile);
         _ayarlar.Degisti += OnAyarDegisti;
         AyarPaneli.DataContext = _ayarlar;
+        SonuclariGuncelle();
         ProfilAdiniYaz();
         EtiketleriYaz();
         BekleyenleriYaz();
@@ -402,8 +537,10 @@ public partial class MainWindow : Window
 
     private void OnAyarDegisti(object? sender, EventArgs e)
     {
+        if (!IsBusy) _islenenKuyrukAyari = null;
         _kayit.Stop();
         _kayit.Start();
+        SonuclariGuncelle();
         EtiketleriYaz();
         BekleyenleriYaz();
         VarsayilanDugmesiniYaz();
@@ -411,9 +548,9 @@ public partial class MainWindow : Window
 
     /// <summary>Profillerin varsayılanı (kendi varsayılanı ya da fabrika ayarı; Varsayılan düğmesi karşılaştırır). Kendi
     /// varsayılanı değişince o profilinki silinir.</summary>
-    private readonly Dictionary<ExportProfileId, ProfilAyarlari> _varsayilanlar = [];
+    private readonly Dictionary<ExportProfile, ProfilAyarlari> _varsayilanlar = [];
 
-    private ProfilAyarlari VarsayilanAyari(ExportProfileId id) =>
+    private ProfilAyarlari VarsayilanAyari(ExportProfile id) =>
         _varsayilanlar.TryGetValue(id, out var v) ? v : _varsayilanlar[id] = _settings.Varsayilan(id);
 
     /// <summary>Menüde ve onay pencerelerinde gösterilen en çok fark sayısı (gerisi "… ve n ayar daha").</summary>
@@ -442,7 +579,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void VarsayilanDugmesiniYaz()
     {
-        var id = SelectedProfile.Id;
+        var id = SelectedProfile;
         var farklar = AyarFarklari.Bul(_ayarlar, VarsayilanAyari(id));
         var fark = farklar.Count;
         var kendi = _settings.KendiVarsayilani(id);
@@ -453,7 +590,7 @@ public partial class MainWindow : Window
         VarsayilanYazisi.Text = fark > 0 ? $"Varsayılan · {Sayi(fark)} fark" : "Varsayılanda";
 
         VarsayilanBilgi.Text = kendi is null
-            ? $"{SelectedProfile.DisplayName} varsayılanı: fabrika ayarı (programın önerdiği)"
+            ? $"{SelectedProfile.DisplayName} varsayılanı: {(_settings.FabrikaKaydi(id) != null ? "kaydettiğin fabrika ayarı" : "fabrika ayarı (programın önerdiği)")}"
             : $"{SelectedProfile.DisplayName} varsayılanı: kendi varsayılanın · {ZamanMetni(kendi.Zaman)}";
         VarsayilanFark.Text = fark == 0
             ? "Şu anki ayarlar varsayılanla aynı."
@@ -468,9 +605,10 @@ public partial class MainWindow : Window
             ? "Şu anki ayarlar bu profilin varsayılanı olur: \"Varsayılana dön\" bundan sonra bunlara döndürür (önce sorulur)"
             : "Şu anki ayarlar zaten varsayılan";
         BtnFabrikayaDon.IsEnabled = kendi is not null;
-        BtnFabrikayaDon.ToolTip = kendi is not null
-            ? "Kendi varsayılanın silinir; ayarlar ve varsayılan programın fabrika ayarı olur (önce sorulur)"
-            : "Kendi varsayılanın yok: varsayılan zaten fabrika ayarı (\"Varsayılana dön\" fabrika ayarına döndürür)";
+        BtnFabrikaYap.IsEnabled = AyarFarklari.Bul(_ayarlar, _settings.Fabrika(id)).Count > 0;
+        BtnFabrikayaDon.ToolTip = kendi is null
+            ? "Kendi varsayılanın yok. Varsayılana dön seçeneği bu profilin fabrika ayarını uygular."
+            : "Kendi varsayılanını kaldırır ve profilin fabrika ayarını uygular.";
     }
 
     private void OnVarsayilanMenusu(object sender, RoutedEventArgs e)
@@ -502,7 +640,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Profilin fabrika ayarının özeti (onay pencerelerinde).</summary>
-    private static string FabrikaNotu(ExportProfileId id) => id switch
+    private string FabrikaNotu(ExportProfile id) => _settings.FabrikaKaydi(id) is { } kayit
+        ? $"Kaydettiğin fabrika ayarı · {ZamanMetni(kayit.Zaman)} · {kayit.Ayarlar.Video.KodlayiciOzeti}"
+        : id.Id switch
     {
         ExportProfileId.YouTube =>
             "YouTube fabrika ayarı: x264 CRF 18, Main profil, en yüksek bit hızı 34375 kb/s, tampon 55000 kb; çözünürlük, kare hızı ve seviye kaynakla aynı; anahtar kare 30 fps'e göre 50 / 26; ses FDK AAC 128 kb/s 48 kHz (en yüksek dönüşüm kalitesi, üçgen titreşim); MOV.",
@@ -517,7 +657,7 @@ public partial class MainWindow : Window
         VarsayilanMenusu.IsOpen = false;
         GirisKutulari.Uygula(this);
         var p = SelectedProfile;
-        var varsayilan = _settings.Varsayilan(p.Id);
+        var varsayilan = _settings.Varsayilan(p);
         var farklar = AyarFarklari.Bul(_ayarlar, varsayilan);
         if (farklar.Count == 0)
         {
@@ -525,19 +665,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        var kendi = _settings.KendiVarsayilani(p.Id);
+        var kendi = _settings.KendiVarsayilani(p);
         var metin = (kendi is null
                         ? "Video, ses ve anahtar kare ayarlarının hepsi fabrika ayarına döner."
                         : $"Ayarlar kendi varsayılanına ({ZamanMetni(kendi.Zaman)}) döner.")
                     + $"\n\nDeğişecek {Sayi(farklar.Count)} ayar (şu anki → varsayılandaki):\n"
                     + FarkListesi(farklar, OnaydakiFarklar, f => f.DonusMetni)
-                    + (kendi is null ? "\n\n" + FabrikaNotu(p.Id) : string.Empty);
+                    + (kendi is null ? "\n\n" + FabrikaNotu(p) : string.Empty);
         if (!ConfirmDialog.Ask(this, $"{p.DisplayName} ayarları varsayılana dönsün mü?", metin, "Varsayılana dön", "Vazgeç"))
         {
             return;
         }
 
-        _settings.Profiller[p.Id] = varsayilan;
+        _settings.OnAyariYukle(p, varsayilan);
         AyarlariBagla();
         KaydetHemen();
     }
@@ -547,14 +687,14 @@ public partial class MainWindow : Window
         VarsayilanMenusu.IsOpen = false;
         GirisKutulari.Uygula(this);
         var p = SelectedProfile;
-        var farklar = AyarFarklari.Bul(_ayarlar, _settings.Varsayilan(p.Id));
+        var farklar = AyarFarklari.Bul(_ayarlar, _settings.Varsayilan(p));
         if (farklar.Count == 0)
         {
             VarsayilanDugmesiniYaz();
             return;
         }
 
-        var kendi = _settings.KendiVarsayilani(p.Id);
+        var kendi = _settings.KendiVarsayilani(p);
         var metin = $"\"Varsayılana dön\" bundan sonra {p.DisplayName} ayarlarını bunlara döndürür. Ön ayarlar ve önerilen ayarlar değişmez; programın fabrika ayarı da silinmez (\"Fabrika ayarına dön\" her zaman geri getirir)."
                     + (kendi is null
                         ? $"\n\nFabrika ayarından farklı {Sayi(farklar.Count)} ayar (fabrika ayarındaki → şu anki):\n"
@@ -565,8 +705,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        _settings.KendiVarsayilaniKaydet(p.Id, _ayarlar, DateTimeOffset.Now);
-        _varsayilanlar.Remove(p.Id);
+        _settings.KendiVarsayilaniKaydet(p, _ayarlar, DateTimeOffset.Now);
+        _varsayilanlar.Remove(p);
         KaydetHemen();
         VarsayilanDugmesiniYaz();
     }
@@ -576,35 +716,42 @@ public partial class MainWindow : Window
         VarsayilanMenusu.IsOpen = false;
         GirisKutulari.Uygula(this);
         var p = SelectedProfile;
-        if (_settings.KendiVarsayilani(p.Id) is not { } kendi)
-        {
-            VarsayilanDugmesiniYaz();
-            return;
-        }
-
-        var fabrika = Varsayilanlar.For(p.Id);
+        var kendi = _settings.KendiVarsayilani(p);
+        var fabrika = _settings.Fabrika(p);
         var farklar = AyarFarklari.Bul(_ayarlar, fabrika);
-        var metin = $"Kendi varsayılanın ({ZamanMetni(kendi.Zaman)}) silinir; ayarlar ve varsayılan programın fabrika ayarı olur."
+        if (kendi is null && farklar.Count == 0) return;
+        var metin = (kendi is null ? "Bu profilin fabrika ayarları uygulanır." : $"Kendi varsayılanın ({ZamanMetni(kendi.Zaman)}) silinir ve fabrika ayarı uygulanır.")
                     + (farklar.Count == 0
                         ? "\n\nŞu anki ayarlar zaten fabrika ayarında: yalnızca kendi varsayılanın silinir."
                         : $"\n\nDeğişecek {Sayi(farklar.Count)} ayar (şu anki → fabrika ayarındaki):\n" + FarkListesi(farklar, OnaydakiFarklar, f => f.DonusMetni))
-                    + "\n\n" + FabrikaNotu(p.Id);
+                    + "\n\n" + FabrikaNotu(p);
         if (!ConfirmDialog.Ask(this, $"{p.DisplayName} fabrika ayarına dönsün mü?", metin, "Fabrika ayarına dön", "Vazgeç"))
         {
             return;
         }
 
-        _settings.KendiVarsayilaniSil(p.Id);
-        _varsayilanlar.Remove(p.Id);
-        _settings.Profiller[p.Id] = fabrika;
+        _settings.KendiVarsayilaniSil(p);
+        _varsayilanlar.Remove(p);
+        _settings.OnAyariYukle(p, fabrika);
         AyarlariBagla();
         KaydetHemen();
     }
 
-    private void KaydetHemen()
+    private void OnAyarlariTekrarKaydet(object sender, RoutedEventArgs e) => KaydetHemen();
+
+    private bool AyarlariDiskeYaz()
+    {
+        bool yazildi = _settings.KaydetmeyiDene();
+        KayitUyarisi.Visibility = yazildi ? Visibility.Collapsed : Visibility.Visible;
+        return yazildi;
+    }
+
+    private bool KaydetHemen()
     {
         _kayit.Stop();
-        _settings.Save();
+        bool yazildi = AyarlariDiskeYaz();
+        KuyruguKaydet();
+        return yazildi;
     }
 
     private void ProfilAdiniYaz()
@@ -615,12 +762,26 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Üst çubuktaki kısa özet: seçili profilin ayarlarından (ayrıntısı ipucunda).</summary>
-    private void EtiketleriYaz() => ProfileTags.ItemsSource = Etiketler(_ayarlar);
+    private void EtiketleriYaz()
+    {
+        string uzanti = _ayarlar.Uzanti.ToUpperInvariant().TrimStart('.');
+        if (_ayarlar.Video.Kap == KapBicimi.Mp4 && _ayarlar.Ses.Kodlayici == SesKodlayici.Wav &&
+            _ayarlar.Ses.Kaynak != SesKaynagi.Sessiz && _files.Count > 0)
+        {
+            bool mp4 = _files.Any(f => f.Medya is { HasAudio: false } && !HariciKullanilir(f));
+            bool mov = _files.Any(f => f.Medya is not { HasAudio: false } || HariciKullanilir(f));
+            uzanti = mp4 && mov ? "MP4 / MOV" : mp4 ? "MP4" : "MOV";
+        }
+        ProfileTags.ItemsSource = Etiketler(_ayarlar, uzanti);
+    }
+
+    private bool HariciKullanilir(FileItem f) => _ayarlar.Ses.Kaynak != SesKaynagi.Sessiz &&
+        (f.ElleSes != null || (_ayarlar.Ses.Kaynak == SesKaynagi.AyniAdliDosyaOncelikli && f.HariciSes != null));
 
     /// <summary>Üst çubuktaki bir özet: başlık, kısa değer ve üstüne gelince görünen ayrıntı.</summary>
     public sealed record OzetParcasi(string Baslik, string Deger, string Ayrinti);
 
-    private static List<OzetParcasi> Etiketler(ProfilAyarlari a)
+    private static List<OzetParcasi> Etiketler(ProfilAyarlari a, string kap)
     {
         var v = a.Video;
         var boyut = v.Cozunurluk == CozunurlukModu.Kaynak ? "Kaynak boyut" : $"{v.Genislik}×{v.Yukseklik}";
@@ -629,7 +790,8 @@ public partial class MainWindow : Window
             ? "Kaynakla aynı"
             : $"{boyut} · {fps}";
 
-        var kodlayici = v.Kodlayici == VideoKodlayici.X264 ? "x264 · " + v.X264.ModOzeti : "NVENC · " + v.Nvenc.ModOzeti;
+        if (v.Kodlayici == VideoKodlayici.Kopyala) video = "Kaynak görüntü · kopya";
+        var kodlayici = v.Hevc || v.Kodlayici == VideoKodlayici.Kopyala ? v.KodlayiciOzeti : v.Kodlayici == VideoKodlayici.X264 ? "x264 · " + v.X264.ModOzeti : "NVENC · " + v.Nvenc.ModOzeti;
 
         var s = a.Ses;
         string ses;
@@ -654,7 +816,7 @@ public partial class MainWindow : Window
             new("VİDEO", video, $"Boyut: {v.CozunurlukOzeti}\nKare hızı: {v.KareHiziOzeti}"),
             new("KODLAYICI", kodlayici, $"{v.KodlayiciOzeti}\nAnahtar kare: {a.AnahtarKare.AralikOzeti}"),
             new("SES", ses, sesAyrinti),
-            new("DOSYA", a.Uzanti == ".mov" ? "MOV" : "MP4", a.KapOzeti),
+            new("DOSYA", kap, kap == "MOV" ? a.KapOzeti : kap),
         ];
     }
 
@@ -664,26 +826,43 @@ public partial class MainWindow : Window
         var dlg = new OnAyarPenceresi(_settings, SelectedProfile, _ayarlar) { Owner = this };
         if (dlg.ShowDialog() == true && dlg.Yuklenen is { } yeni)
         {
-            _settings.OnAyariYukle(SelectedProfile.Id, yeni);
+            _settings.OnAyariYukle(SelectedProfile, yeni);
             AyarlariBagla();
             KaydetHemen();
         }
     }
 
-    private void OnX264Ayrintili(object sender, RoutedEventArgs e)
+    private void OnX264Ayrintili(object sender, RoutedEventArgs e) => X264AyrintilariniAc(ekParametreler: false);
+
+    private void X264AyrintilariniAc(bool ekParametreler)
     {
         GirisKutulari.Uygula(this);
         var dlg = new X264Penceresi(_ayarlar) { Owner = this };
+        if (ekParametreler) dlg.GelismisSekmesi.IsSelected = true;
         if (dlg.ShowDialog() == true)
         {
             _ayarlar.Video.X264 = dlg.Sonuc;
         }
     }
 
-    private void OnNvencAyrintili(object sender, RoutedEventArgs e)
+    private void OnHevcAyrintili(object sender, RoutedEventArgs e)
+    {
+        GirisKutulari.Uygula(this);
+        var dlg = new HevcPenceresi(_ayarlar) { Owner = this };
+        if (dlg.ShowDialog() == true)
+        {
+            if (dlg.Sonuc is X265Ayarlari x) _ayarlar.Video.X265 = x;
+            if (dlg.Sonuc is HevcNvencAyarlari n) _ayarlar.Video.HevcNvenc = n;
+        }
+    }
+
+    private void OnNvencAyrintili(object sender, RoutedEventArgs e) => NvencAyrintilariniAc(false);
+
+    private void NvencAyrintilariniAc(bool ekParametreler)
     {
         GirisKutulari.Uygula(this);
         var dlg = new NvencPenceresi(_ayarlar) { Owner = this };
+        if (ekParametreler) dlg.GelismisSekmesi.IsSelected = true;
         if (dlg.ShowDialog() == true)
         {
             _ayarlar.Video.Nvenc = dlg.Sonuc;
@@ -702,11 +881,74 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- aynı adlı ses
 
-    /// <summary>Bekleyen videoların durum satırı: hangi sesin kullanılacağı.</summary>
+    private FileItem.IsinGirdisi Girdi(FileItem item, ProfilAyarlari a, string ayarMetni)
+    {
+        var ses = a.Ses.Kaynak == SesKaynagi.Sessiz ? null : item.ElleSes ??
+            (a.Ses.Kaynak == SesKaynagi.AyniAdliDosyaOncelikli ? HariciSes.Bul(item.Path) : null);
+        return new(ayarMetni, _outputFolder, FileItem.DosyaDamgasi.Oku(item.Path), FileItem.DosyaDamgasi.Oku(ses));
+    }
+
+    private void SonuclariGuncelle(FileItem? tek = null)
+    {
+        if (IsBusy) return;
+        string profil = SelectedProfile.Kimlik;
+        string? ayar = null;
+        IEnumerable<FileItem> satirlar = tek == null ? _files : [tek];
+        foreach (var item in satirlar)
+        {
+            if (item.KaynakSorunu) continue;
+            item.Sonuclar.TryGetValue(profil, out var sonuc);
+            if (item.SonDenemeler.TryGetValue(profil, out var deneme))
+            {
+                item.OutputPath = null;
+                item.AyarFarkli = false;
+                item.Progress = 0;
+                item.State = deneme.Durum;
+                item.Status = deneme.Metin;
+                item.Detail = deneme.Ayrinti;
+                item.GunlukYolu = deneme.Gunluk;
+            }
+            else if (sonuc == null) continue;
+            else if (File.Exists(sonuc.Cikti))
+            {
+                bool degisti = sonuc.CiktiDegisti;
+                item.AyarFarkli = degisti || sonuc.Girdi != Girdi(item, _ayarlar, ayar ??= AyarDosyasi.Yaz(_ayarlar));
+                item.State = ItemState.Done;
+                item.Progress = 1;
+                item.OutputPath = sonuc.Cikti;
+                item.Status = degisti ? "Çıktı dosyası sonradan değişti" :
+                    item.AyarFarkli ? "Ayarlar veya dosya değişti · Önceki çıktı hazır" : sonuc.Durum;
+                item.Detail = degisti ? sonuc.Cikti + "\nSon başarılı işlemin ayarları saklanıyor." : sonuc.Ayrinti;
+            }
+            else
+            {
+                item.Reset();
+                item.AyarFarkli = false;
+                item.Sonuclar.Remove(profil);
+            }
+        }
+        UpdateStartState();
+    }
+
+    internal string? OncekiCikti(FileItem item) =>
+        item.State != ItemState.Done && item.Sonuclar.TryGetValue(SelectedProfile.Kimlik, out var sonuc) &&
+        File.Exists(sonuc.Cikti) ? sonuc.Cikti : null;
+
+    private static void SonDenemeyiSakla(FileItem item, string profil)
+    {
+        item.SonDenemeler[profil] = new(item.State, item.Status, item.Detail, item.GunlukYolu);
+    }
+
     private void BekleyenleriYaz()
     {
         foreach (var item in _files)
         {
+            if (item.SesSorunu && !HariciKullanilir(item))
+            {
+                item.KaynakSorunu = item.SesSorunu = false;
+                item.Reset();
+                if (item.Medya == null) _ = InceleAsync(item);
+            }
             if (item.State == ItemState.Waiting)
             {
                 BekliyorYaz(item);
@@ -723,9 +965,12 @@ public partial class MainWindow : Window
                 item.Status = "Bekliyor · Ses yok (sessiz)" + tahmin;
                 item.Detail = null;
                 break;
-            case SesKaynagi.AyniAdliDosyaOncelikli when item.HariciSes is { } ses:
+            case var kaynak when (kaynak == SesKaynagi.AyniAdliDosyaOncelikli || item.ElleSes != null) && item.HariciSes is { } ses:
                 item.Status = "Bekliyor · Ses: " + Path.GetFileName(ses) + tahmin;
-                item.Detail = "Videonun kendi sesi yerine kullanılacak ses:\n" + ses;
+                item.Detail = "Seçilen ses:\n" + ses + "\n" + SesSureNotu(item);
+                if (item.ElleSes == null && item.SesAdaylari.Length > 1)
+                    item.Detail += "\nÖncelik sırasıyla " + Path.GetFileName(ses) + " seçildi. Diğer eşleşmeler: "
+                        + string.Join(", ", item.SesAdaylari.Skip(1).Select(Path.GetFileName));
                 break;
             default:
                 item.Status = "Bekliyor" + tahmin;
@@ -733,7 +978,9 @@ public partial class MainWindow : Window
                 break;
         }
 
-        if (tahmin.Length > 0)
+        if (_ayarlar.Video.HedefMb > 0)
+            item.Detail = (item.Detail is null ? "" : item.Detail + "\n\n") + "Ses dahil dosya sınırı: " + (_ayarlar.Video.HedefMb * 1_000_000L).ToString("N0", CultureInfo.GetCultureInfo("tr-TR")) + " bayt.";
+        else if (tahmin.Length > 0)
         {
             item.Detail = (item.Detail is null ? string.Empty : item.Detail + "\n\n")
                           + "Tahmini dosya boyutu: (video + ses bit hızı) × süre. "
@@ -750,7 +997,7 @@ public partial class MainWindow : Window
             return null;
         }
 
-        var ses = a.Ses.Kaynak == SesKaynagi.AyniAdliDosyaOncelikli && item.HariciSes is { } dosya
+        var ses = a.Ses.Kaynak != SesKaynagi.Sessiz && (item.ElleSes != null || a.Ses.Kaynak == SesKaynagi.AyniAdliDosyaOncelikli) && item.HariciSes is { } dosya
             ? new SesSecimi(SesSecimTuru.HariciDosya, dosya, AyniYol(item.HariciAkisYolu, dosya) ? item.HariciAkis?.Kanal : null)
             {
                 OrnekHizi = AyniYol(item.HariciAkisYolu, dosya) ? item.HariciAkis?.OrnekHizi : null,
@@ -770,41 +1017,60 @@ public partial class MainWindow : Window
             return;
         }
 
+        int sira = ++item.IncelemeSirasi;
         await _inceleme.WaitAsync();
         try
         {
-            item.Medya ??= await MediaProbe.ProbeAsync(Tools.Ffprobe, item.Path, CancellationToken.None);
-            if (item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
+            await item.GuncelMedyayiOku();
+            if (sira != item.IncelemeSirasi) return;
+            if (HariciKullanilir(item) && item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
             {
-                item.HariciAkis = await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, dosya, CancellationToken.None);
-                item.HariciAkisYolu = dosya;
+                var damga = FileItem.DosyaDamgasi.Oku(dosya);
+                var ses = await MediaProbe.ProbeAudioAsync(Tools.Ffprobe, dosya, CancellationToken.None);
+                if (sira != item.IncelemeSirasi || !AyniYol(item.HariciSes, dosya)) return;
+                if (damga != FileItem.DosyaDamgasi.Oku(dosya))
+                    throw new IOException("Ses dosyası okunurken değişti. Yeniden denetle.");
+                if (ses == null && item.ElleSes != null && _ayarlar.Ses.Kaynak != SesKaynagi.Sessiz)
+                    throw new InvalidDataException("Seçilen ses dosyası bulunamadı veya okunabilir ses içermiyor.");
+                item.HariciAkis = ses;
+                item.HariciAkisYolu = damga == null ? null : dosya;
+                item.HariciSesDamgasi = damga;
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Okunamayan dosya: tahmin yazılmaz; kodlarken ffmpeg asıl hatayı söyler.
+            if (sira != item.IncelemeSirasi || IsBusy || !_files.Contains(item) || item.State != ItemState.Waiting) return;
+            if (item.Medya != null && !HariciKullanilir(item)) { BekliyorYaz(item); return; }
+            item.SesSorunu = item.Medya != null;
+            item.KaynakSorunu = true;
+            item.State = ItemState.Failed;
+            item.Status = item.Medya == null ? "Kaynak okunamadı" : "Ses dosyası okunamadı";
+            item.Detail = ex.Message;
+            return;
         }
         finally
         {
             _inceleme.Release();
         }
 
-        if (item.State == ItemState.Waiting && _files.Contains(item))
+        if (sira == item.IncelemeSirasi && item.State == ItemState.Waiting && _files.Contains(item))
         {
             BekliyorYaz(item);
+            EtiketleriYaz();
+            UpdateStartState();
         }
     }
 
     /// <summary>Program dışında ses dosyası eklenmiş / silinmiş olabilir: bekleyenler yeniden aranır.</summary>
-    private void HariciSesleriYenile()
+    internal void HariciSesleriYenile()
     {
         foreach (var item in _files)
         {
             if (item.State == ItemState.Waiting)
             {
-                item.HariciSes = HariciSes.Bul(item.Path);
+                item.SesAdaylariniOku();
                 BekliyorYaz(item);
-                if (item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya))
+                if (item.MedyaEskidi || (HariciKullanilir(item) && item.HariciSes is { } dosya && !AyniYol(item.HariciAkisYolu, dosya)))
                 {
                     _ = InceleAsync(item);
                 }
@@ -866,6 +1132,18 @@ public partial class MainWindow : Window
 
     private void AddPaths(IEnumerable<string> paths)
     {
+        if (_kuyrukKarariBekliyor)
+        {
+            if (_bekleyenKuyruk == null)
+            {
+                StatusText.Text = "Yeni video eklemek için okunamayan liste kaydını sil.";
+                return;
+            }
+            if (!ConfirmDialog.Ask(this, "Yarım kalan liste", "Yeni videoları kaydedilmiş listeye eklemek ister misin?",
+                    "Geri yükle ve ekle", "Vazgeç")) return;
+            if (!KuyruguYukle()) return;
+        }
+
         var skipped = 0;
         var sesler = new List<string>();
         foreach (var path in Expand(paths))
@@ -889,13 +1167,26 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            var item = new FileItem(path) { HariciSes = HariciSes.Bul(path) };
+            var item = new FileItem(path);
+            item.SesAdaylariniOku();
             BekliyorYaz(item);
             _files.Add(item);
             _ = InceleAsync(item);
         }
 
-        var eslesmeyen = sesler.Count(s => !_files.Any(f => AyniYol(f.HariciSes, s)));
+        KuyruguKaydet();
+        var eslesmeyen = 0;
+        foreach (var ses in sesler.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var eslesenler = _files.Where(f => AyniYol(Path.ChangeExtension(f.Path, Path.GetExtension(ses)), ses)).ToList();
+            if (eslesenler.Count == 0 && !_files.Any(f => AyniYol(f.ElleSes, ses))) eslesmeyen++;
+            foreach (var item in eslesenler.Where(f => f.State == ItemState.Waiting && !f.SesAdaylari.Contains(ses, StringComparer.OrdinalIgnoreCase)))
+            {
+                item.SesAdaylariniOku();
+                BekliyorYaz(item);
+                _ = InceleAsync(item);
+            }
+        }
         var notlar = new List<string>();
         if (skipped > 0)
         {
@@ -934,6 +1225,7 @@ public partial class MainWindow : Window
     {
         foreach (var path in paths)
         {
+            if (!YerelYol.Uygun(path)) continue;
             if (Directory.Exists(path))
             {
                 IEnumerable<string> inner;
@@ -963,6 +1255,7 @@ public partial class MainWindow : Window
         if (!IsBusy && (sender as FrameworkElement)?.DataContext is FileItem item)
         {
             _files.Remove(item);
+            KuyruguKaydet();
         }
     }
 
@@ -983,10 +1276,41 @@ public partial class MainWindow : Window
 
     private void OnClear(object sender, RoutedEventArgs e)
     {
-        if (!IsBusy)
+        if (IsBusy || _files.Count == 0) return;
+        _temizlenen = _files.ToList();
+        _temizlenenProfil = SelectedProfile.Kimlik;
+        _files.Clear();
+        TemizlemeMesaji.Text = $"{_temizlenen.Count} video listeden çıkarıldı";
+        GeriAlBildirimi.Visibility = Visibility.Visible;
+        KuyruguKaydet();
+    }
+
+    private void OnTemizlemeyiGeriAl(object sender, RoutedEventArgs e)
+    {
+        if (IsBusy || _temizlenen == null) return;
+        var yeni = _files.ToList();
+        var onceki = _temizlenen;
+        var yeniYollar = yeni.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+        _temizlenen = null;
+        GeriAlBildirimi.Visibility = Visibility.Collapsed;
+        _files.Clear();
+        foreach (var item in onceki)
         {
-            _files.Clear();
+            if (yeniYollar.TryGetValue(item.Path, out var zatenVar)) { _files.Add(zatenVar); continue; }
+            if (_temizlenenProfil != SelectedProfile.Kimlik && !item.KaynakSorunu)
+            {
+                item.Reset();
+                item.AyarFarkli = false;
+            }
+            _files.Add(item);
+            if (item.State == ItemState.Waiting && item.Medya == null) _ = InceleAsync(item);
         }
+        var yollar = onceki.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in yeni.Where(f => yollar.Add(f.Path))) _files.Add(item);
+        SonuclariGuncelle();
+        BekleyenleriYaz();
+        OnListChanged();
+        KuyruguKaydet();
     }
 
     // ---------------------------------------------------------------- kayıt yeri
@@ -1000,10 +1324,48 @@ public partial class MainWindow : Window
         };
         if (dlg.ShowDialog(this) == true)
         {
-            _outputFolder = dlg.FolderName;
-            OutputFolderBox.Text = _outputFolder;
-            _settings.OutputFolder = _outputFolder;
-            KaydetHemen();
+            if (!YerelYol.Uygun(dlg.FolderName))
+            { MessageBox.Show(this, "Çevrimdışı kullanım için yerel bir kayıt klasörü seç.", "Kayıt yeri"); return; }
+            KayitKlasorunuUygula(dlg.FolderName);
+        }
+    }
+
+    internal void KayitKlasorunuUygula(string yol)
+    {
+        YerelYol.Denetle(yol);
+        _settings.OutputFolder = _outputFolder = OutputFolderBox.Text = yol;
+        SonuclariGuncelle();
+        BekleyenleriYaz();
+        KaydetHemen();
+        KuyruguKaydet();
+        _klasorBeklemesi?.TrySetResult();
+    }
+
+    private void OnKlasoruTekrarDene(object sender, RoutedEventArgs e) => _klasorBeklemesi?.TrySetResult();
+
+    private bool KlasorHatasiMi(Exception ex)
+    {
+        if (ex is KayitKlasoruHatasi) return true;
+        try { OnKontrol.KlasoruDene(_outputFolder); return false; }
+        catch (KayitKlasoruHatasi) { return true; }
+    }
+
+    private async Task KlasoruBekle(FileItem item, CancellationToken token)
+    {
+        item.Status = "Kayıt klasörü bekleniyor";
+        item.Detail = _outputFolder;
+        item.Progress = 0;
+        BekleyenVideo.Text = "Sıranın devam edeceği video: " + item.ListeAdi;
+        StatusText.Text = "Kayıt klasörü bekleniyor";
+        _klasorBeklemesi = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        KlasorUyarisi.Visibility = Visibility.Visible;
+        Taskbar.ProgressState = TaskbarItemProgressState.Paused;
+        try { await _klasorBeklemesi.Task.WaitAsync(token); }
+        finally
+        {
+            _klasorBeklemesi = null;
+            KlasorUyarisi.Visibility = Visibility.Collapsed;
+            Taskbar.ProgressState = TaskbarItemProgressState.Normal;
         }
     }
 
@@ -1038,31 +1400,55 @@ public partial class MainWindow : Window
             return;
         }
 
+        await VideolariIsle();
+    }
+
+    internal async Task VideolariIsle(FileItem? secili = null)
+    {
+        if (IsBusy || (secili != null && !_files.Contains(secili))) return;
         CheckTools();
         GirisKutulari.Uygula(this);
         var profile = SelectedProfile;
         // Bekleyen / hatalı / iptal edilen varsa yalnızca onlar; hepsi bittiyse (Tekrar işle) hepsi yeniden.
-        var queue = TekrarIslenecekMi ? _files.ToList() : _files.Where(f => f.State != ItemState.Done).ToList();
+        List<FileItem> queue = secili != null ? [secili] :
+            TekrarIslenecekMi ? _files.ToList() : _files.Where(f => f.State != ItemState.Done).ToList();
         if (!_ffmpegOk || queue.Count == 0)
         {
+            return;
+        }
+        if (queue.Select(f => ArgsBuilder.SdrRenkUyarisi(_ayarlar, f.Medya)).FirstOrDefault(u => u != null) is { } renkUyarisi)
+        {
+            StatusText.Text = renkUyarisi;
+            return;
+        }
+        if (queue.Select(f => VideoCiktisi.HedefCakismaUyarisi(_ayarlar, f.Medya)).FirstOrDefault(u => u != null) is { } uyari)
+        {
+            StatusText.Text = uyari + " Video → Kodlayıcı bölümünü kontrol et.";
             return;
         }
 
         // Kuyruktaki her video aynı ayarla kodlanır; kodlama sürerken paneldeki değişiklik sonraki başlatmaya kalır.
         var ayarlar = _ayarlar.Kopya();
-        KaydetHemen();
+        var ayarMetni = AyarDosyasi.Yaz(ayarlar);
+        var baslangicKlasoru = _outputFolder;
+        if (secili == null) _islenenKuyrukAyari = ayarlar;
         foreach (var item in queue)
         {
             item.Reset();
-            item.HariciSes = HariciSes.Bul(item.Path);
+            item.IncelemeSirasi++;
+            item.SesSorunu = item.KaynakSorunu = item.AyarFarkli = false;
+            item.SesAdaylariniOku();
         }
 
+        KaydetHemen();
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
+        var onKontrol = new OnKontrol();
         SetBusy(true);
         var ok = 0;
         var failed = 0;
         var canceled = false;
+        FileItem? etkin = null;
         try
         {
             for (var i = 0; i < queue.Count; i++)
@@ -1073,7 +1459,7 @@ public partial class MainWindow : Window
                     break;
                 }
 
-                var item = queue[i];
+                var item = etkin = queue[i];
                 var index = i;
                 item.State = ItemState.Running;
                 item.Status = "Hazırlanıyor…";
@@ -1089,6 +1475,7 @@ public partial class MainWindow : Window
                 {
                     EsitlemeRaporu? esitleme = null;
                     var notlar = new List<string>();
+                    var girdi = Girdi(item, ayarlar, ayarMetni);
                     var output = await Exporter.ExportAsync(
                         item.Path,
                         _outputFolder,
@@ -1098,10 +1485,11 @@ public partial class MainWindow : Window
                         info => item.Status = "Kodlanıyor · " + info,
                         token,
                         r => esitleme = r,
-                        yeniNot => notlar.Add(yeniNot));
+                        yeniNot => notlar.Add(yeniNot), item.ElleSes, onKontrol);
                     item.OutputPath = output;
                     item.Progress = 1;
                     item.State = ItemState.Done;
+                    KuyruguKaydet();
                     // LUFS eşitleme açıksa sonucu da yazılır: "-14,0 LUFS", "-16,0 LUFS (hedefe ulaşılamadı)", "-9,2 LUFS (dokunulmadı)".
                     item.Status = "Hazır · " + Path.GetFileName(output)
                                   + (item.Gecen is { } sure ? " · " + FileItem.SureMetni(sure) : string.Empty)
@@ -1111,17 +1499,17 @@ public partial class MainWindow : Window
                     item.Detail = output
                                   + (notlar.Count > 0 ? "\n\nAyarlanan:\n" + string.Join("\n", notlar.Select(n => "• " + n)) : string.Empty)
                                   + (esitleme is not null ? "\n\n" + esitleme.Ayrinti : string.Empty);
+                    item.Sonuclar[profile.Kimlik] = new(girdi, output, FileItem.DosyaDamgasi.Oku(output), item.Status, item.Detail);
+                    item.SonDenemeler.Remove(profile.Kimlik);
                     ok++;
                 }
-                catch (OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException && KlasorHatasiMi(ex))
                 {
-                    item.State = ItemState.Canceled;
-                    item.Status = "İptal edildi";
-                    item.Progress = 0;
-                    canceled = true;
-                    break;
+                    await KlasoruBekle(item, token);
+                    token.ThrowIfCancellationRequested();
+                    i--;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     item.State = ItemState.Failed;
                     var metin = HataAciklamasi.Metin(ex);
@@ -1129,15 +1517,32 @@ public partial class MainWindow : Window
                     item.GunlukYolu = (ex as FfmpegHatasi)?.GunlukDosyasi;
                     item.Detail = metin + (item.GunlukYolu is { } g ? "\n\nAyrıntılı günlük: " + g : string.Empty);
                     item.Progress = 0;
+                    SonDenemeyiSakla(item, profile.Kimlik);
                     failed++;
                 }
             }
+        }
+        catch (OperationCanceledException) when (etkin != null)
+        {
+            etkin.State = ItemState.Canceled;
+            etkin.Status = etkin.Sonuclar.ContainsKey(profile.Kimlik) ? "Son işlem iptal edildi" : "İptal edildi";
+            etkin.Detail = null;
+            etkin.Progress = 0;
+            SonDenemeyiSakla(etkin, profile.Kimlik);
+            canceled = true;
         }
         finally
         {
             _cts.Dispose();
             _cts = null;
+            if (_files.All(f => f.State == ItemState.Done)) _islenenKuyrukAyari = null;
             SetBusy(false);
+            if (!AyniYol(baslangicKlasoru, _outputFolder) || AyarDosyasi.Yaz(_ayarlar) != ayarMetni)
+            {
+                SonuclariGuncelle();
+                BekleyenleriYaz();
+                KuyruguKaydet();
+            }
         }
 
         StatusText.Text = Summary(ok, failed, canceled);
@@ -1207,8 +1612,10 @@ public partial class MainWindow : Window
             BtnStart.ToolTip = null;
         }
         BtnStart.Style = (Style)FindResource(busy ? "DangerButton" : "PrimaryButton");
+        GeriAlBildirimi.IsEnabled = !busy;
         BtnAdd.IsEnabled = !busy;
         BtnFolder.IsEnabled = !busy;
+        ProfilSecimAlani.IsEnabled = !busy;
         RbTikTok.IsEnabled = !busy;
         RbInstagram.IsEnabled = !busy;
         RbYouTube.IsEnabled = !busy;
@@ -1229,7 +1636,13 @@ public partial class MainWindow : Window
         if (!IsBusy)
         {
             GirisKutulari.Uygula(this);
-            KaydetHemen();
+            if (!KaydetHemen() && !ConfirmDialog.Ask(this, "Ayarlar diske kaydedilemedi",
+                "Son değişikliklerin bu oturumda geçerli. Kaydetmeden kapatmak istiyor musun?",
+                "Kaydetmeden kapat", "Pencereye dön"))
+            {
+                _closeWhenDone = false;
+                e.Cancel = true;
+            }
             return;
         }
 

@@ -22,7 +22,7 @@
             </StackPanel>
         </Grid>
 
-        <TabControl>
+        <TabControl x:Name="Sekmeler">
 
             <!-- ================= Ana ================= -->
             <TabItem Header="Ana">
@@ -30,7 +30,7 @@
                     <StackPanel Margin="2,0,8,0">
                         <!-- Kayıpsızda (tune lossless) ffmpeg kodlama modunu, kaliteyi ve bit hızını yok sayar (sabit QP 0). -->
                         <TextBlock Style="{StaticResource Ipucu}" Margin="0,0,0,10" Visibility="{Binding Kayipsiz, Converter={StaticResource DogruysaGorunur}}"
-                                   Text="Kayıpsız ayarda (tune) görüntü bit bit aynı kalır: kodlama modu, kalite, bit hızı, tampon ve uyarlamalı niceleme (AQ) kullanılmaz; dosya çok büyük olur. Dosyanın profili her zaman High 4:4:4 Predictive olur; renk, profil High 4:4:4 seçiliyse 4:4:4, değilse 4:2:0 kalır."/>
+                                   x:Name="NvencKayipsizNotu" Text="Kayıpsız ayarda (tune) görüntü bit bit aynı kalır: kodlama modu, kalite, bit hızı, tampon ve uyarlamalı niceleme (AQ) kullanılmaz; dosya çok büyük olur. Dosyanın profili her zaman High 4:4:4 Predictive olur; renk, profil High 4:4:4 seçiliyse 4:4:4, değilse 4:2:0 kalır."/>
                         <StackPanel IsEnabled="{Binding Kayipsiz, Converter={StaticResource Degil}}">
                             <DockPanel Style="{StaticResource FormSatiri}">
                                 <TextBlock Text="Kodlama modu" Style="{StaticResource PencereEtiketi}"/>
@@ -58,6 +58,22 @@
                                 <TextBlock Text="Tampon boyutu (kb)" Style="{StaticResource PencereEtiketi}"/>
                                 <TextBox Style="{StaticResource SayiKutusu}" Tag="otomatik" Text="{Binding Tampon, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
                             </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=DegiskenBitHizi}">
+                            <TextBlock Text="En küçük QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMin, Converter={StaticResource Sayi}}" ToolTip="0–51. Düşük QP daha az sıkıştırır. Boş bırakılırsa kodlayıcı karar verir."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=DegiskenBitHizi}">
+                            <TextBlock Text="En büyük QP" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding QpMax, Converter={StaticResource Sayi}}" ToolTip="0–51. Zor sahnelerde sıkıştırmayı sınırlar. Hedef bit hızına ulaşmayı güçleştirebilir."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Mavi renk farkı QP ofseti (Cb)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CbQpOfseti, Converter={StaticResource Sayi}}" ToolTip="−12…+12. Negatif değer bu renk bileşenine daha fazla ayrıntı ayırır. Boş bırakılırsa kodlayıcı seçer."/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="Kırmızı renk farkı QP ofseti (Cr)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CrQpOfseti, Converter={StaticResource Sayi}}" ToolTip="−12…+12. Negatif değer bu renk bileşenine daha fazla ayrıntı ayırır. Boş bırakılırsa kodlayıcı seçer."/>
+                        </DockPanel>
                             <TextBlock Style="{StaticResource Ipucu}" Margin="0,0,0,8" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=SabitKalite}"
                                        Text="Sabit kalitede tampon verilmez: ekran kartı seviyenin tamponunu kullanır."/>
                         </StackPanel>
@@ -95,6 +111,11 @@
                             <TextBlock Text="Önden bakış (rc-lookahead)" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Tag="ön ayarın" Text="{Binding IleriBakis, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
                         </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="İleri bakış seviyesi (0–3)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding IleriBakisSeviyesi, Converter={StaticResource Sayi}}"
+                                     ToolTip="İleri bakış kare sayısı sıfırdan büyükken kullanılır. Boşsa kartın varsayılanı uygulanır."/>
+                        </DockPanel>
 
                         <TextBlock Text="UYARLAMALI NİCELEME (AQ)" Style="{StaticResource AltBaslik}"/>
                         <StackPanel IsEnabled="{Binding Kayipsiz, Converter={StaticResource Degil}}">
@@ -115,7 +136,7 @@
                         </DockPanel>
                         <DockPanel Style="{StaticResource FormSatiri}" IsEnabled="{Binding AgirlikliTahmin, Converter={StaticResource Degil}}">
                             <TextBlock Text="B-kare referans modu" Style="{StaticResource PencereEtiketi}"/>
-                            <ComboBox ItemsSource="{x:Static a:Secenekler.BRefModlari}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding BRefModu}"/>
+                            <ComboBox ItemsSource="{x:Static a:Secenekler.BRefModlari}" DisplayMemberPath="Ad" SelectedValuePath="Deger" SelectedValue="{Binding BRefModu}" ToolTip="H.264 intra yenileme açıkken B-kareler referans olarak kullanılmaz."/>
                         </DockPanel>
                         <CheckBox Content="Uyarlamalı B-kare (b_adapt)" IsChecked="{Binding UyarlamaliB}" Margin="0,0,0,10"
                                   IsEnabled="{Binding AgirlikliTahmin, Converter={StaticResource Degil}}"/>
@@ -135,9 +156,11 @@
             </TabItem>
 
             <!-- ================= Gelişmiş ================= -->
-            <TabItem Header="Gelişmiş">
+            <TabItem Header="Gelişmiş" x:Name="GelismisSekmesi">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <StackPanel Margin="2,0,8,0">
+                        <CheckBox Content="GOP bit hızını dengele (strict GOP)" IsChecked="{Binding SikiGop}" Margin="0,4,0,8"
+                                  ToolTip="CBR ve VBR modunda ardışık GOP grupları arasındaki bit hızı farkını azaltır."/>
                         <CheckBox Content="Kaynağı da ekran kartıyla çöz (NVDEC)" IsChecked="{Binding GpuCozme}" Margin="0,0,0,6"/>
                         <TextBlock Style="{StaticResource Ipucu}" Margin="0,0,0,12"
                                    Text="Çözme hızlanır; filtreler (kırpma, ölçekleme, renk) yine işlemcide yapılır. Çözülen kareler önce kaynağın kendi piksel biçimine kayıpsız çevrilir; kalite değişmez. Ekran kartının çözemediği kaynağı (ör. ProRes) işlemci çözer."/>

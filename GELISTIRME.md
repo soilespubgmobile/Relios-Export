@@ -84,7 +84,16 @@ için: `ffmpeg -v error -i <dosya> -map 0:v:0 -c copy -f md5 -` (ses: `-map 0:a:
 |---|---|---|
 | Exe çıktısı (Actions → Artifacts) | Derlemeden 30 gün sonra | Exe indirilip saklanır. Gerekirse `app-build.yml` elle yeniden çalıştırılır. |
 | Onaylı FFmpeg arşivi (n9.0.3, run 46517177782) | **28 Şubat 2027** | Öncesinde Actions → "Onayli FFmpeg'i sakla" → Run workflow. Aynı arşivi (SHA-256 denetimiyle, derlemeden) 90 gün daha saklar. Çıkan çalışma numarası `ffmpeg-build/ONAYLI_DERLEME`'ye ve `kombinasyon.yml` / `teshis.yml` içindeki varsayılan `run_id`'ye yazılır. |
+| Onaylı HEVC motoru (`hevc.exe`, run 48720483719, çıktı `relios-hevc-win64`) | **11 Mart 2027** | Öncesinde Actions → "Onayli FFmpeg'i sakla" → `ne` = `hevc` → Run workflow. Aynı `hevc.exe`'yi (SHA-256 denetimiyle, derlemeden) 90 gün daha saklar. Yenisinin indirilip aynı özeti verdiği görülmeden eski numara bırakılmaz; çıkan çalışma numarası `.github/actions/hevc-motoru/ONAYLI_DERLEME`'ye yazılır. |
 | GitHub'ın derleme ortamı (Windows imajı, .NET 11 SDK, `actions/…@v7` sürümleri) | Zamanla değişir | Derleme kırılırsa iş akışlarındaki sürümler güncellenir. Elindeki exe bundan etkilenmez. |
+
+**HEVC motorunun onayı (0.23.9).** `.github/actions/hevc-motoru` motoru şu sırayla hazırlar: önbellek (anahtar onaylı
+özete bağlı) → `ONAYLI_DERLEME`'deki saklanan çıktı → resmî kaynaklardan derleme (`tools/build-hevc.sh`). Her yolda dosyanın
+SHA-256'sı `.github/actions/hevc-motoru/ONAYLI_SHA256` (`<64 onaltılık>  hevc.exe`) ile karşılaştırılır; kayıt bozuksa ya da
+yeniden derlenen motor farklıysa iş **durur**. Derleme tekrarlanabilir değildir (MSYS2 araç zinciri güncellenir, PE zaman
+damgası): yeni motor ancak bilgisayardaki x265 / HEVC NVENC denemelerinden geçince elle onaylanır (yeni özet `ONAYLI_SHA256`'ya,
+`ffmpeg-sakla` (`ne` = `hevc`) çalışmasının numarası `ONAYLI_DERLEME`'ye). Kayıttaki motor (6e47486e…) 0.23.9'un bütün
+GitHub derlemelerindeki motordur; 0.23.8'de bilgisayarda sınanan motor (376f5e54…) GitHub'da bulunmuyordu.
 
 **Arşivin süresi kaçırılırsa** program GitHub'da derlenemez. İki yol:
 - Elindeki `ffmpeg.exe` / `ffprobe.exe` ile kendi bilgisayarında derle (2. bölüm); ya da

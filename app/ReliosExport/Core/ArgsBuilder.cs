@@ -175,6 +175,7 @@ public static class ArgsBuilder
     /// </summary>
     public static double SesSuresi(MediaInfo media, SesSecimi ses)
     {
+        if (ses.Tur == SesSecimTuru.HariciDosya && media.VideoSunumSonu > 0) return media.VideoSunumSonu;
         if (ses.Tur != SesSecimTuru.HariciDosya || media.VideoSuresi <= 0)
         {
             return media.DurationSeconds;
@@ -221,9 +222,11 @@ public static class ArgsBuilder
     /// <see cref="SesSec"/> + aynı adlı harici dosyanın kanal sayısı (ffprobe ile). Kanal sayısı bilinmezse
     /// ses yine çalışır, yalnızca mono → stereo açılışı ffmpeg'in varsayılanıyla (-3 dB) olur.
     /// </summary>
-    public static async Task<SesSecimi> SesSecAsync(string ffprobe, SesAyarlari s, MediaInfo media, string input, CancellationToken ct)
+    public static async Task<SesSecimi> SesSecAsync(string ffprobe, SesAyarlari s, MediaInfo media, string input, CancellationToken ct, string? elleSes = null)
     {
-        var ses = SesSec(s, media, input);
+        var ses = elleSes is null || s.Kaynak == SesKaynagi.Sessiz
+            ? SesSec(s, media, input)
+            : new SesSecimi(SesSecimTuru.HariciDosya, elleSes);
         if (ses is { Tur: SesSecimTuru.HariciDosya, Dosya: { } dosya })
         {
             try
@@ -257,9 +260,11 @@ public static class ArgsBuilder
         SesOlcum? olcum = null,
         double telafi = 0,
         double tasmaPayi = 0,
-        bool sinirla = false)
+        bool sinirla = false, string? hazirVideo = null)
     {
         var v = a.Video;
+        if (v.Hevc && hazirVideo is null)
+            throw new InvalidOperationException("HEVC için önce kodlanan video izi gerekiyor.");
         var gecisSayisi = v.Kodlayici == VideoKodlayici.X264
             ? v.X264.Mod switch { X264Modu.IkiGecis => 2, X264Modu.UcGecis => 3, _ => 1 }
             : 1;
@@ -268,7 +273,7 @@ public static class ArgsBuilder
         var gecisler = new List<IReadOnlyList<string>>();
         if (gecisSayisi == 1)
         {
-            gecisler.Add(Komut(a, media, input, ses, output, gecis: 0, gecisDosyasi, olcum, telafi, tasmaPayi, sinirla));
+            gecisler.Add(Komut(a, media, input, ses, output, gecis: 0, gecisDosyasi, olcum, telafi, tasmaPayi, sinirla, hazirVideo));
         }
         else
         {
@@ -282,11 +287,20 @@ public static class ArgsBuilder
             gecisler.Add(Komut(a, media, input, ses, output, gecis: 2, gecisDosyasi, olcum, telafi, tasmaPayi, sinirla));
         }
 
-        return new KomutPlani(gecisler, Uzanti(a));
+        return new KomutPlani(gecisler, Uzanti(a, ses));
     }
 
+    /// <summary>
+    /// Dışa aktarma kaynağın zaman çizgisini okumalı mı (<see cref="MediaProbe.KaynakZamaniniOku"/>): kaynak kare hızında
+    /// görüntü kodlanırken (x264, NVENC, HEVC) kareler ya kaynağın kare hızı ızgarasına oturur ya da kaynağın zamanları
+    /// korunur (<see cref="KareIzgarasi"/>). Görüntü kopyalanırken ve sabit kare hızında (fps süzgeci) gerekmez.
+    /// </summary>
+    public static bool KareIzgarasiGerekli(ProfilAyarlari a) =>
+        a.Video.KareHiziModu == KareHiziModu.Kaynak && a.Video.Kodlayici != VideoKodlayici.Kopyala;
+
     /// <summary>Çıktı uzantısı: MOV seçiliyse ya da ses WAV ise .mov (MP4'e PCM ses girmez), değilse .mp4.</summary>
-    public static string Uzanti(ProfilAyarlari a) => a.Uzanti;
+    public static string Uzanti(ProfilAyarlari a, SesSecimi? ses = null) =>
+        ses?.Tur == SesSecimTuru.Yok && a.Video.Kap == KapBicimi.Mp4 ? ".mp4" : a.Uzanti;
 
     private static List<string> Komut(
         ProfilAyarlari a,
@@ -299,14 +313,13 @@ public static class ArgsBuilder
         SesOlcum? olcum = null,
         double telafi = 0,
         double tasmaPayi = 0,
-        bool sinirla = false)
+        bool sinirla = false, string? hazirVideo = null)
     {
         var v = a.Video;
         var sonGecis = gecis is 0 or 2;
         var sesVar = sonGecis && ses.Tur != SesSecimTuru.Yok;
         var harici = sesVar && ses.Tur == SesSecimTuru.HariciDosya;
 
-        var cokGecisli = gecis != 0;
         var args = new List<string> { "-hide_banner", "-nostdin", "-y" };
         if (v.Kodlayici == VideoKodlayici.Nvenc && v.Nvenc.GpuCozme)
         {
@@ -319,7 +332,12 @@ public static class ArgsBuilder
             args.AddRange(["-i", ses.Dosya!]);
         }
 
-        args.AddRange(["-map", "0:v:0"]);
+        if (hazirVideo is not null)
+        {
+            if (media.VideoBaslangici > 0) args.AddRange(["-itsoffset", media.VideoBaslangici.ToString("R", Inv)]);
+            args.AddRange(["-i", hazirVideo]);
+        }
+        args.AddRange(["-map", hazirVideo is null ? "0:V:0" : harici ? "2:v:0" : "1:v:0"]);
         if (sesVar)
         {
             args.AddRange(["-map", harici ? "1:a:0" : "0:a:" + ses.Iz.ToString(Inv)]);
@@ -332,34 +350,69 @@ public static class ArgsBuilder
             "-map_chapters", "-1",
         ]);
 
-        if (cokGecisli)
+        if (v.Kodlayici is VideoKodlayici.X264 or VideoKodlayici.Nvenc)
         {
-            // Geçişlerin hepsi aynı kareleri kodlamalı: ilk geçişin çıktısı (null) varsayılan olarak kare
-            // eklemez, MP4 ise sabit kare hızı için sonda kare ekleyebilir; x264 ikinci geçişte
-            // "Incomplete MB-tree stats file" hatası verir. Hepsinde sabit kare hızı kipi açıkça seçilir.
-            args.AddRange(["-fps_mode", "cfr"]);
+            // Kare zamanları (0.23.9; KareIzgarasi): kaynak kare hızında kaynağın zamanları ızgaraya oturmuyorsa olduğu gibi
+            // korunur (passthrough; zaman tabanı filtreninki: 1/fps tabanı birbirine yakın kareleri yuvarlardı, 0.23.5).
+            // Değilse ve sabit kare hızında (fps süzgeci) FFmpeg'in "vfr" kipi: her kare kendi yuvasında, kare atılmaz,
+            // çoğaltılmaz (geç başlayan görüntünün başı doldurulmaz); 0.17.1'in tek geçişteki seçeneksiz kipi (FFmpeg 9'da
+            // MOV / MP4'te seçeneksiz kip vfr; "-f null" ilk geçişte passthrough olurdu, 0.17.1 çok geçişte cfr veriyordu:
+            // geç başlayan görüntüde baş çoğalıyordu). Bütün geçişlerde açıkça yazılır: geçişler aynı kareleri kodlar.
+            if (v.KareHiziModu == KareHiziModu.Kaynak && media.KaynakZamaniKorunur)
+            {
+                args.AddRange(["-fps_mode:v", "passthrough", "-enc_time_base:v", "filter"]);
+            }
+            else
+            {
+                args.AddRange(["-fps_mode:v", "vfr"]);
+            }
         }
 
-        args.AddRange(["-vf", string.Join(',', VideoFiltreleri(a, media))]);
-
-        if (v.Kodlayici == VideoKodlayici.X264)
+        if (v.Hevc || v.Kodlayici == VideoKodlayici.Kopyala)
         {
-            X264(args, a, media, gecis, gecisDosyasi);
+            args.AddRange(["-c:v", "copy"]);
+            args.AddRange(["-metadata:s:v:0", "language=eng"]);
+            if (v.Hevc)
+            {
+                // NUT ham kareleri renk primeri/aktarım etiketini taşımayabilir. Filtrelenmiş
+                // BT.709 görüntünün etiketini hem HEVC SPS hem MP4/MOV başlığına yaz.
+                args.AddRange(["-tag:v", "hvc1", "-bsf:v", "hevc_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0",
+                    "-color_range", "tv", "-colorspace", "bt709", "-color_trc", "bt709", "-color_primaries", "bt709"]);
+            }
         }
         else
         {
-            Nvenc(args, a, CiktiKareHizi(a, media), media);
+            args.AddRange(["-vf", string.Join(',', VideoFiltreleri(a, media))]);
+
+            if (v.Kodlayici == VideoKodlayici.X264)
+            {
+                X264(args, a, media, gecis, gecisDosyasi);
+            }
+            else
+            {
+                Nvenc(args, a, CiktiKareHizi(a, media), media);
+            }
+
+            args.AddRange(
+            [
+                "-color_range", "tv",
+                "-colorspace", "bt709",
+                "-color_primaries", "bt709",
+                "-color_trc", "bt709",
+                "-metadata:s:v:0", "language=eng",
+            ]);
         }
 
-        args.AddRange(
-        [
-            "-color_range", "tv",
-            "-colorspace", "bt709",
-            "-color_primaries", "bt709",
-            "-color_trc", "bt709",
-            "-metadata:s:v:0", "language=eng",
-        ]);
-
+        if (sonGecis && media.SonKareZamani is double son)
+        {
+            // Yeniden sıralanan paketin DTS aralığı, kendisinden sonraki görüntü süresinden uzun olabilir.
+            // Hiçbir paketin gösterimi kaynak izinin sonunu aşmamalı.
+            var kalan = string.Create(Inv, $"max(1\\,round({media.VideoSunumSonu:R}/TB)-PTS)");
+            var sure = string.Create(Inv, $"setts=pts=PTS:dts=DTS:duration=if(eq(PTS\\,round({son:R}/TB))\\,{kalan}\\,min(DURATION\\,{kalan}))");
+            int bsf = args.IndexOf("-bsf:v");
+            if (bsf < 0) args.AddRange(["-bsf:v", sure]);
+            else args[bsf + 1] += "," + sure;
+        }
         if (!sonGecis)
         {
             args.AddRange(["-an", "-progress", "pipe:1", "-stats_period", "0.5", "-f", "null", output]);
@@ -378,7 +431,7 @@ public static class ArgsBuilder
             // ffmpeg "now"ı bilgisayarın saatinden alır ve MP4 / MOV kuralı gereği UTC olarak dosyanın (mvhd) ve
             // her izin (tkhd, mdhd) başlığına yazar. Kaynağın tarihi yukarıda -map_metadata -1 ile taşınmaz.
             "-metadata", "creation_time=now",
-            "-movflags", "+faststart",
+            "-movflags", v.Hevc ? "+faststart+write_colr" : "+faststart",
             "-progress", "pipe:1",
             "-stats_period", "0.5",
             output,
@@ -389,7 +442,7 @@ public static class ArgsBuilder
 
     // --------------------------------------------------------------------------- Video
 
-    private static List<string> VideoFiltreleri(ProfilAyarlari a, MediaInfo media)
+    internal static List<string> VideoFiltreleri(ProfilAyarlari a, MediaInfo media)
     {
         var v = a.Video;
         var filters = new List<string>();
@@ -401,7 +454,9 @@ public static class ArgsBuilder
         if (v.KareHiziModu == KareHiziModu.Sabit)
         {
             // Önce kare hızı (gereksiz ölçekleme yapılmasın), ör. 60 → 29.97.
-            filters.Add("fps=" + v.KareHizi);
+            var hedefFps = CiktiKareHizi(a, media);
+            var sure = media.VideoSuresi > 0 ? media.VideoSuresi : media.DurationSeconds;
+            filters.Add("fps=" + v.KareHizi + (sure > 0 && sure * hedefFps < 1 ? ":eof_action=pass" : ""));
         }
 
         // HDR (PQ / HLG) kaynak önce SDR'ye (BT.709) çevrilir: kaynağın boyutunda, kırpmadan sonra, ölçeklemeden önce
@@ -420,7 +475,48 @@ public static class ArgsBuilder
         // hata artıyor (renk örneklemesi zaten yarıda). BT.709 kaynakta matris dönüşmez: değişen bir şey yok.
         var tamRenk = v.HassasYuvarlama || (MatrisCevriliyor(media) && PikselBicimi(a, media) == "yuv444p");
         var flags = "flags=" + v.Olcekleme + (tamRenk ? "+accurate_rnd+full_chroma_int" : string.Empty);
-        var renk = $"in_color_matrix={InputMatrix(media)}:out_range=tv:out_color_matrix=bt709";
+        var matris = InputMatrix(media);
+        if (SdrRenkUyarisi(a, media) is { } uyari) throw new InvalidOperationException(uyari);
+        var ycgco = !media.IsHdr && media.ColorSpace == "ycgco";
+        if (ycgco)
+        {
+            // DXV3 HQ stores full-range texture components. Convert only the matrix here;
+            // the original transfer and primaries are handled by the existing SDR stages below.
+            var full = media.ColorRange == "pc" || (media.VideoCodec == "dxv" && media.ColorRange is null or "unknown" or "unspecified");
+            filters.Add($"colorspace=all=bt709:ispace=ycgco:irange={(full ? "pc" : "tv")}:iprimaries=bt709:itrc=bt709:range=tv:fast=1");
+            matris = "bt709";
+        }
+        if (!media.IsHdr && media.ColorTransfer is "smpte428" or "bt1361e")
+        {
+            var trc = media.ColorTransfer == "smpte428" ? 17 : 12;
+            var giris = ycgco ? "bt709" : media.ColorSpaceUnknown ? matris : media.ColorSpace == "bt2020nc" ? "bt2020" : media.ColorSpace;
+            var primer = media.ColorPrimaries is null or "unknown" or "unspecified" ? "bt709" : media.ColorPrimaries;
+            var aralik = !ycgco && media.ColorRange == "pc" ? "pc" : "tv";
+            filters.Add($"scale=iw:ih:in_color_matrix={giris}:in_range={aralik}:in_primaries={primer}:in_transfer={trc}:out_color_matrix=bt709:out_range=tv:out_primaries=bt709:out_transfer=bt709,format=yuv444p12le");
+            matris = "bt709";
+        }
+        else if (!media.IsHdr && media.ColorPrimaries is "bt2020" or "smpte432")
+        {
+            // Primerleri ilk ölçeklemeden önce, özgün matris ve aktarım bilgisiyle dönüştür.
+            var giris = ycgco ? "bt709" : media.ColorSpaceUnknown ? (matris == "bt709" ? "bt709" : "smpte170m") : media.ColorSpace;
+            var aralik = !ycgco && media.ColorRange == "pc" ? "pc" : "tv";
+            if (giris is not ("bt709" or "fcc" or "bt470bg" or "smpte170m" or "smpte240m" or "bt2020nc"))
+            {
+                filters.Add($"scale=iw:ih:in_color_matrix={matris}:out_color_matrix=bt709:out_range=tv,format=yuv444p12le");
+                giris = "bt709";
+                aralik = "tv";
+            }
+            var aktarim = media.ColorTransfer switch
+            {
+                "bt470m" => "gamma22",
+                "bt470bg" => "gamma28",
+                null or "" or "unknown" or "unspecified" => "bt709",
+                _ => media.ColorTransfer
+            };
+            filters.Add($"colorspace=all=bt709:range=tv:ispace={giris}:irange={aralik}:iprimaries={media.ColorPrimaries}:itrc={aktarim}");
+            matris = "bt709";
+        }
+        var renk = $"in_color_matrix={matris}:out_range=tv:out_color_matrix=bt709";
 
         var kat = YukseklikKati(a, media);
         if (v.Cozunurluk == CozunurlukModu.Kaynak)
@@ -428,7 +524,8 @@ public static class ArgsBuilder
             // Boyut aynı kalır (kare piksele açılır, çift sayıya yuvarlanır; geçmeli 4:2:0'da yükseklik 4'ün katına);
             // yalnızca renk dönüşür.
             filters.AddRange(hdr);
-            filters.Add($"scale=trunc(iw*sar/2)*2:trunc(ih/{kat})*{kat}:{flags}:{renk}");
+            var (width, height) = CiktiBoyutu(a, media);
+            filters.Add(string.Create(Inv, $"scale={width}:{height}:{flags}:{renk}"));
         }
         else
         {
@@ -448,7 +545,7 @@ public static class ArgsBuilder
                 case OranUyumu.KenarEkle:
                     filters.AddRange(hdr);
                     filters.Add(string.Create(Inv,
-                        $"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:{flags}:{renk}"));
+                        $"scale={w}:{h}:force_original_aspect_ratio=decrease:reset_sar=1:force_divisible_by=2:{flags}:{renk}"));
                     filters.Add(string.Create(Inv, $"pad={w}:{h}:-1:-1:color=black"));
                     break;
                 default:
@@ -486,8 +583,12 @@ public static class ArgsBuilder
         }
 
         var kat = YukseklikKati(a, media);
-        var crop = PlanCrop(media, HedefOran(v.Genislik - (v.Genislik % 2), v.Yukseklik - (v.Yukseklik % kat)));
-        return crop.IsNeeded ? string.Create(Inv, $"crop={crop.Width}:{crop.Height}:{crop.X}:{crop.Y}") : null;
+        var oran = HedefOran(v.Genislik - v.Genislik % 2, v.Yukseklik - v.Yukseklik % kat).ToString("R", Inv);
+        // A filter graph is reconfigured on size changes. Evaluate the same even rounding as PlanCrop
+        // against the current frame, including its SAR, and keep FFmpeg's centered crop coordinates.
+        var width = $"if(gte(dar-{oran},0.002),min(iw,max(2,2*ceil(floor(ih*{oran}/sar+0.5)/2))),iw)";
+        var height = $"if(gte({oran}-dar,0.002),min(ih,max(2,2*ceil(floor(iw*sar/{oran}+0.5)/2))),ih)";
+        return $"crop=w='{width}':h='{height}'";
     }
 
     /// <summary>
@@ -548,6 +649,7 @@ public static class ArgsBuilder
 
     private static string PikselBicimi(ProfilAyarlari a, MediaInfo? media)
     {
+        if (a.Video.Hevc) return a.Video.Hevc10Bit ? "yuv420p10le" : "yuv420p";
         var profil = ProfilCoz(a.Video.Kodlayici == VideoKodlayici.X264 ? a.Video.X264.Profil : a.Video.Nvenc.Profil, media);
         return profil switch
         {
@@ -577,6 +679,17 @@ public static class ArgsBuilder
         var p = X264Parametreleri(a, CiktiKareHizi(a, media), media);
         X264Bayraklari(args, a, gecis, gecisDosyasi, media);
         args.AddRange(["-x264-params", string.Join(':', p)]);
+    }
+
+    internal static List<string> H264OnKontrolSecenekleri(ProfilAyarlari a, MediaInfo media)
+    {
+        var args = new List<string>();
+        if (a.Video.Kodlayici == VideoKodlayici.X264)
+            X264(args, a, media, 0, string.Empty);
+        else
+            Nvenc(args, a, CiktiKareHizi(a, media), media);
+        args.AddRange(["-pix_fmt", PikselBicimi(a, media)]);
+        return args;
     }
 
     /// <summary>-x264-params değeri (ayar penceresindeki önizleme için de kullanılır).</summary>
@@ -618,6 +731,8 @@ public static class ArgsBuilder
         var x = a.Video.X264;
         var k = a.AnahtarKare;
         var cbr = x.Mod == X264Modu.Cbr;
+        var ekHiz = X264EkHizKontrolu(x);
+        bool kayipsiz = X264KayipsizMi(a, media, ekHiz);
         var p = new List<string>();
 
         // Profilin sınırları x264'teki gibi her ayarın önüne geçer (x264 --profile: "overrides all other settings").
@@ -661,8 +776,11 @@ public static class ArgsBuilder
 
         Ekle("me", x.Me);
         Ekle("subme", x.AltPiksel);
-        if (x.PsyRd is { } rd && x.PsyTrellis is { } pt)
+        if (x.PsyRd.HasValue || x.PsyTrellis.HasValue)
         {
+            // x264 bu ikiliyi birlikte alır. Boş bırakılan taraf seçili tune değerini korur.
+            double rd = x.PsyRd ?? (x.Ayar switch { "animation" => 0.4, "stillimage" => 2, _ => 1 });
+            double pt = x.PsyTrellis ?? (x.Ayar switch { "film" => 0.15, "grain" => 0.25, "stillimage" => 0.7, _ => 0 });
             p.Add($"psy-rd={Iki(rd)},{Iki(pt)}");
         }
 
@@ -680,7 +798,8 @@ public static class ArgsBuilder
         Ekle("cqm", main && x.Cqm is { } cqm && !string.Equals(cqm, "flat", StringComparison.OrdinalIgnoreCase) ? null : x.Cqm);
         Ekle("deadzone-inter", x.OluBolgeInter);
         Ekle("deadzone-intra", x.OluBolgeIntra);
-        Ekle("fast-pskip", x.HizliPAtlama);
+        // Kayıpsız 4:4:4 kodlamada hızlı P atlama bazı renk örneklerini değiştirebilir.
+        Ekle("fast-pskip", kayipsiz ? false : x.HizliPAtlama);
         Ekle("nr", x.GurultuAzaltma);
         Ekle("dct-decimate", x.DctSeyreltme);
         Ekle("interlaced", x.Gecmeli && !baseline);
@@ -702,10 +821,12 @@ public static class ArgsBuilder
         switch (x.Mod)
         {
             case X264Modu.Crf:
-                Ekle("crf", crf.ToString("0.##", Inv));
+                if (ekHiz is null) Ekle("crf", crf.ToString("0.##", Inv));
+                if (x.CrfTavani is { } tavan && tavan > crf && !kayipsiz && X264Vbv(x).Tampon.HasValue)
+                    Ekle("crf-max", tavan.ToString("0.##", Inv));
                 break;
             case X264Modu.SabitQp:
-                Ekle("qp", qp);
+                if (ekHiz is null) Ekle("qp", qp);
                 break;
         }
 
@@ -717,10 +838,13 @@ public static class ArgsBuilder
         Ekle("qpmin", x.QpMin);
         Ekle("qpmax", x.QpMax);
         Ekle("qpstep", x.QpAdim);
-        Ekle("vbv-maxrate", cbr ? x.BitHizi : x.VbvMaks);
-        Ekle("vbv-bufsize", cbr ? x.VbvTampon ?? x.BitHizi * 2 : x.VbvTampon);
-        Ekle("nal-hrd", cbr ? "cbr" : x.NalHrd);
-        Ekle("filler", cbr || x.Dolgu);
+        if (!kayipsiz)
+        {
+            Ekle("vbv-maxrate", cbr ? x.BitHizi : x.VbvMaks);
+            Ekle("vbv-bufsize", cbr ? x.VbvTampon ?? x.BitHizi * 2 : x.VbvTampon);
+            Ekle("nal-hrd", cbr ? "cbr" : x.NalHrd);
+            Ekle("filler", cbr || x.Dolgu);
+        }
         if (x.IpOrani is { } ip)
         {
             p.Add("ipratio=" + Iki(ip));
@@ -744,6 +868,7 @@ public static class ArgsBuilder
         }
 
         Ekle("slices", x.Dilim);
+        Ekle("slice-max-size", x.DilimBayt);
         if (!x.Cabac)
         {
             Ekle("cabac", false);
@@ -771,7 +896,7 @@ public static class ArgsBuilder
             p.Add("qblur=" + Iki(qb));
         }
 
-        if (x.VbvBaslangic is { } vi)
+        if (!kayipsiz && x.VbvBaslangic is { } vi)
         {
             p.Add("vbv-init=" + Iki(vi));
         }
@@ -793,7 +918,21 @@ public static class ArgsBuilder
 
         if (!string.IsNullOrWhiteSpace(x.EkParametreler))
         {
-            p.Add(x.EkParametreler.Trim().Trim(':'));
+            foreach (var ek in x.EkParametreler.Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                // x264'ün ayar adları küçük harflidir ve büyük / küçük harfe duyarlıdır: "CRF=20" x264'te tanınmaz (FFmpeg
+                // yalnızca uyarır, ayar sessizce düşer). Ad küçük harfe çevrilir, değer olduğu gibi kalır.
+                var kv = ek.Split('=', 2, StringSplitOptions.TrimEntries);
+                string ad = kv[0].Replace('_', '-').ToLowerInvariant();
+                // FFmpeg aynı sözlük anahtarını yerinde günceller. Hız kontrolünü
+                // tek kez yazarak son qp/crf/bitrate tercihinin sırasını koru.
+                if (kv.Length == 2 && ad is "qp" or "crf" or "bitrate")
+                    continue;
+                if (kayipsiz && ad is ("vbv-maxrate" or "vbv-bufsize" or "vbv-init" or "nal-hrd" or "filler" or "fast-pskip" or "no-fast-pskip"))
+                    continue;
+                p.Add(kv.Length == 2 ? kv[0].ToLowerInvariant() + "=" + kv[1] : kv[0].ToLowerInvariant());
+            }
+            if (ekHiz is { } hiz) p.Add(hiz.Ad + "=" + hiz.Deger);
         }
 
         return p;
@@ -1024,7 +1163,24 @@ public static class ArgsBuilder
     /// 4:4:4; <see cref="X264Kayipsiz"/>). x264 kayıpsızda sabit QP'ye geçer ve VBV'yi (en yüksek bit hızı / tampon) yok
     /// sayar. 10 bitte CRF 0 kayıpsız değildir (x264'te QP 12).
     /// </summary>
-    public static bool X264KayipsizMi(ProfilAyarlari a, MediaInfo? m)
+    public static bool X264KayipsizMi(ProfilAyarlari a, MediaInfo? m) =>
+        X264KayipsizMi(a, m, X264EkHizKontrolu(a.Video.X264));
+
+    internal static (string Ad, string Deger)? X264EkHizKontrolu(X264Ayarlari x)
+    {
+        (string, string)? son = null;
+        foreach (var ek in x.EkParametreler.Split(':', StringSplitOptions.RemoveEmptyEntries))
+        {
+            // Ad küçük harfe çevrilir (X264Parametreleri gibi): "CRF=20" de hız kontrolüdür.
+            var kv = ek.Split('=', 2, StringSplitOptions.TrimEntries);
+            var ad = kv[0].ToLowerInvariant();
+            if (kv.Length == 2 && ad is "qp" or "crf" or "bitrate")
+                son = (ad, kv[1]);
+        }
+        return son;
+    }
+
+    private static bool X264KayipsizMi(ProfilAyarlari a, MediaInfo? m, (string Ad, string Deger)? ekHiz)
     {
         if (a.Video.Kodlayici != VideoKodlayici.X264)
         {
@@ -1032,6 +1188,16 @@ public static class ArgsBuilder
         }
 
         var x = a.Video.X264;
+        if (ekHiz is { } hiz)
+            return hiz.Ad switch
+            {
+                "qp" => int.TryParse(hiz.Deger, NumberStyles.Integer, Inv, out var q) && q == 0
+                    || hiz.Deger.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                    && uint.TryParse(hiz.Deger.AsSpan(2), NumberStyles.AllowHexSpecifier, Inv, out var h) && h == 0,
+                "crf" => double.TryParse(hiz.Deger, NumberStyles.Float, Inv, out var c)
+                    && c < 1 && PikselBicimi(a, m) != "yuv420p10le",
+                _ => false,
+            };
         var (crf, qp) = X264Kayipsiz(x, ProfilCoz(x.Profil, m));
         return x.Mod switch
         {
@@ -1047,7 +1213,7 @@ public static class ArgsBuilder
     public static string? X264KayipsizNotu(ProfilAyarlari a, MediaInfo? media)
     {
         var x = a.Video.X264;
-        if (a.Video.Kodlayici != VideoKodlayici.X264)
+        if (a.Video.Kodlayici != VideoKodlayici.X264 || X264EkHizKontrolu(x).HasValue)
         {
             return null;
         }
@@ -1222,8 +1388,16 @@ public static class ArgsBuilder
 
         // DPB, referans kare sayısı kadar verilir (NvencDpb; B-kare varsa en az 2 ya da 3); boşsa seviyeye göre
         // seçildiği için B-karenin gerektirdiği kadar yeter.
+        // Kaynağın zamanları korunuyorsa (değişken kare hızı, ızgaraya oturmayan kareler) ortalama hız kartın gördüğü anlık
+        // hızı temsil etmez: seviyeyi kart seçer. Izgarada kart ızgaranın kare hızını görür (FFmpeg'in kodlayıcıya verdiği;
+        // ortalamadan en çok %0,5 farklı): büyüğü sayılır.
+        if (a.Video.KareHiziModu == KareHiziModu.Kaynak && media.KaynakZamaniKorunur)
+            return string.Empty;
+        var fps = CiktiKareHizi(a, media);
+        if (a.Video.KareHiziModu == KareHiziModu.Kaynak && media.KaynakZamani is { KareHizi: > 0 } izgara)
+            fps = Math.Max(fps, izgara.KareHizi);
         var gerekli = H264Seviye.EnAz(
-            w, h, CiktiKareHizi(a, media), NvencBitHizi(n), NvencTampon(n),
+            w, h, fps, NvencBitHizi(n), NvencTampon(n),
             Math.Max(n.Ref ?? 1, NvencEnAzDpb(n, profil)),
             high: profil.StartsWith("high", StringComparison.Ordinal));
         return H264Seviye.EnYuksek(seviye, gerekli);
@@ -1311,7 +1485,7 @@ public static class ArgsBuilder
 
         var (w, h) = CiktiBoyutu(a, media);
         var fps = CiktiKareHizi(a, media);
-        var (vbvMaks, vbvTampon) = X264Vbv(x);
+        var (vbvMaks, vbvTampon) = X264KayipsizMi(a, media) ? (null, null) : X264Vbv(x);
         var gerekli = H264Seviye.EnAz(
             w, h, fps, vbvMaks, vbvTampon, X264Dpb(x, AnahtarKareHesabi.Aralik(a.AnahtarKare, fps).EnBuyuk, media),
             high: X264HighYazilirMi(x, media));
@@ -1498,6 +1672,14 @@ public static class ArgsBuilder
         }
     }
 
+    internal static void NvencQpSinirlari(List<string> args, int? min, int? maks)
+    {
+        if (min > maks) throw new InvalidOperationException("En küçük QP, en büyük QP'den büyük olamaz.");
+        // NVENC, üst sınırı ancak alt sınır da verilirse uygular. 0, desteklenen en düşük QP'dir.
+        if (min.HasValue || maks.HasValue) args.AddRange(["-qmin", (min ?? 0).ToString(Inv)]);
+        if (maks.HasValue) args.AddRange(["-qmax", maks.Value.ToString(Inv)]);
+    }
+
     private static void Nvenc(List<string> args, ProfilAyarlari a, double fps, MediaInfo? media)
     {
         var n = a.Video.Nvenc;
@@ -1566,15 +1748,26 @@ public static class ArgsBuilder
             args.AddRange(["-bufsize", Kb(tb)]);
         }
 
+        if (!n.Kayipsiz)
+        {
+            if (n.Mod == NvencModu.DegiskenBitHizi) NvencQpSinirlari(args, n.QpMin, n.QpMax);
+            if (n.CbQpOfseti is { } cb) args.AddRange(["-qp_cb_offset", cb.ToString(Inv)]);
+            if (n.CrQpOfseti is { } cr) args.AddRange(["-qp_cr_offset", cr.ToString(Inv)]);
+        }
+
         args.AddRange(["-multipass", n.CokGecis]);
         if (n.IleriBakis is { } la)
         {
             args.AddRange(["-rc-lookahead", la.ToString(Inv)]);
+            if (la > 0 && n.IleriBakisSeviyesi is { } derinlik)
+                args.AddRange(["-lookahead_level", derinlik.ToString(Inv)]);
         }
 
         // Kayıpsızda uyarlamalı niceleme yoktur: kart açılmaz ("Adaptive quantization is not supported with lossless
         // encoding"; kullanıcının kartında denendi). QP her yerde 0 olduğundan AQ'nun değiştireceği bir şey de yoktur.
         var uzamsalAq = n.UzamsalAq && !n.Kayipsiz;
+        if (n.SikiGop && !n.Kayipsiz && n.Mod is NvencModu.DegiskenBitHizi or NvencModu.Cbr)
+            args.AddRange(["-strict_gop", "1"]);
         args.AddRange(["-spatial-aq", uzamsalAq ? "1" : "0"]);
         if (uzamsalAq)
         {
@@ -1617,7 +1810,7 @@ public static class ArgsBuilder
         // Baseline'da CABAC yoktur (kaynak Baseline ise "kaynakla aynı" profil buna düşer); 4:4:4'te kart CAVLC kullanır.
         args.AddRange(["-coder", NvencEntropi(n, profil)]);
 
-        if (Kare(k, k.EnBuyuk, fps) is { } g)
+        if (AnahtarKareHesabi.NvidiaAraligi(k, fps, bKare) is { } g)
         {
             args.AddRange(["-g", g.ToString(Inv)]);
         }
@@ -1636,6 +1829,63 @@ public static class ArgsBuilder
         {
             args.AddRange(n.EkParametreler.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
+
+        // Tek dilim yenileme de NVENC içinde intra yenilemeyi açar.
+        bool intra = NvencYenilemeSecenegi(args, "intra-refresh");
+        bool tekDilim = NvencYenilemeSecenegi(args, "single-slice-intra-refresh");
+        if (intra || tekDilim)
+        {
+            for (int i = args.Count - 2; i >= 0; i--)
+                if (NvencSecenekKapsami(args[i], "b_ref_mode") is not null)
+                    args.RemoveRange(i, 2);
+            args.AddRange(["-b_ref_mode", "disabled"]);
+        }
+    }
+
+    // Boş kapsam tüm akışları, :v / :V ve :0 tek çıktı videosunu seçer.
+    // FFmpeg ayrıca video seçeneklerinin kısa -vSEÇENEK biçimini kabul eder.
+    private static string? NvencSecenekKapsami(string arg, string ad)
+    {
+        if (!arg.StartsWith('-')) return null;
+        int ikiNokta = arg.IndexOf(':');
+        string anahtar = ikiNokta < 0 ? arg : arg[..ikiNokta];
+        if (anahtar != "-" + ad && anahtar != "-v" + ad) return null;
+        return ikiNokta < 0 ? "" : arg[ikiNokta..];
+    }
+
+    private static bool NvencYenilemeSecenegi(List<string> args, string ad)
+    {
+        bool acik = false, kosulluAcik = false;
+        for (int i = 0; i + 1 < args.Count; i++)
+        {
+            var kapsam = NvencSecenekKapsami(args[i], ad);
+            if (kapsam is null) continue;
+            var deger = args[i + 1];
+            bool etkin = int.TryParse(deger, NumberStyles.Integer, Inv, out var sayi)
+                ? sayi == 1
+                : deger.ToLowerInvariant() is "true" or "y" or "yes" or "enable" or "enabled" or "on";
+            if (kapsam is "" or ":" or ":v" or ":V" or ":0" or ":v:0" or ":V:0")
+            {
+                // Eşdeğer yazımları aynı sözlük anahtarına indir. Son seçimi hem FFmpeg hem denetim kullanır.
+                args[i] = "-" + ad;
+                acik = etkin;
+            }
+            else if (etkin && NvencVideoSecilebilir(kapsam))
+            {
+                // Etiket, kimlik veya iç içe akış seçici ancak muxer'da kesinleşir.
+                // Videoya uygulanabilen bir yenilemede referans B-kare kullanma.
+                kosulluAcik = true;
+            }
+        }
+        return acik || kosulluAcik;
+    }
+
+    private static bool NvencVideoSecilebilir(string kapsam)
+    {
+        var parca = kapsam[1..].Split(':', 3);
+        if (parca[0] is "a" or "s" or "d" or "t") return false;
+        var indeks = parca[0] is "v" or "V" && parca.Length > 1 ? parca[1] : parca[0];
+        return !int.TryParse(indeks, NumberStyles.None, Inv, out var n) || n == 0;
     }
 
     // --------------------------------------------------------------------------- Ses
@@ -1647,16 +1897,19 @@ public static class ArgsBuilder
     /// yükseklik çıktıdaki kanallarla ölçülür, sınırlayıcı çıktıdaki kanalları sınırlar. FDK AAC'de kanal "kaynakla aynı"
     /// ise ses burada FDK'nin kodlayabildiği düzene çevrilir (<see cref="FdkDuzenDonusumu"/>).
     /// </summary>
-    private static List<string> OnSesFiltreleri(SesAyarlari s, int? kaynakKanal, string? kaynakDuzen = null, bool seviyesiz = false)
+    private static List<string> OnSesFiltreleri(SesAyarlari s, int? kaynakKanal, string? kaynakDuzen = null, bool seviyesiz = false, bool harici = false)
     {
         var af = new List<string>();
+        if (harici) af.Add("asetpts=PTS-STARTPTS");
         if (s.Gecikme > 0)
         {
             af.Add(string.Create(Inv, $"adelay={s.Gecikme}:all=1"));
         }
         else if (s.Gecikme < 0)
         {
-            af.Add(string.Create(Inv, $"atrim=start={(-s.Gecikme / 1000.0):0.###},asetpts=PTS-STARTPTS"));
+            // atrim sınırı en yakın ses örneğine yuvarlar. Aynı tam zaman adımını çıkarmak,
+            // ör. 11025 Hz ve 250 ms'de yarım kalan örneğin sonraki paketleri kaydırmasını önler.
+            af.Add(string.Create(Inv, $"atrim=start={(-s.Gecikme / 1000.0):0.###},asetpts=PTS-round({(-s.Gecikme / 1000.0):0.###}/TB)"));
         }
 
         if (s.Seviye != 0 && !seviyesiz)
@@ -1813,7 +2066,7 @@ public static class ArgsBuilder
             args.AddRange(["-t", sureSaniye.ToString("0.###", Inv)]);
         }
 
-        var af = OnSesFiltreleri(s, ses.Kanal, ses.Duzen, seviyesiz: true);
+        var af = OnSesFiltreleri(s, ses.Kanal, ses.Duzen, seviyesiz: true, harici: harici);
         if (CiktiHizi(s, ses) is { } hz && hz != ses.OrnekHizi)
         {
             // Ses çıktının hızında ölçülür: hız dönüşümü sesin en tizini keser (48 → 44,1 kHz'te beyaz gürültüde
@@ -1932,10 +2185,10 @@ public static class ArgsBuilder
     /// </summary>
     private static List<string> SesFiltreleri(
         SesAyarlari s, bool harici, int? kaynakKanal, SesOlcum? olcum, double telafi, int? kaynakHz, double uzunluk,
-        out int? hedefHz, double tasmaPayi = 0, bool sinirla = false, bool olcumIcin = false, string? kaynakDuzen = null)
+        out int? hedefHz, double tasmaPayi = 0, bool sinirla = false, bool olcumIcin = false, string? kaynakDuzen = null, bool sonluDeneme = false)
     {
         var esitleme = s.Esitleme && olcum is not null;
-        var af = OnSesFiltreleri(s, kaynakKanal, kaynakDuzen);
+        var af = OnSesFiltreleri(s, kaynakKanal, kaynakDuzen, harici: harici);
         if (esitleme)
         {
             // Telafi de kazançtır: AAC'nin payı da tepeyi tavanın üstüne çıkarabilir (tepe tavana çok yakınsa).
@@ -2000,7 +2253,7 @@ public static class ArgsBuilder
             af.Add("aresample=" + string.Join(':', r));
         }
 
-        if (uzunluk > 0 || harici)
+        if (uzunluk > 0 || (harici && !sonluDeneme))
         {
             // Harici ses videonun süresine tam getirilir: kısaysa sonu sessizlikle doldurulur, uzunsa kesilir; gecikmeli
             // video sesi dosyanın süresine (SesUzunlugu). En sonda (çıktının örnekleme hızında): çıktıdaki ses, ölçülen ve
@@ -2033,8 +2286,8 @@ public static class ArgsBuilder
 
         // Ses yalnızca süresi biliniyorsa kodlamadaki gibi kesilip doldurulur (süresiz doldurma bitmezdi).
         var uzunluk = SesUzunlugu(s, ses, sureSaniye);
-        var af = SesFiltreleri(s, false, ses.Kanal, olcum, telafi, ses.OrnekHizi, uzunluk, out _,
-            tasmaPayi, sinirla, olcumIcin: true, kaynakDuzen: ses.Duzen);
+        var af = SesFiltreleri(s, harici, ses.Kanal, olcum, telafi, ses.OrnekHizi, uzunluk, out _,
+            tasmaPayi, sinirla, olcumIcin: true, kaynakDuzen: ses.Duzen, sonluDeneme: true);
         af.Add(Esitleme.OlcumFiltresi);
         args.AddRange(["-af", string.Join(',', af), "-f", "null", "-"]);
         return args;
@@ -2061,7 +2314,7 @@ public static class ArgsBuilder
         }
 
         // Ses yalnızca süresi biliniyorsa kodlamadaki gibi kesilip doldurulur (süresiz doldurma bitmezdi).
-        Ses(args, s, false, ses.Kanal, olcum, ses.OrnekHizi, telafi, SesUzunlugu(s, ses, sureSaniye), tasmaPayi, sinirla, ses.Duzen);
+        Ses(args, s, harici, ses.Kanal, olcum, ses.OrnekHizi, telafi, SesUzunlugu(s, ses, sureSaniye), tasmaPayi, sinirla, ses.Duzen, sonluDeneme: true);
         args.AddRange(["-f", "mp4", cikti]);
         return args;
     }
@@ -2069,10 +2322,10 @@ public static class ArgsBuilder
     private static void Ses(
         List<string> args, SesAyarlari s, bool harici, int? kaynakKanal = null, SesOlcum? olcum = null,
         int? kaynakHz = null, double telafi = 0, double uzunluk = 0, double tasmaPayi = 0, bool sinirla = false,
-        string? kaynakDuzen = null)
+        string? kaynakDuzen = null, bool sonluDeneme = false)
     {
         var af = SesFiltreleri(s, harici, kaynakKanal, olcum, telafi, kaynakHz, uzunluk, out var hedefHz, tasmaPayi, sinirla,
-            kaynakDuzen: kaynakDuzen);
+            kaynakDuzen: kaynakDuzen, sonluDeneme: sonluDeneme);
         if (af.Count > 0)
         {
             args.AddRange(["-af", string.Join(',', af)]);
@@ -2148,7 +2401,7 @@ public static class ArgsBuilder
         }
 
         args.AddRange(["-metadata:s:a:0", "language=eng"]);
-        if (harici && uzunluk <= 0)
+        if (harici && uzunluk <= 0 && !sonluDeneme)
         {
             // Videonun süresi bilinmiyorsa: ses sessizlikle doldurulur (apad), video bitince kesilir.
             args.Add("-shortest");
@@ -2169,6 +2422,14 @@ public static class ArgsBuilder
 
         var matris = InputMatrix(m) == "auto" ? m.ColorSpace : InputMatrix(m);
         return matris is not (null or "" or "bt709" or "gbr" or "rgb");
+    }
+
+    internal static string? SdrRenkUyarisi(ProfilAyarlari a, MediaInfo? m)
+    {
+        if (m is null || m.IsHdr || a.Video.Kodlayici == VideoKodlayici.Kopyala) return null;
+        var tanim = m.ColorSpace == "bt2020c" ? m.ColorSpace :
+            m.ColorTransfer is "log100" or "log316" ? m.ColorTransfer : null;
+        return tanim is null ? null : $"Kaynağın ‘{tanim}’ renk tanımı gömülü motorda BT.709'a dönüştürülemiyor. Özgün rengi korumak için uygun bir kapta Görüntüyü kopyala seçilebilir.";
     }
 
     public static string InputMatrix(MediaInfo m)

@@ -43,6 +43,7 @@ var profil = Profiles.TikTok;
 ProfilAyarlari? ayarlar = null;
 var degisiklikler = new List<string>();
 var sadeceKomut = false;
+string? hariciSes = null;
 for (var i = 2; i < args.Length; i++)
 {
     switch (args[i])
@@ -86,6 +87,9 @@ for (var i = 2; i < args.Length; i++)
         case "--ayarla" when i + 1 < args.Length:
             degisiklikler.Add(args[++i]);
             break;
+        case "--ses" when i + 1 < args.Length:
+            hariciSes = args[++i];
+            break;
         case "--sadece-komut":
             sadeceKomut = true;
             break;
@@ -113,7 +117,11 @@ if (!Tools.Available)
 }
 
 var media = await MediaProbe.ProbeAsync(Tools.Ffprobe, input, CancellationToken.None);
-var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, ayarlar.Ses, media, input, CancellationToken.None);
+// Kaynak kare hızında kare zamanları (0.23.9, KareIzgarasi): dışa aktarma da okur; komutlar bu kararla yazılır. Doğrulama
+// satırı tools/kare_izgarasi.py'nin satırıyla karşılaştırır.
+media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, input, media, CancellationToken.None);
+Console.WriteLine(media.KaynakZamani!.Satir);
+var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, ayarlar.Ses, media, input, CancellationToken.None, hariciSes);
 Console.WriteLine($"Profil: {profil.DisplayName}");
 Console.WriteLine($"Kaynak: {Exporter.Describe(media, ayarlar, ses)}");
 Console.WriteLine($"Video: {ayarlar.Video.Ozet} · {ayarlar.Video.KodlayiciOzeti}");
@@ -125,7 +133,24 @@ Console.WriteLine($"HDR_KAYNAK={Hdr.Ad(media.HdrAktarimi)} KAREDEN={media.HdrKar
 var komutMedya = media.IsHdr
     ? media with { HdrPlani = new HdrPlani("HDR_TABLOLARI", Hdr.VarsayilanTepeNit / Hdr.ReferansBeyaz, false) }
     : media;
-var plan = ArgsBuilder.Olustur(ayarlar, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar), "GECIS");
+var plan = ArgsBuilder.Olustur(ayarlar, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(ayarlar, ses), "GECIS", hazirVideo: ayarlar.Video.Hevc ? "HEVC.mp4" : null);
+if (args.Contains("--kodlayici-kontrol"))
+{
+    try
+    {
+        var a = ayarlar.Kopya();
+        var kbps = VideoCiktisi.Butce(a, media, ses);
+        var secenekler = a.Video.Hevc
+            ? HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, media), kbps)
+            : ArgsBuilder.Olustur(a, komutMedya, input, ses, "CIKTI" + ArgsBuilder.Uzanti(a, ses), "GECIS").Gecisler[^1];
+        Console.WriteLine("KODLAYICI_JSON=" + System.Text.Json.JsonSerializer.Serialize(secenekler));
+    }
+    catch (InvalidOperationException ex)
+    {
+        Console.Error.WriteLine("HATA: " + ex.Message);
+        return 5;
+    }
+}
 for (var g = 0; g < plan.Gecisler.Count; g++)
 {
     var komut = string.Join(' ', plan.Gecisler[g].Select(a =>
@@ -206,7 +231,7 @@ try
             }
         },
         // Programın ayarlarda yaptığı değişiklikler (doğrulama "NOT=" satırlarını okur).
-        ayarNotu => Console.WriteLine("NOT=" + ayarNotu));
+        ayarNotu => Console.WriteLine("NOT=" + ayarNotu), elleSes: hariciSes);
     Console.WriteLine("Çıktı: " + output);
     return 0;
 }
@@ -214,6 +239,13 @@ catch (FfmpegHatasi ex)
 {
     Console.WriteLine("HATA: " + ex.Message);
     Console.WriteLine("Günlük: " + (ex.GunlukDosyasi ?? "(yazılamadı)"));
+    return 5;
+}
+catch (InvalidOperationException ex)
+{
+    // Başlamadan reddedilen ayar (ör. ön kontrolde 32 kb/s'nin altına inen hedef boyut): program satırda Türkçe iletiyi
+    // gösterir; deneme aracı da yakalanmamış istisnayla değil 5 koduyla biter (0.23.9, Codex'in RTX testi).
+    Console.WriteLine("HATA: " + ex.Message);
     return 5;
 }
 

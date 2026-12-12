@@ -78,7 +78,8 @@ public partial class App : Application
                 : Path.Combine(AppPaths.AppFolder, "kontrol.txt");
             var ek = Array.IndexOf(e.Args, "--ekran");
             var ekran = ek >= 0 && ek + 1 < e.Args.Length ? e.Args[ek + 1] : null;
-            RunCheck(path, window: ff < 0, ekran);
+            var ab = Array.IndexOf(e.Args, "--ab-kaynak");
+            RunCheck(path, window: ff < 0, ekran, ab >= 0 && ab + 1 < e.Args.Length ? e.Args[ab + 1] : null);
             return;
         }
 
@@ -309,7 +310,7 @@ public partial class App : Application
     [DllImport("user32.dll")]
     private static extern IntPtr GetLastActivePopup(IntPtr hWnd);
 
-    private void RunCheck(string path, bool window, string? ekran)
+    private void RunCheck(string path, bool window, string? ekran, string? ornek)
     {
         try
         {
@@ -322,7 +323,7 @@ public partial class App : Application
                 return;
             }
 
-            var w = new MainWindow();
+            var w = new MainWindow(kuyrukYolu: null);
             MainWindow = w;
             w.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Func<Task>(async () =>
             {
@@ -330,6 +331,85 @@ public partial class App : Application
                 try
                 {
                     text += await PencereleriDeneAsync(w, ekran);
+                    if (ornek != null)
+                    {
+                        if (Environment.GetCommandLineArgs().Contains("--kuyruk-kontrol"))
+                        {
+                            await KuyrukTaramasi.Calistir(w, ornek, Path.GetDirectoryName(Path.GetFullPath(path))!);
+                            text += "Kararlılık: kayıt hatası, değişen çıktı ve harici ses, ilk deneme günlüğü ve bozuk profil yedeği geçti.\n";
+                            text += "Kuyruk: kaydet, yeniden aç, geri yükle, tamamla, devre dışı bırak ve sil geçti.\n";
+                            text += "x264 qp/crf ve hedef boyutu: başlamadan uyarı, tek satırı engelleme ve çakışmayı giderme geçti.\n";
+                            text += "Dosya akışı: değişen kaynağı oku, klasörde bekle ve devam et, ses eşleşmeleri, çıktıdan ön ayar ve listede numaralandırma geçti.\n";
+                            text += "Tek video, iptal ve hata sonrası önceki çıktı, kopya ve hedef boyut kontrolü, yerel profil yedeği ve sahne zamanı geçti.\n";
+                        }
+                        var item = new FileItem(ornek);
+                        var medya = await item.GuncelMedyayiOku();
+                        var temel = Varsayilanlar.YouTube();
+                        var ab = new SahnePenceresi(item, Profiles.YouTube, temel) { Owner = w };
+                        Exception? hata = null;
+                        ab.ContentRendered += async (_, _) =>
+                        {
+                            try
+                            {
+                                ab.Sol.SelectedValue = VideoKodlayici.X264;
+                                ab.Sag.SelectedValue = VideoKodlayici.X265;
+                                ab.Basla.Text = "00:01";
+                                await ab.KarsilastirAsync();
+                                if (!ab.SecA.IsEnabled || !ab.SecB.IsEnabled) throw new InvalidOperationException(ab.Bilgi.Text);
+                                text += "A/B: " + ab.Bilgi.Text + "\n";
+                                var inceleme = Dispatcher.InvokeAsync(async () =>
+                                {
+                                    var pencere = ab.OwnedWindows.OfType<KarePenceresi>().Single();
+                                    using var son = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+                                    try
+                                    {
+                                        while (!pencere.Onceki.IsEnabled && !pencere.Sonraki.IsEnabled)
+                                        {
+                                            if (pencere.Bilgi.Text.StartsWith("Kare okunamadı")) throw new InvalidOperationException(pencere.Bilgi.Text);
+                                            await Task.Delay(25, son.Token);
+                                        }
+                                        var ilk = pencere.Bilgi.Text;
+                                        var dugme = pencere.Sonraki.IsEnabled ? pencere.Sonraki : pencere.Onceki;
+                                        dugme.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                                        while (pencere.Bilgi.Text == ilk) await Task.Delay(25, son.Token);
+                                        var dpi = VisualTreeHelper.GetDpi(pencere);
+                                        foreach (var resim in new[] { pencere.ResimA, pencere.ResimB })
+                                            if (resim.Source is not System.Windows.Media.Imaging.BitmapSource kare ||
+                                                kare.PixelWidth != medya.DisplayWidth || Math.Abs(resim.Width * dpi.DpiScaleX - kare.PixelWidth) > 0.01)
+                                                throw new InvalidOperationException("Kare özgün boyutunda gösterilmedi.");
+                                        if (!pencere.Bilgi.Text.Contains("%100")) throw new InvalidOperationException(pencere.Bilgi.Text);
+                                        EkranGoruntusu.Pencere(pencere, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "ab-kare.png"));
+                                        text += "A/B özgün kare, kare adımı ve %100 piksel ölçeği geçti.\n";
+                                    }
+                                    finally { pencere.Close(); }
+                                });
+                                ab.KareIncele.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                                await (await inceleme.Task);
+                                ab.Sag.SelectedValue = VideoKodlayici.X264;
+                                if (ab.SecB.IsEnabled) throw new InvalidOperationException("Eski A/B sonucu seçilebildi.");
+                                var degisiklik = Dispatcher.BeginInvoke(new Action(() =>
+                                {
+                                    var dlg = ab.OwnedWindows.OfType<X264Penceresi>().Single();
+                                    dlg.Sonuc.Mod = X264Modu.Crf;
+                                    dlg.Sonuc.Crf = 32;
+                                    dlg.DialogResult = true;
+                                }));
+                                ab.SagAyar.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                                await degisiklik.Task;
+                                await ab.KarsilastirAsync();
+                                if (!ab.SecB.IsEnabled) throw new InvalidOperationException(ab.Bilgi.Text);
+                                text += "A/B aynı kodlayıcı: " + ab.Bilgi.Text + "\n";
+                                ab.SecB.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                            }
+                            catch (Exception ex) { hata = ex; ab.Close(); }
+                        };
+                        if (ab.ShowDialog() != true || ab.Secilen == null) throw new InvalidOperationException("A/B testi tamamlanamadı.", hata);
+                        if (temel.Video.X264.Crf == 32) throw new InvalidOperationException("A/B denemesi başlangıç profilini değiştirdi.");
+                        temel.Video.HedefMb = 50;
+                        SahnePenceresi.Uygula(temel.Video, ab.Secilen);
+                        if (temel.Video.X264.Crf != 32 || temel.Video.HedefMb != 50)
+                            throw new InvalidOperationException("Kazananın ayarı ve gerçek dışa aktarma hedefi korunamadı.");
+                    }
                     File.WriteAllText(path, text);
                     Shutdown(0);
                 }
@@ -359,7 +439,7 @@ public partial class App : Application
     /// <summary>Uçtan uca deneme: sonuç rapora yazılır; fark varsa çıkış kodu 1, beklenmeyen hata 2.</summary>
     private void UctanUcaCalistir(string raporYolu, string medya, string cikti)
     {
-        var w = new MainWindow();
+        var w = new MainWindow(kuyrukYolu: null);
         MainWindow = w;
         w.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Func<Task>(async () =>
         {
@@ -387,7 +467,7 @@ public partial class App : Application
     {
         // Bağlama iletileri pencereler oluşmadan önce dinlenir (açılıştaki hatalar da yakalansın).
         var baglama = ArayuzTaramasi.BaglamaIletileriniDinle();
-        var w = new MainWindow();
+        var w = new MainWindow(kuyrukYolu: null);
         MainWindow = w;
         w.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Func<Task>(async () =>
         {
@@ -421,12 +501,12 @@ public partial class App : Application
         EkranGoruntusu.Bekle(w.Dispatcher);
         // Bekleyen örnek: 60 sn 1080×1920, yanında aynı adlı WAV. TikTok varsayılanı x264 CRF 24 + en yüksek 8000 kb/s
         // (tampon 12000 kb; 0.16.0), ses FDK AAC 128 kb/s: (8000 + 128) × 60 + 12000 × 0,9 = 498 480 kbit
-        // = 62 310 000 bayt = 59,4 MB → "en çok 59,4 MB".
+        // = 62 310 000 bayt = 62,3 MB → "en çok 62,3 MB".
         var ilk = w.KontrolIlkSatir;
         rapor.AppendLine("Bekleyen satır (TikTok): " + ilk);
-        if (ilk != "Bekliyor · Ses: edit1.wav · en çok 59,4 MB")
+        if (ilk != "Bekliyor · Ses: edit1.wav · en çok 62,3 MB")
         {
-            throw new InvalidOperationException("TikTok varsayılanında bekleyen satır beklenen gibi değil (en çok 59,4 MB olmalı): " + ilk);
+            throw new InvalidOperationException("TikTok varsayılanında bekleyen satır beklenen gibi değil (en çok 62,3 MB olmalı): " + ilk);
         }
 
         if (ekran is not null)
@@ -438,12 +518,12 @@ public partial class App : Application
         }
 
         // YouTube: CRF 18 + en yüksek 34375 kb/s (tampon 55000 kb), ses FDK AAC 128 kb/s:
-        // (34375 + 128) × 60 + 55000 × 0,9 = 2 119 680 kbit = 264 960 000 bayt = 252,7 MB → "en çok 253 MB".
+        // (34375 + 128) × 60 + 55000 × 0,9 = 2 119 680 kbit = 264 960 000 bayt = 265,0 MB → "en çok 265 MB".
         w.RbYouTube.IsChecked = true;
         EkranGoruntusu.Bekle(w.Dispatcher);
         var ytIlk = w.KontrolIlkSatir;
         rapor.AppendLine("Bekleyen satır (YouTube): " + ytIlk);
-        if (!ytIlk.Contains("en çok 253 MB", StringComparison.Ordinal))
+        if (!ytIlk.Contains("en çok 265 MB", StringComparison.Ordinal))
         {
             throw new InvalidOperationException("YouTube'da bekleyen satırda tahmini boyut yok: " + ytIlk);
         }
@@ -455,14 +535,14 @@ public partial class App : Application
         }
 
         // Instagram (0.17.0): CRF 23 + en yüksek 12000 kb/s (tampon 24000 kb), ses FDK AAC 192 kb/s:
-        // (12000 + 192) × 60 + 24000 × 0,9 = 753 120 kbit = 94 140 000 bayt = 89,8 MB → "en çok 89,8 MB".
+        // (12000 + 192) × 60 + 24000 × 0,9 = 753 120 kbit = 94 140 000 bayt = 94,1 MB → "en çok 94,1 MB".
         w.RbInstagram.IsChecked = true;
         EkranGoruntusu.Bekle(w.Dispatcher);
         var igIlk = w.KontrolIlkSatir;
         rapor.AppendLine("Bekleyen satır (Instagram): " + igIlk);
-        if (igIlk != "Bekliyor · Ses: edit1.wav · en çok 89,8 MB")
+        if (igIlk != "Bekliyor · Ses: edit1.wav · en çok 94,1 MB")
         {
-            throw new InvalidOperationException("Instagram varsayılanında bekleyen satır beklenen gibi değil (en çok 89,8 MB olmalı): " + igIlk);
+            throw new InvalidOperationException("Instagram varsayılanında bekleyen satır beklenen gibi değil (en çok 94,1 MB olmalı): " + igIlk);
         }
 
         if (ekran is not null)

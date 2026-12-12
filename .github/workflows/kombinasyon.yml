@@ -99,6 +99,25 @@ jobs:
           Copy-Item "$bin/ffmpeg.exe","$bin/ffprobe.exe" smoke/ffmpeg/
           & ./smoke/ReliosExport.Smoke.exe --ayar-alanlari | Out-File -Encoding utf8 alanlar.txt
 
+      - name: Sekiz kısa GOP ayarının NVENC komutlarını kontrol et
+        if: matrix.parca == 1
+        run: python -X utf8 tools/nvenc_kisa_gop.py --smoke smoke/ReliosExport.Smoke.exe --fixtures komb --report kisa-gop.json
+
+      - name: Ek kodlayıcı denemeleri için HEVC motoru
+        if: matrix.parca == 1
+        uses: ./.github/actions/hevc-motoru
+
+      - name: CPU, NVIDIA komutları ve görüntü kopyalama kapsamı
+        if: matrix.parca == 1
+        run: |
+          Copy-Item app/ReliosExport/ffmpeg/hevc.exe smoke/ffmpeg/
+          python -X utf8 -I tools/kodlayici_kapsami.py --smoke smoke/ReliosExport.Smoke.exe --sonuc kodlayici.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: SDR, PQ, HLG ve ProRes kaynaklarını video ve ses seçenekleriyle çaprazla
+        if: matrix.parca == 1
+        run: python -X utf8 -I tools/medya_capraz.py --smoke smoke/ReliosExport.Smoke.exe --sonuc medya-capraz.json
+
       - name: Denemeler (parca ${{ matrix.parca }} / 8)
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -114,6 +133,9 @@ jobs:
           path: |
             sonuc_${{ matrix.parca }}.json
             alanlar.txt
+            kodlayici.json
+            medya-capraz.json
+            kisa-gop.json
           retention-days: 7
 
   ozet:
@@ -134,4 +156,4 @@ jobs:
         run: |
           alanlar=$(ls sonuc/kombinasyon-sonuc-1/alanlar.txt)
           python3 -X utf8 -I tools/kombinasyon.py ozet --durumlar sonuc/kombinasyon-kaynaklari/durumlar.json \
-            --sonuc 'sonuc/kombinasyon-sonuc-*/sonuc_*.json' --alanlar "$alanlar" --secenekler app/ReliosExport/Arayuz/Secenekler.cs
+            --sonuc 'sonuc/kombinasyon-sonuc-*/sonuc_*.json' --alanlar "$alanlar" --kodlayici sonuc/kombinasyon-sonuc-1/kodlayici.json --secenekler app/ReliosExport/Arayuz/Secenekler.cs

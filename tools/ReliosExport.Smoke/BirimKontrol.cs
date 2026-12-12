@@ -36,9 +36,11 @@ internal static partial class BirimKontrol
         Sinirlar013();
         OnerilenAyarlar();
         HdrDonusumu();
+        KodlayiciSinirlari();
         Instagram();
         KendiVarsayilanlari();
         AyarDosyasiUyumu();
+        KareZamani();
         Console.WriteLine();
         Console.WriteLine($"Birim kontrol: {_ok + _fark} kontrol, {_fark} fark.");
         return _fark == 0 ? 0 : 1;
@@ -1257,29 +1259,29 @@ internal static partial class BirimKontrol
         var tt = Varsayilanlar.TikTokNvenc();
         var ses = ArgsBuilder.SesSec(tt.Ses, m, "YOK.mp4");
         // (34375 + 48000 × 16 × 2 / 1000) kb/s × 60 s = 269 332 500 bayt = 256,9 MB
-        Kontrol("TikTok NVENC ayarı 60 sn (CBR 34375 + WAV 16 bit 48 kHz stereo)", "tahmini 257 MB", BoyutTahmini.Hesapla(tt, m, ses)?.Metin ?? "yok");
+        Kontrol("TikTok NVENC ayarı 60 sn (CBR 34375 + WAV 16 bit 48 kHz stereo)", "tahmini 269 MB", BoyutTahmini.Hesapla(tt, m, ses)?.Metin ?? "yok");
         var ttVar = Varsayilanlar.TikTok();
         // (8000 + 128 FDK AAC) × 60 = 487 680 kbit + tampon payı 12000 × 0,9 = 10 800 kbit → 498 480 kbit
-        // = 62 310 000 bayt = 59,4 MB
-        Kontrol("TikTok varsayılanı 60 sn (CRF 24, en yüksek 8000, tampon 12000, AAC 128)", "en çok 59,4 MB",
+        // = 62 310 000 bayt = 62,3 MB
+        Kontrol("TikTok varsayılanı 60 sn (CRF 24, en yüksek 8000, tampon 12000, AAC 128)", "en çok 62,3 MB",
             BoyutTahmini.Hesapla(ttVar, m, ArgsBuilder.SesSec(ttVar.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
-        // 5 sn: (8000 + 128) × 5 + 10800 = 51 440 kbit = 6 430 000 bayt = 6,1 MB
-        Kontrol("TikTok varsayılanı 5 sn: tampon payı kısa videoda büyük", "en çok 6,1 MB",
+        // 5 sn: (8000 + 128) × 5 + 10800 = 51 440 kbit = 6 430 000 bayt = 6,4 MB
+        Kontrol("TikTok varsayılanı 5 sn: tampon payı kısa videoda büyük", "en çok 6,4 MB",
             BoyutTahmini.Hesapla(ttVar, m with { DurationSeconds = 5 }, ArgsBuilder.SesSec(ttVar.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
         var tt014 = Varsayilanlar.TikTok0140();
-        // 0.14.0–0.15.0: (6000 + 128) × 60 + 10 800 = 378 480 kbit = 47 310 000 bayt = 45,1 MB
-        Kontrol("0.14.0'ın TikTok varsayılanı 60 sn (en yüksek 6000, tampon 12000)", "en çok 45,1 MB",
+        // 0.14.0–0.15.0: (6000 + 128) × 60 + 10 800 = 378 480 kbit = 47 310 000 bayt = 47,3 MB
+        Kontrol("0.14.0'ın TikTok varsayılanı 60 sn (en yüksek 6000, tampon 12000)", "en çok 47,3 MB",
             BoyutTahmini.Hesapla(tt014, m, ArgsBuilder.SesSec(tt014.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
         var ttEski = Varsayilanlar.TikTok0110();
         Kontrol("0.11.0'ın TikTok varsayılanı (CRF 24, üst sınır yok): tahmin yapılmaz", "yok",
             BoyutTahmini.Hesapla(ttEski, m, ArgsBuilder.SesSec(ttEski.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
         var yt = Varsayilanlar.YouTube();
         // (34375 + 128 FDK AAC) × 60 = 2 070 180 kbit + tampon payı: 55000 kbit × 0,9 (x264 vbv-init varsayılanı)
-        // = 49 500 kbit → 2 119 680 kbit = 264 960 000 bayt = 252,7 MB
-        Kontrol("YouTube 60 sn (CRF 18, en yüksek 34375, tampon 55000, AAC 128)", "en çok 253 MB", BoyutTahmini.Hesapla(yt, m, ses)?.Metin ?? "yok");
+        // = 49 500 kbit → 2 119 680 kbit = 264 960 000 bayt = 265,0 MB
+        Kontrol("YouTube 60 sn (CRF 18, en yüksek 34375, tampon 55000, AAC 128)", "en çok 265 MB", BoyutTahmini.Hesapla(yt, m, ses)?.Metin ?? "yok");
         var kisa = m with { DurationSeconds = 5 };
-        // 5 sn: (34375 + 128) × 5 + 49500 = 222 015 kbit = 27 751 875 bayt = 26,5 MB
-        Kontrol("YouTube 5 sn: tampon payı kısa videoda büyük", "en çok 26,5 MB", BoyutTahmini.Hesapla(yt, kisa, ses)?.Metin ?? "yok");
+        // 5 sn: (34375 + 128) × 5 + 49500 = 222 015 kbit = 27 751 875 bayt = 27,8 MB
+        Kontrol("YouTube 5 sn: tampon payı kısa videoda büyük", "en çok 27,8 MB", BoyutTahmini.Hesapla(yt, kisa, ses)?.Metin ?? "yok");
         yt.Video.X264.VbvMaks = null;
         Kontrol("CRF, üst sınır yok: tahmin yapılmaz", "yok", BoyutTahmini.Hesapla(yt, m, ses)?.Metin ?? "yok");
         var cq = Varsayilanlar.TikTokNvenc();
@@ -1288,17 +1290,41 @@ internal static partial class BirimKontrol
         cq.Video.Nvenc.Tampon = 40000;
         // NVENC sabit kalite: tampon yok sayılır, kart seviyenin tamponunu kullanır. Kaynak H.264 değil → Main,
         // seviye otomatik → yeten en düşük: 30000 kb/s 4.0'ı (20000) aşar → 4.1, tamponu 62500 kbit.
-        // (30000 + 1536) × 60 + 62500 = 1 954 660 kbit = 244 332 500 bayt = 233,0 MB
-        Kontrol("NVENC sabit kalite, en yüksek 30000 (tampon 40000 yok sayılır)", "en çok 233 MB", BoyutTahmini.Hesapla(cq, m, ses)?.Metin ?? "yok");
+        // (30000 + 1536) × 60 + 62500 = 1 954 660 kbit = 244 332 500 bayt = 244,3 MB
+        Kontrol("NVENC sabit kalite, en yüksek 30000 (tampon 40000 yok sayılır)", "en çok 244 MB", BoyutTahmini.Hesapla(cq, m, ses)?.Metin ?? "yok");
         cq.Video.Nvenc.MaksBitHizi = null;
         Kontrol("NVENC sabit kalite, üst sınır yok: tahmin yapılmaz", "yok", BoyutTahmini.Hesapla(cq, m, ses)?.Metin ?? "yok");
         var sessiz = Varsayilanlar.TikTokNvenc();
         sessiz.Ses.Kaynak = SesKaynagi.Sessiz;
-        Kontrol("Sessiz (yalnızca video)", "tahmini 246 MB",
+        Kontrol("Sessiz (yalnızca video)", "tahmini 258 MB",
             BoyutTahmini.Hesapla(sessiz, m, ArgsBuilder.SesSec(sessiz.Ses, m, "YOK.mp4"))?.Metin ?? "yok");
-        Kontrol("Biçim: 1,5 GB", "1,5 GB", BoyutTahmini.Yaz(1610612736));
-        Kontrol("Biçim: 12,3 MB", "12,3 MB", BoyutTahmini.Yaz(12897484));
-        Kontrol("Biçim: 850 KB", "850 KB", BoyutTahmini.Yaz(870400));
+        var hedef = Varsayilanlar.YouTube();
+        hedef.Video.HedefMb = 50;
+        Kontrol("Kesin dosya sınırı ondalık MB", "Hedef ≤ 50 MB", BoyutTahmini.Hesapla(hedef,m,ses)?.Metin ?? "");
+        foreach (var kod in new[] { VideoKodlayici.X264, VideoKodlayici.Nvenc, VideoKodlayici.X265, VideoKodlayici.HevcNvenc })
+        {
+            hedef.Video.Kodlayici = kod;
+            hedef.Video.X264.Profil = "high444";
+            hedef.Video.X264.Mod = X264Modu.SabitQp;
+            hedef.Video.X264.Qp = 0;
+            hedef.Video.Nvenc.Ayar = "lossless";
+            hedef.Video.EtkinHevc.Mod = HevcModu.Kayipsiz;
+            bool reddedildi = false;
+            try { VideoCiktisi.Butce(hedef, m, ses); }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("Kayıpsız")) { reddedildi = true; }
+            Kontrol(kod + " kayıpsız hedef boyut çakışması", "True", reddedildi.ToString());
+            VideoCiktisi.BitHizinaGec(hedef.Video);
+            Kontrol(kod + " açık onay sonrası bit hızı", "True", (VideoCiktisi.Butce(hedef, m, ses) > 0).ToString());
+        }
+        hedef.Video.Kap = KapBicimi.Mp4;
+        hedef.Ses.Kodlayici = SesKodlayici.Wav;
+        hedef.Ses.Kaynak = SesKaynagi.Sessiz;
+        Kontrol("Sessiz MP4, hatırlanan WAV", ".mp4", hedef.Uzanti);
+        hedef.Ses.Kaynak = SesKaynagi.VideonunSesi;
+        Kontrol("Ses izi olmayan kaynağın gerçek uzantısı", ".mp4", ArgsBuilder.Uzanti(hedef, SesSecimi.Yok));
+        Kontrol("Biçim: 1,5 GB", "1,5 GB", BoyutTahmini.Yaz(1500000000));
+        Kontrol("Biçim: 12,3 MB", "12,3 MB", BoyutTahmini.Yaz(12300000));
+        Kontrol("Biçim: 850 KB", "850 KB", BoyutTahmini.Yaz(850000));
     }
 
     private static void SesIzleri()
@@ -1370,13 +1396,13 @@ internal static partial class BirimKontrol
             " " + string.Join(' ', ArgsBuilder.Olustur(a, m, "KAYNAK.mp4", ses, "CIKTI.mov", "GECIS", olcum).Gecisler[0]) + " ";
         var tt = Varsayilanlar.TikTok();
         var k = Komut(tt, Video(6, 6), harici);
-        Iceriyor("TikTok + harici ses", k, " -i KAYNAK.mp4 -i SES.wav -map 0:v:0 -map 1:a:0 ");
+        Iceriyor("TikTok + harici ses", k, " -i KAYNAK.mp4 -i SES.wav -map 0:V:0 -map 1:a:0 ");
         Iceriyor("TikTok + harici ses: videonun süresine tam (kısaysa sessizlik, uzunsa kesilir)", k,
-            " -af aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
+            " -af asetpts=PTS-STARTPTS,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
         Icermiyor("TikTok + harici ses: süre belli, -shortest yok (son AAC karesini keserdi)", k, "-shortest");
         var olcum = new SesOlcum(-21.37, -10, 6.4);
         Iceriyor("TikTok + harici ses + eşitleme: kazanç, 44,1 kHz, sonra tam süre", Komut(tt, Video(6, 6), harici, olcum),
-            " -af volume=7.37dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
+            " -af asetpts=PTS-STARTPTS,volume=7.37dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac ");
         Iceriyor("Harici ses: video izinin süresiyle (25,042 sn)", Komut(tt, Video(25.5, 25.042), harici), ",apad,atrim=end=25.042 ");
         var bilinmez = Komut(tt, Video(0, 0), harici);
         Iceriyor("Harici ses, süre bilinmiyor: eski yol (sessizlikle doldur)", bilinmez, ":dither_method=triangular,apad -c:a ");
@@ -1390,7 +1416,7 @@ internal static partial class BirimKontrol
         Iceriyor("Ölçüm, harici ses: WAV okunur", olc, " -i SES.wav -map 0:a:0 -vn -sn -dn ");
         Icermiyor("Ölçüm, harici ses: giriş -t ile kısılmaz", olc, " -t ");
         Iceriyor("Ölçüm, harici ses: çıktının hızında (44,1 kHz) ve kodlamadaki uzunlukla", olc,
-            " -af aresample=44100:resampler=soxr:precision=33,apad,atrim=end=6,ebur128=peak=true:");
+            " -af asetpts=PTS-STARTPTS,aresample=44100:resampler=soxr:precision=33,apad,atrim=end=6,ebur128=peak=true:");
         var olcIc = " " + string.Join(' ', ArgsBuilder.OlcumKomutu(tts, "KAYNAK.mp4", ic, 6)) + " ";
         Iceriyor("Ölçüm, videonun kendi sesi: dosyanın süresiyle, çıktının hızında", olcIc, " -t 6 -af aresample=44100:resampler=soxr:precision=33,ebur128=");
         Icermiyor("Ölçüm, videonun kendi sesi: kesme / doldurma yok", olcIc, "apad");
@@ -1400,7 +1426,7 @@ internal static partial class BirimKontrol
         var deneme = " " + string.Join(' ', ArgsBuilder.DenemeKodlamaKomutu(tts, "KAYNAK.mp4", harici, 6, olcum, 0.12, "DENEME.m4a")) + " ";
         Icermiyor("AAC telafi denemesi, harici ses: giriş -t ile kısılmaz", deneme, " -t ");
         Iceriyor("AAC telafi denemesi, harici ses: kodlamadaki zincir ve uzunluk", deneme,
-            " -af volume=7.49dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 44100 -ac 2 ");
+            " -af asetpts=PTS-STARTPTS,volume=7.49dB,aresample=44100:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 -c:a libfdk_aac -profile:a aac_low -b:a 128k -ar 44100 -ac 2 ");
         Icermiyor("AAC telafi denemesi, harici ses: -shortest yok", deneme, "-shortest");
         var denemeBilinmez = " " + string.Join(' ', ArgsBuilder.DenemeKodlamaKomutu(tts, "KAYNAK.mp4", harici, 0, olcum, 0, "DENEME.m4a")) + " ";
         Icermiyor("AAC telafi denemesi, harici ses, süre bilinmiyor: sonsuz doldurma yok", denemeBilinmez, "apad");
@@ -2109,7 +2135,7 @@ internal static partial class BirimKontrol
         a.Ses.Gecikme = 250;
         Iceriyor("+250 ms: sonu kesilir (dosya 6 sn kalır)", Komut(a), " -af adelay=250:all=1,aresample=48000:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 ");
         a.Ses.Gecikme = -1500;
-        Iceriyor("-1500 ms: sonu sessizlikle dolar", Komut(a), " -af atrim=start=1.5,asetpts=PTS-STARTPTS,aresample=48000:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 ");
+        Iceriyor("-1500 ms: sonu sessizlikle dolar", Komut(a), " -af atrim=start=1.5,asetpts=PTS-round(1.5/TB),aresample=48000:resampler=soxr:precision=33:dither_method=triangular,apad,atrim=end=6 ");
         a.Ses.Gecikme = 0;
         Icermiyor("Gecikme yok: sese dokunulmaz", Komut(a), "apad");
         a.Ses.Gecikme = 250;
@@ -2248,8 +2274,8 @@ internal static partial class BirimKontrol
             Komut(cc, Kaynak(1080, 1920, 30, "Main", 40)).Son, " -level:v 4.1 ");
         Iceriyor("CapCut: kaynak 1080x1920 60 fps High@4.2: profil yine Main, seviye 4.2",
             Komut(cc, Kaynak(1080, 1920, 60, "High", 42)).Son, " -profile:v main -level:v 4.2 ");
-        Kontrol("CapCut: tahmini boyut (60 sn, sabit 34375 + AAC 192)", "tahmini 247 MB",
-            BoyutTahmini.Hesapla(cc, Kaynak(1080, 1920, 60, "High", 42) with { DurationSeconds = 60 },
+        Kontrol("CapCut: tahmini boyut (60 sn, sabit 34375 + AAC 192)", "tahmini 259 MB",
+            BoyutTahmini.Hesapla(cc, Kaynak(1080, 1920, 60, "High", 42) with { DurationSeconds = 60, VideoSuresi = 60 },
                 ArgsBuilder.SesSec(cc.Ses, Kaynak(1080, 1920, 60, "High", 42), "KAYNAK.mp4"))?.Metin ?? "yok");
         var ccx = Bul("capcut");
         ccx.Video.Kodlayici = VideoKodlayici.X264;
@@ -2326,6 +2352,11 @@ internal static partial class BirimKontrol
             Ilk(HataAciklamasi.Metin(new DirectoryNotFoundException("Could not find a part of the path 'Q:\\x'."))));
         Kontrol("Disk dolu (ERROR_DISK_FULL)", "Diskte yer kalmadı. Kayıt yerinde yer açın ya da başka bir kayıt yeri seçin.",
             Ilk(HataAciklamasi.Metin(new IOException("Diskte yeterli alan yok.", unchecked((int)0x80070070)))));
+        Kontrol("NVENC kısa GOP: genel NVIDIA hatasından önce açıklanır",
+            "NVENC için anahtar kare aralığı (GOP) çok kısa. Anahtar kare aralığını artırın veya B-kare sayısını azaltın.",
+            HataAciklamasi.Bul("[h264_nvenc] InitializeEncoder failed: invalid param (8): Gop Length should be greater than number of B frames + 1") ?? "");
+        foreach (var tur in new[] { "Inter", "Intra" })
+            Iceriyor("x265 CTU " + tur, HataAciklamasi.Bul("moov atom not found\nx265 [error]: QuadtreeTUMaxDepth" + tur) ?? "", "CTU boyutu");
         Kontrol("Başka dosya hatası: ileti olduğu gibi", "kilitli", HataAciklamasi.Metin(new IOException("kilitli")));
         Kontrol("ffmpeg hatası: açıklaması olduğu gibi", "NVENC kullanılamadı", HataAciklamasi.Metin(new FfmpegHatasi("NVENC kullanılamadı", "günlük")));
         Kontrol("NVENC kayıpsız + AQ (ek parametrelerle)",
@@ -2728,7 +2759,7 @@ internal static partial class BirimKontrol
         Iceriyor("Geçmeli + kenar ekle: dolgu 1348", Komut(kenar, hd), ",pad=1080:1348:-1:-1:color=black,");
         var kaynakBoyut = Gecmeli("high");
         kaynakBoyut.Video.Cozunurluk = CozunurlukModu.Kaynak;
-        Iceriyor("Geçmeli + boyut kaynakla aynı: 4'ün katına", Komut(kaynakBoyut, V(1280, 722)), "scale=trunc(iw*sar/2)*2:trunc(ih/4)*4:");
+        Iceriyor("Geçmeli + boyut kaynakla aynı: 4'ün katına", Komut(kaynakBoyut, V(1280, 722)), "scale=1280:720:");
         Kontrol("Geçmeli + boyut kaynakla aynı (1280×722): 1280×720", "1280×720",
             $"{ArgsBuilder.CiktiBoyutu(kaynakBoyut, V(1280, 722)).Genislik}×{ArgsBuilder.CiktiBoyutu(kaynakBoyut, V(1280, 722)).Yukseklik}");
         Kontrol("Geçmeli + boyut kaynakla aynı (722): not", "geçmeli 4:2:0'da yükseklik 4'ün katı: 722 → 720", ArgsBuilder.YukseklikNotu(kaynakBoyut, V(1280, 722)) ?? "yok");
@@ -2968,6 +2999,17 @@ internal static partial class BirimKontrol
         kp.Video.X264.Mod = X264Modu.SabitQp;
         kp.Video.X264.Qp = 0;
         Kontrol("Kayıpsız mı: QP 0, otomatik profil", "True", ArgsBuilder.X264KayipsizMi(kp, m).ToString());
+        kp.Video.X264.Profil = "high444";
+        foreach (var (ek, kayipsiz) in new[] {
+            ("qp=0:crf=20", false), ("crf=20:qp=+0", true), ("qp=0:bitrate=2000", false),
+            ("qp=0:crf=15:qp=19", false), ("qp=19:crf=15:qp=0", true) })
+        {
+            kp.Video.X264.EkParametreler = ek;
+            Kontrol("Ek hız kontrolü " + ek, kayipsiz.ToString(), ArgsBuilder.X264KayipsizMi(kp, m).ToString());
+            var etkin = ArgsBuilder.X264ParametreMetni(kp, 30).Split(':')
+                .Where(s => s.StartsWith("qp=") || s.StartsWith("crf=") || s.StartsWith("bitrate="));
+            Kontrol("Tek etkin hız parametresi " + ek, ek.Split(':')[^1], string.Join(':', etkin));
+        }
         var dusukQp = Varsayilanlar.YouTube();
         dusukQp.Video.X264.QpMax = 10;
         Kontrol("CRF + VBV, qpmax 10: x264 VBV'ye uyamaz, \"en çok\" yok", "yok", BoyutTahmini.Hesapla(dusukQp, m, SesSecimi.Yok)?.Metin ?? "yok");
@@ -2975,7 +3017,7 @@ internal static partial class BirimKontrol
         Kontrol("CRF + VBV, qpmax 20: en çok", "True", (BoyutTahmini.Hesapla(dusukQp, m, SesSecimi.Yok)?.Tur == TahminTuru.EnCok).ToString());
         var kucukTampon = Varsayilanlar.YouTube();
         kucukTampon.Video.X264.VbvTampon = 100;
-        Kontrol("Tampon bir kareden küçük (100 kb, 34375 / 30 fps): x264 bir kareye büyütür", "en çok 41,1 MB",
+        Kontrol("Tampon bir kareden küçük (100 kb, 34375 / 30 fps): x264 bir kareye büyütür", "en çok 43,1 MB",
             BoyutTahmini.Hesapla(kucukTampon, m, SesSecimi.Yok)?.Metin ?? "yok");
 
         // FDK VBR: tahmini boyutta FDK'nin kipin hedeflediği bit hızı (stereo VBR 5: 192, eskiden 224 sayılıyordu).

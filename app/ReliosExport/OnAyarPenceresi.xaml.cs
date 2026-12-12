@@ -64,7 +64,7 @@ public partial class OnAyarPenceresi : Window
         Liste.ItemsSource = null;
         // Listede yalnızca kullanıcının kaydettikleri durur; program kendiliğinden ön ayar eklemez.
         var liste = _settings.OnAyarlar
-            .OrderBy(o => o.Profil != _profil.Id)
+            .OrderBy(o => o.ProfilEtiketi != _profil.DisplayName)
             .ThenBy(o => o.Ad, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         Liste.ItemsSource = liste;
@@ -81,6 +81,18 @@ public partial class OnAyarPenceresi : Window
         }
     }
 
+    internal void CiktidanKayit(string cikti, bool degisti)
+    {
+        Title = degisti ? "Son başarılı işlemin ayarlarını kaydet" : "Çıktının ayarlarını kaydet";
+        Aciklama.Text = (degisti ? "Çıktı dosyası sonradan değişti. " : "")
+            + System.IO.Path.GetFileName(cikti) + " için son başarılı işlem başlatılırken seçilen profil ayarları kaydedilecek.";
+        KayitBasligi.Text = "ÖN AYARIN ADI";
+        AdKutusu.Text = System.IO.Path.GetFileNameWithoutExtension(cikti);
+        Sekmeler.Visibility = Listeler.Visibility = Visibility.Collapsed;
+        MinHeight = 0;
+        SizeToContent = SizeToContent.Height;
+    }
+
     private void OnKaydet(object sender, RoutedEventArgs e)
     {
         var ad = AdKutusu.Text.Trim();
@@ -91,23 +103,24 @@ public partial class OnAyarPenceresi : Window
             return;
         }
 
-        var mevcut = _settings.OnAyarlar.FirstOrDefault(o => string.Equals(o.Ad, ad, StringComparison.CurrentCultureIgnoreCase));
-        if (mevcut is not null)
+        var liste = _settings.OnAyarlar;
+        int sira = liste.FindIndex(o => string.Equals(o.Ad, ad, StringComparison.CurrentCultureIgnoreCase));
+        var onceki = sira >= 0 ? liste[sira] : null;
+        if (onceki != null && !ConfirmDialog.Ask(this, $"\"{onceki.Ad}\" zaten var",
+            "Seçilen ayarlar bu ön ayarın üzerine yazılsın mı?", "Üzerine yaz", "Vazgeç")) return;
+        var yeni = new KayitliOnAyar
         {
-            if (!ConfirmDialog.Ask(this, $"\"{mevcut.Ad}\" zaten var", "Şu anki ayarlar bu ön ayarın üzerine yazılsın mı?", "Üzerine yaz", "Vazgeç"))
-            {
-                return;
-            }
-
-            mevcut.Profil = _profil.Id;
-            mevcut.Ayarlar = _simdiki.Kopya();
-        }
-        else
+            Ad = onceki?.Ad ?? ad, Profil = _profil.Id, OzelProfilId = _profil.OzelId,
+            OzelProfilAdi = _profil.OzelId == null ? null : _profil.DisplayName, Ayarlar = _simdiki.Kopya()
+        };
+        if (onceki == null) liste.Add(yeni); else liste[sira] = yeni;
+        if (!_settings.KaydetmeyiDene())
         {
-            _settings.OnAyarlar.Add(new KayitliOnAyar { Ad = ad, Profil = _profil.Id, Ayarlar = _simdiki.Kopya() });
+            if (onceki == null) liste.Remove(yeni); else liste[sira] = onceki;
+            Bilgi.Text = "Ön ayar diske yazılamadı.";
+            return;
         }
-
-        _settings.Save();
+        if (Listeler.Visibility == Visibility.Collapsed) { DialogResult = true; return; }
         AdKutusu.Clear();
         Bilgi.Text = $"\"{ad}\" kaydedildi.";
         Yenile();
@@ -144,8 +157,21 @@ public partial class OnAyarPenceresi : Window
             return;
         }
 
-        _settings.OnAyarlar.Remove(o);
-        _settings.Save();
+        OnAyariSil(o);
+    }
+
+    internal void OnAyariSil(KayitliOnAyar o)
+    {
+        var liste = _settings.OnAyarlar;
+        int sira = liste.IndexOf(o);
+        if (sira < 0) return;
+        liste.RemoveAt(sira);
+        if (!_settings.KaydetmeyiDene())
+        {
+            liste.Insert(sira, o);
+            Bilgi.Text = "Ön ayar silinemedi. Ayarlar dosyasına yazılamadı.";
+            return;
+        }
         Bilgi.Text = $"\"{o.Ad}\" silindi.";
         Yenile();
     }

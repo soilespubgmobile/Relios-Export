@@ -49,7 +49,78 @@ public static class Secenekler
 
     public static Secenek[] VideoKodlayicilar { get; } = L(
         (VideoKodlayici.X264, "x264 (işlemci)"),
-        (VideoKodlayici.Nvenc, "NVENC H.264 (ekran kartı)"));
+        (VideoKodlayici.Nvenc, "NVENC H.264 (ekran kartı)"),
+        (VideoKodlayici.X265, "HEVC / H.265 · x265 (işlemci)"),
+        (VideoKodlayici.HevcNvenc, "HEVC / H.265 · NVENC (NVIDIA)"),
+        (VideoKodlayici.Kopyala, "Görüntüyü kopyala · yalnızca sesi işle"));
+
+    public static Secenek[] X265Modlari { get; } = L(
+        (HevcModu.Kayipsiz, "Kayıpsız"),
+        (HevcModu.Kalite, "Sabit kalite"),
+        (HevcModu.SabitQp, "Sabit QP"),
+        (HevcModu.BitHizi, "Ortalama bit hızı"),
+        (HevcModu.Cbr, "Sabit bit hızı (CBR)"),
+        (HevcModu.IkiGecis, "Ortalama bit hızı · 2 geçiş"));
+
+    public static Secenek[] HevcNvencModlari { get; } = L(
+        (HevcModu.Kayipsiz, "Kayıpsız"),
+        (HevcModu.Kalite, "Sabit kalite"),
+        (HevcModu.SabitQp, "Sabit QP"),
+        (HevcModu.BitHizi, "Ortalama bit hızı"),
+        (HevcModu.Cbr, "Sabit bit hızı (CBR)"));
+
+    public static Secenek[] X265Tune { get; } = L(
+        ("", "Yok"),
+        ("grain", "Gren"),
+        ("animation", "Animasyon"),
+        ("fastdecode", "Hızlı çözme"),
+        ("zerolatency", "Sıfır gecikme"),
+        ("psnr", "PSNR"),
+        ("ssim", "SSIM"));
+
+    public static Secenek[] HevcNvencTune { get; } = L(
+        ("uhq", "Çok yüksek kalite (UHQ)"),
+        ("hq", "Yüksek kalite"),
+        ("ll", "Düşük gecikme"),
+        ("ull", "Çok düşük gecikme"));
+
+    public static Secenek[] HevcHareket { get; } = L(
+        ("", "Hız ayarına göre"),
+        ("dia", "dia"),
+        ("hex", "hex"),
+        ("umh", "umh"),
+        ("star", "star"),
+        ("sea", "sea"),
+        ("full", "full"));
+
+    public static Secenek[] HevcCtu { get; } = L(
+        (null, "Hız ayarına göre"),
+        (16, "16"),
+        (32, "32"),
+        (64, "64"));
+
+    public static Secenek[] HevcBRef { get; } = L(
+        ("", "Hız ayarına göre"),
+        ("disabled", "Kapalı"),
+        ("middle", "Orta B-kare"),
+        ("each", "Her B-kare"));
+
+    public static Secenek[] HevcKatman { get; } = L(
+        ("main", "Main"),
+        ("high", "High"));
+
+    public static Secenek[] HevcSeviye { get; } = L(
+        ("auto", "Otomatik"),
+        ("3", "3"),
+        ("3.1", "3.1"),
+        ("4", "4"),
+        ("4.1", "4.1"),
+        ("5", "5"),
+        ("5.1", "5.1"),
+        ("5.2", "5.2"),
+        ("6", "6"),
+        ("6.1", "6.1"),
+        ("6.2", "6.2"));
 
     // ------------------------------------------------------------------ x264
     public static Secenek[] X264OnAyarlar { get; } = L(

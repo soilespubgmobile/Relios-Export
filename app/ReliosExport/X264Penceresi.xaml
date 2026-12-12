@@ -39,6 +39,10 @@
                             <TextBlock Text="CRF (0–51, düşük = kaliteli)" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Tag="" Text="{Binding Crf, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
                         </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=Crf}">
+                            <TextBlock Text="CRF üst sınırı (VBV)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding CrfTavani, Converter={StaticResource Sayi}}" ToolTip="Etkin VBV tamponu ve en yüksek bit hızıyla kullanılır. Hedef CRF değerinden büyük bir sayı gir. Zor sahnelerde kaliteyi korumak bit hızı sınırını aşabilir."/>
+                        </DockPanel>
                         <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Mod, Converter={StaticResource Gorunur}, ConverterParameter=SabitQp}">
                             <TextBlock Text="QP (0–69)" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Tag="" Text="{Binding Qp, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
@@ -161,6 +165,10 @@
                         <DockPanel Style="{StaticResource FormSatiri}">
                             <TextBlock Text="Dilim sayısı (slices)" Style="{StaticResource PencereEtiketi}"/>
                             <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Dilim, Converter={StaticResource Sayi}, UpdateSourceTrigger=LostFocus}"/>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource FormSatiri}">
+                            <TextBlock Text="En büyük dilim (bayt)" Style="{StaticResource PencereEtiketi}"/>
+                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding DilimBayt, Converter={StaticResource Sayi}}" ToolTip="Boş bırakılırsa dilim boyutu sınırlandırılmaz."/>
                         </DockPanel>
 
                         <TextBlock Text="BLOKLAŞMA GİDERİCİ" Style="{StaticResource AltBaslik}"/>
@@ -295,7 +303,7 @@
             </TabItem>
 
             <!-- ================= Gelişmiş ================= -->
-            <TabItem Header="Gelişmiş">
+            <TabItem x:Name="GelismisSekmesi" Header="Gelişmiş">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <StackPanel Margin="2,0,8,0">
                         <TextBlock Text="VBV (TAMPON)" Style="{StaticResource AltBaslik}" Margin="0,0,0,8"/>

@@ -18,7 +18,10 @@ Kullanım
   python -I tools/kombinasyon.py calistir --durumlar durumlar.json --smoke smoke/ReliosExport.Smoke.exe \
       --kaynak kaynaklar --ffmpeg smoke/ffmpeg --sonuc sonuc_1.json --parca 1/4 --paralel 2
   python -I tools/kombinasyon.py ozet --durumlar durumlar.json --sonuc 'sonuc_*.json' --alanlar alanlar.txt \
-      --secenekler app/ReliosExport/Arayuz/Secenekler.cs
+      --secenekler app/ReliosExport/Arayuz/Secenekler.cs --kodlayici kodlayici.json
+
+Ek kodlayıcı raporu: python -I tools/kodlayici_kapsami.py --smoke smoke/ReliosExport.Smoke.exe --sonuc kodlayici.json
+NVIDIA kartı olan bilgisayarda --gpu, her NVIDIA denemesinde gerçek dosya da üretir.
 """
 import argparse
 import concurrent.futures
@@ -637,7 +640,8 @@ class Araclar:
 
     def coz(self, dosya):
         """Dosyayı baştan sona çözer; FFmpeg'in yazdığı her hata satırı."""
-        r = subprocess.run([self.ffmpeg, '-hide_banner', '-nostdin', '-v', 'error', '-i', dosya, '-map', '0', '-f', 'null', '-'],
+        r = subprocess.run([self.ffmpeg, '-hide_banner', '-nostdin', '-v', 'error', '-i', dosya, '-map', '0',
+                            '-fps_mode:v', 'passthrough', '-enc_time_base:v', 'demux', '-f', 'null', '-'],
                            capture_output=True, text=True, encoding='utf-8', errors='replace')
         satirlar = [x for x in r.stderr.splitlines() if x.strip()]
         if r.returncode != 0:
@@ -914,7 +918,8 @@ def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
     src = kaynak_bilgi[k['ad']]
     v, s = ayar['Video'], ayar['Ses']
     kap = ayar['Video']['Kap']
-    uzanti = '.mov' if kap == 'Mov' or s['Kodlayici'] == 'Wav' else '.mp4'
+    secilen, harici = secilen_ses(s, k, src, kaynak_bilgi)
+    uzanti = '.mov' if kap == 'Mov' or (secilen is not None and s['Kodlayici'] == 'Wav') else '.mp4'
     if not dosya.lower().endswith(uzanti):
         farklar.append(f'uzantı {os.path.splitext(dosya)[1]} (beklenen {uzanti})')
     marka = bilgi.get('format', {}).get('tags', {}).get('major_brand', '')
@@ -1012,7 +1017,7 @@ def dogrula(d, rc, gunluk, ayar, k, kaynak_bilgi, ff, arg):
         farklar += x264_dogrula(sec, x, ayar['AnahtarKare'], o_fps or s_fps or 30, profil, gunluk)
 
     # ----------------------------------------------------------------------------------------- ses
-    farklar += ses_dogrula(d, gunluk, ayar, k, src, kaynak_bilgi, bilgi, dosya, ff, sure_v, os.path.join(arg.kaynak, k['dosya']))
+    farklar += ses_dogrula(gunluk, ayar, secilen, harici, src, bilgi, dosya, ff, sure_v, os.path.join(arg.kaynak, k['dosya']))
 
     # ----------------------------------------------------------------------------------------- çözme
     cozme = ff.coz(dosya)
@@ -1084,25 +1089,22 @@ def x264_dogrula(sec, x, kare, fps, profil, gunluk):
     return f
 
 
-def ses_dogrula(d, gunluk, ayar, k, src, kaynak_bilgi, bilgi, dosya, ff, sure_v, kaynak_yolu):
+def secilen_ses(s, k, src, kaynak_bilgi):
+    if s['Kaynak'] == 'Sessiz':
+        return None, False
+    if s['Kaynak'] == 'AyniAdliDosyaOncelikli' and k.get('harici'):
+        return akislar(kaynak_bilgi[k['ad'] + ':harici'], 'audio')[0], True
+    kaynak_ses = akislar(src, 'audio')
+    if not kaynak_ses:
+        return None, False
+    kayipsiz = ('flac', 'alac', 'wavpack', 'tta', 'truehd', 'mlp', 'ape', 's302m')
+    return next((a for a in kaynak_ses if a.get('codec_name', '').startswith('pcm_')
+                 or a.get('codec_name') in kayipsiz), kaynak_ses[0]), False
+
+
+def ses_dogrula(gunluk, ayar, secilen, harici, src, bilgi, dosya, ff, sure_v, kaynak_yolu):
     f = []
     s = ayar['Ses']
-    harici_var = bool(k.get('harici'))
-    kaynak_ses = akislar(src, 'audio')
-    sessiz = s['Kaynak'] == 'Sessiz'
-    harici = not sessiz and s['Kaynak'] == 'AyniAdliDosyaOncelikli' and harici_var
-    if harici:
-        hb = kaynak_bilgi[k['ad'] + ':harici']
-        secilen = akislar(hb, 'audio')[0]
-        secilen_bilgi = hb
-    elif not sessiz and kaynak_ses:
-        # program kayıpsız izi seçer (yoksa ilki)
-        secilen = next((a for a in kaynak_ses if a.get('codec_name', '').startswith('pcm_')
-                        or a.get('codec_name') in ('flac', 'alac', 'wavpack', 'tta', 'truehd', 'mlp', 'ape', 's302m')), kaynak_ses[0])
-        secilen_bilgi = src
-    else:
-        secilen = None
-        secilen_bilgi = None
     oa = akislar(bilgi, 'audio')
     if secilen is None:
         if oa:
@@ -1354,6 +1356,17 @@ def ozet(arg):
     for grup in (VIDEO, SES, NVENC, CAPRAZ, SABIT):
         for a in grup:
             tanimli.setdefault(a.yol, set()).update(a.degerler)
+    with open(arg.kodlayici, encoding='utf-8') as f:
+        ek = json.load(f)
+    for liste, yol in ek['listeler'].items():
+        liste_eslemesi.setdefault(liste, set()).add(yol)
+    etkin_deneme = {}
+    for d in ek['denemeler']:
+        if d['yol'].startswith('Video.'):
+            tanimli.setdefault(d['yol'], set()).add(d['deger'])
+            etkin_deneme.setdefault((d['yol'], d['deger']), set()).add(d['tur'])
+    for tur in ('kodlama', 'komut', 'beklenen ret'):
+        tablo.append(f"| Ek kodlayıcı · {tur} | {sum(d['tur'] == tur for d in ek['denemeler'])} | 0 |")
     kapsam_eksik = []
     for liste in secenekler:
         if liste not in liste_eslemesi:
@@ -1362,7 +1375,7 @@ def ozet(arg):
     atla = {'Surum', 'Video.Cozunurluk', 'Video.KareHiziModu', 'Video.KareHizi'}
     for alan in alanlar:
         yol = alan['yol']
-        if yol in atla:
+        if yol in atla or yol in ek['uyum']:
             continue
         if yol not in tanimli:
             kapsam_eksik.append(f'{yol}: deneme listesinde yok (yeni ayar mı?)')
@@ -1400,7 +1413,12 @@ def ozet(arg):
             # sayı biçimleri: "1" ile "1.0" aynı
             esit = [g for g in gorulen if g[0] == yol and (g[1] == deger or sayi_esit(g[1], deger))]
             turler = set().union(*(gorulen[g] for g in esit)) if esit else set()
-            if (yol.startswith('Video.Nvenc.') or anahtar == ('Video.Kodlayici', 'Nvenc')) and 'komut' in turler:
+            if anahtar in etkin_deneme:
+                turler = etkin_deneme[anahtar]
+            if anahtar == ('Video.HevcNvenc.Mod', 'IkiGecis') and 'beklenen ret' in turler:
+                continue  # Yazılımsal iki geçişi eski bir ayar dosyası NVIDIA için isterse reddedilir.
+            nvidia = yol.startswith(('Video.Nvenc.', 'Video.HevcNvenc.')) or (yol == 'Video.Kodlayici' and deger in ('Nvenc', 'HevcNvenc'))
+            if nvidia and 'komut' in turler:
                 continue
             if 'kodlama' not in turler:
                 kapsam_eksik.append(f'{yol}={deger}: hiçbir başarılı gerçek kodlamada denenmedi')
@@ -1419,7 +1437,7 @@ def ozet(arg):
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
             f.write('\n'.join(satirlar[:400]) + '\n')
-    toplam = len(sonuclar)
+    toplam = len(sonuclar) + len(ek['denemeler'])
     print(f'\n{toplam} deneme, {len(sorunlu)} sorunlu, {len(eksik_deneme)} çalışmadı, kapsamda {len(kapsam_eksik)} eksik')
     return 1 if sorunlu or eksik_deneme or kapsam_eksik else 0
 
@@ -1453,6 +1471,7 @@ def main():
     o.add_argument('--sonuc', required=True)
     o.add_argument('--alanlar', required=True)
     o.add_argument('--secenekler', required=True)
+    o.add_argument('--kodlayici', required=True)
     a = p.parse_args()
     if a.komut == 'uret':
         uret(a)

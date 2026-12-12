@@ -352,8 +352,13 @@ def main():
             src, out = src[:gh, :gw], out[:gh, :gw]
             if hdr:
                 bek = R.sdr(src, aktarim, tepe_prog, pr)
+            elif primer in ("bt2020", "smpte432"):
+                kod = np.clip(src, 0, 1)
+                linear = np.where(kod < .081, kod / 4.5, ((kod + .099) / 1.099) ** (1/.45))
+                hedef = np.clip(linear @ R.matris(primer).T, 0, 1)
+                bek = np.where(hedef < .018, hedef * 4.5, 1.099 * hedef ** .45 - .099)
             else:
-                bek = src  # SDR: ayni R'G'B' (yalnizca matris BT.709'a)
+                bek = src
             d = R.de2000(R.lab(np.clip(bek, 0, 1)), R.lab(np.clip(out, 0, 1)))
             ort.append(de_ozet(d))
             if tur == "a" and hdr and don == 0:

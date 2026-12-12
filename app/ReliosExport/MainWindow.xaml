@@ -18,6 +18,25 @@
         PreviewKeyDown="OnPreviewKeyDown"
         Closing="OnClosing">
 
+    <Window.Resources>
+        <DataTemplate x:Key="UcNokta">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Ellipse Width="3" Height="3" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                <Ellipse Width="3" Height="3" Margin="2,0" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                <Ellipse Width="3" Height="3" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="KisiselSekmeIcerigi">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" MaxWidth="185" VerticalAlignment="Center" ToolTip="{Binding}"/>
+                <Button Style="{StaticResource IconButton}" Height="24" Width="26" Margin="4,0,0,0"
+                        Content="⋯" ContentTemplate="{StaticResource UcNokta}" Click="OnProfilMenusu"
+                        Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                        ToolTip="Profil seçenekleri" AutomationProperties.Name="{Binding StringFormat='{}{0} profil seçenekleri'}"/>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
     <Window.TaskbarItemInfo>
         <TaskbarItemInfo x:Name="Taskbar"/>
     </Window.TaskbarItemInfo>
@@ -29,15 +48,33 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <Popup x:Name="ProfilMenusu" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" VerticalOffset="6"
+               PopupAnimation="Fade" Opened="OnProfilMenusuAcildi">
+            <Border x:Name="ProfilMenuIcerigi" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderActive}"
+                    BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="136"
+                    KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnProfilMenuTus">
+                <StackPanel>
+                    <Button x:Name="BtnProfilAdiniDegistir" Content="Adını değiştir…" Style="{StaticResource MenuDugmesi}" Click="OnProfilAdiniDegistir"/>
+                    <Button Content="Profili dosyaya kaydet…" Style="{StaticResource MenuDugmesi}" Click="OnProfiliKaydet"/>
+                    <Button x:Name="BtnProfiliSil" Content="Profili sil…" Style="{StaticResource MenuTehlikeDugmesi}" Click="OnProfiliSil"/>
+                </StackPanel>
+            </Border>
+        </Popup>
+
         <!-- ===== Üst çubuk: platform + kısa özet (video, kodlayıcı, ses, dosya) ===== -->
         <Border Grid.Row="0" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="16,10">
             <DockPanel LastChildFill="True">
-                <Border DockPanel.Dock="Left" VerticalAlignment="Center" Background="{StaticResource BgInput}" BorderBrush="{StaticResource BorderDefault}" BorderThickness="1" CornerRadius="8" Padding="2">
-                    <StackPanel Orientation="Horizontal">
+                <Border x:Name="ProfilSecimAlani" DockPanel.Dock="Left" VerticalAlignment="Center" Background="{StaticResource BgInput}" BorderBrush="{StaticResource BorderDefault}" BorderThickness="1" CornerRadius="8" Padding="2">
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Content="＋ Profil ekle" Style="{StaticResource GhostButton}" Click="OnProfilEkle" Margin="4,0,0,0"/>
+                      <ScrollViewer x:Name="ProfilKaydir" MaxWidth="420" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Auto">
+                       <StackPanel x:Name="ProfilSekmeleri" Orientation="Horizontal">
                         <RadioButton x:Name="RbTikTok" Content="TikTok" GroupName="Platform" Style="{StaticResource PillTab}" IsChecked="True" Checked="OnProfileChanged"/>
                         <RadioButton x:Name="RbInstagram" Content="Instagram" GroupName="Platform" Style="{StaticResource PillTab}" Margin="2,0,0,0" Checked="OnProfileChanged"/>
                         <RadioButton x:Name="RbYouTube" Content="YouTube" GroupName="Platform" Style="{StaticResource PillTab}" Margin="2,0,0,0" Checked="OnProfileChanged"/>
                     </StackPanel>
+                      </ScrollViewer>
+                    </DockPanel>
                 </Border>
 
                 <ItemsControl x:Name="ProfileTags" Focusable="False" Margin="18,0,0,0" VerticalAlignment="Center">
@@ -100,6 +137,7 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
@@ -109,6 +147,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
@@ -127,11 +166,35 @@
                                 </Button>
                                 <Button x:Name="BtnClear" Grid.Column="4" Content="Temizle" Style="{StaticResource GhostButton}" Height="28" Margin="4,0,0,0" Click="OnClear"
                                         ToolTip="Listeyi temizle"/>
+                                <Button x:Name="KuyrukMenuDugmesi" Grid.Column="5" Style="{StaticResource SecondaryButton}" Width="30" Height="28" Margin="4,0,0,0" Padding="0"
+                                        ToolTip="Liste seçenekleri" AutomationProperties.Name="Liste seçenekleri" Click="OnKuyrukMenusu"
+                                        Content="⋯" ContentTemplate="{StaticResource UcNokta}"/>
+                                <Popup x:Name="KuyrukMenusu" PlacementTarget="{Binding ElementName=KuyrukMenuDugmesi}" Placement="Bottom" StaysOpen="False"
+                                       AllowsTransparency="True" VerticalOffset="6" PopupAnimation="Fade" Opened="OnKuyrukMenusuAcildi">
+                                    <Border x:Name="KuyrukMenuIcerigi" CornerRadius="8" Padding="12,8" Background="{StaticResource BgCard}"
+                                            BorderBrush="{StaticResource BorderActive}" BorderThickness="1" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="OnKuyrukTus">
+                                        <CheckBox x:Name="KuyrukHatirlaSecenegi" Content="Yarım kalan listeyi hatırla" VerticalContentAlignment="Center"
+                                                  MinHeight="22" Click="OnKuyrukHatirla"/>
+                                    </Border>
+                                </Popup>
                             </Grid>
                         </Border>
 
+                        <Border x:Name="KuyrukBildirimi" Grid.Row="1" Visibility="Collapsed" Background="{StaticResource BgCard}"
+                                BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="14,8,12,8">
+                            <DockPanel LastChildFill="True">
+                                <Button x:Name="KuyrukSil" DockPanel.Dock="Right" Content="Listeyi sil" Style="{StaticResource GhostButton}" Click="OnKaydiSil"
+                                        Height="26" Padding="8,0" Margin="4,0,0,0" ToolTip="Yalnız kaydedilmiş listeyi sil"/>
+                                <Button x:Name="KuyrukGeriYukle" DockPanel.Dock="Right" Content="Geri yükle" Style="{StaticResource PrimaryButton}" Click="OnKuyruguYukle"
+                                        Height="26" Padding="10,0"/>
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE81C;" Style="{StaticResource Glif}" FontSize="14"
+                                           Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="KuyrukMesaji" Foreground="{StaticResource TextPrimary}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0"/>
+                            </DockPanel>
+                        </Border>
+
                         <!-- Boşken: sürükle-bırak alanı -->
-                        <Grid x:Name="DropZone" Grid.Row="1" Margin="12">
+                        <Grid x:Name="DropZone" Grid.Row="2" Margin="12">
                             <Rectangle RadiusX="8" RadiusY="8" StrokeThickness="1.5" StrokeDashArray="5 4" SnapsToDevicePixels="True">
                                 <Rectangle.Style>
                                     <Style TargetType="Rectangle">
@@ -168,7 +231,7 @@
                         </Grid>
 
                         <!-- Doluyken: video satırları -->
-                        <ScrollViewer x:Name="ListScroller" Grid.Row="1" Visibility="Collapsed" Margin="0,0,0,7"
+                        <ScrollViewer x:Name="ListScroller" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,7"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                             <ItemsControl x:Name="FileList" AlternationCount="2" Focusable="False">
                                 <ItemsControl.ItemTemplate>
@@ -189,7 +252,7 @@
                                                 <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,12,0"/>
 
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                                    <TextBlock Text="{Binding ListeAdi}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
                                                     <TextBlock x:Name="StatusLine" Text="{Binding Status}" FontSize="12" Foreground="{StaticResource TextSecondary}"
                                                                TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Detail}"
                                                                ToolTipService.ShowDuration="60000"/>
@@ -199,6 +262,7 @@
                                                            Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="12,0,6,0" Visibility="Collapsed"/>
 
                                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="⋯" FontSize="18" Style="{StaticResource IconButton}" IsEnabled="{Binding IsBusy, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Degil}}" ToolTip="Dosya işlemleri" AutomationProperties.Name="Dosya işlemleri" Click="OnDosyaMenusu"/>
                                                     <Button x:Name="BtnShow" Style="{StaticResource IconButton}" Visibility="Collapsed" ToolTip="Klasörde göster" Click="OnShowItem">
                                                         <Path Data="M1.5,4 Q1.5,2.5 3,2.5 L5.6,2.5 L7.1,4 L11,4 Q12.5,4 12.5,5.5 L12.5,10 Q12.5,11.5 11,11.5 L3,11.5 Q1.5,11.5 1.5,10 Z"
                                                               Width="14" Height="14" StrokeThickness="1.3" StrokeLineJoin="Round"
@@ -251,6 +315,10 @@
 
                 <!-- Kayıt yeri -->
                 <Grid Grid.Row="2" Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -261,6 +329,18 @@
                     <TextBox x:Name="OutputFolderBox" Grid.Column="1" Style="{StaticResource PathBox}"/>
                     <Button x:Name="BtnFolder" Grid.Column="2" Content="Değiştir" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OnChooseFolder"/>
                     <Button Grid.Column="3" Content="Aç" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Click="OnOpenFolder" ToolTip="Kayıt klasörünü aç"/>
+                    <Border x:Name="KlasorUyarisi" Grid.Row="1" Grid.ColumnSpan="4" Visibility="Collapsed"
+                            Background="{StaticResource WarningBg}" BorderBrush="{StaticResource WarningLine}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Kayıt klasörüne yazılamıyor." Foreground="{StaticResource Warning}" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="BekleyenVideo" TextTrimming="CharacterEllipsis" Margin="0,2,0,6"/>
+                            <WrapPanel>
+                                <Button Content="Klasör seç…" Style="{StaticResource SecondaryButton}" Click="OnChooseFolder" Margin="0,0,8,0"/>
+                                <Button x:Name="KlasoruTekrarDene" Content="Yeniden dene" Style="{StaticResource SecondaryButton}" Click="OnKlasoruTekrarDene"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Grid>
 
@@ -327,6 +407,12 @@
                                                 </StackPanel>
                                             </Button>
                                             <Border Height="1" Background="{StaticResource BorderSubtle}" Margin="6,6,6,6"/>
+                                            <Button x:Name="BtnFabrikaYap" Style="{StaticResource MenuDugmesi}" Margin="0,2,0,2" Click="OnFabrikaYap">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xE74E;" Style="{StaticResource Glif}"/>
+                                                    <TextBlock Text="Şu anki ayarları fabrika ayarı yap" Margin="8,0,0,0"/>
+                                                </StackPanel>
+                                            </Button>
                                             <Button x:Name="BtnFabrikayaDon" Style="{StaticResource MenuTehlikeDugmesi}" Click="OnFabrikayaDon" ToolTipService.ShowOnDisabled="True">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE777;" Style="{StaticResource Glif}" FontSize="12"/>
@@ -385,7 +471,7 @@
                                                   SelectedValue="{Binding Video.KareHiziSecimi}"/>
                                     </DockPanel>
                                     <TextBlock Style="{StaticResource Ipucu}" Margin="0,0,0,8"
-                                               Text="Seçilen değere sabit kare hızıyla çevrilir; değişken kare hızlı kaynaklar (telefon kayıtları) da sabitlenir."/>
+                                               Text="Kaynakla aynı seçildiğinde karelerin gösterim zamanları korunur. Sayısal bir hız seçildiğinde çıktı o sabit kare hızına çevrilir."/>
                                 </StackPanel>
                             </Expander>
 
@@ -393,9 +479,36 @@
                                 <StackPanel>
                                     <DockPanel Style="{StaticResource FormSatiri}">
                                         <TextBlock Text="Kodlayıcı" Width="130" Style="{StaticResource AlanEtiketi}"/>
-                                        <ComboBox ItemsSource="{x:Static a:Secenekler.VideoKodlayicilar}" DisplayMemberPath="Ad" SelectedValuePath="Deger"
+                                        <ComboBox x:Name="VideoKodlayiciSecimi" ItemsSource="{x:Static a:Secenekler.VideoKodlayicilar}" DisplayMemberPath="Ad" SelectedValuePath="Deger"
                                                   SelectedValue="{Binding Video.Kodlayici}"/>
                                     </DockPanel>
+
+                                    <StackPanel Visibility="{Binding Video.Hevc, Converter={StaticResource DogruysaGorunur}}">
+                                        <DockPanel Style="{StaticResource FormSatiri}">
+                                            <TextBlock Text="Profil" Width="130" Style="{StaticResource AlanEtiketi}"/>
+                                            <CheckBox Content="10 bit (Main 10)" IsChecked="{Binding Video.EtkinHevc.OnBit}" ToolTip="Kapalıyken 8 bit (Main)"/>
+                                        </DockPanel>
+                                        <DockPanel Style="{StaticResource FormSatiri}" Visibility="{Binding Video.EtkinHevc.Mod, Converter={StaticResource Gorunur}, ConverterParameter=Kalite}">
+                                            <TextBlock Text="Kalite (0–51)" Width="130" Style="{StaticResource AlanEtiketi}"/>
+                                            <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Video.EtkinHevc.Kalite, Converter={StaticResource Sayi}}" ToolTip="Hedef boyut açıkken bit hızı dosya boyutuna göre hesaplanır."/>
+                                        </DockPanel>
+                                        <Button x:Name="BtnHevcAyrintili" Content="Tüm HEVC ayarları…" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0"
+                                                HorizontalAlignment="Left" Margin="130,2,0,10" Click="OnHevcAyrintili"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Görüntü doğrudan kopyalanır. Çözünürlük, kare hızı ve renk kaynaktan gelir." TextWrapping="Wrap"
+                                               Foreground="{StaticResource TextSecondary}" Visibility="{Binding Video.Kodlayici, Converter={StaticResource Gorunur}, ConverterParameter=Kopyala}"/>
+                                    <DockPanel Style="{StaticResource FormSatiri}">
+                                        <TextBlock Text="Hedef boyut (MB)" Width="130" Style="{StaticResource AlanEtiketi}"/>
+                                        <TextBox Style="{StaticResource SayiKutusu}" Text="{Binding Video.HedefMb, Converter={StaticResource Sayi}}" ToolTip="0 kapalı. Dosyanın ses dahil en büyük boyutu, 1 MB = 1.000.000 bayt."/>
+                                    </DockPanel>
+
+                                    <StackPanel x:Name="HedefUyumsuz" Margin="0,2,0,8" Visibility="Collapsed">
+                                        <TextBlock x:Name="HedefUyarisi" TextWrapping="Wrap" Foreground="{StaticResource Warning}"/>
+                                        <WrapPanel x:Name="HedefIslemleri" Margin="0,5,0,0">
+                                            <Button Content="Boyut sınırını kaldır" Style="{StaticResource SecondaryButton}" Click="OnHedefiKaldir" Margin="0,0,5,0"/>
+                                            <Button x:Name="HedefKodlayiciDugmesi" Style="{StaticResource SecondaryButton}" Click="OnHedefKodlayici"/>
+                                        </WrapPanel>
+                                    </StackPanel>
 
                                     <!-- x264 -->
                                     <StackPanel DataContext="{Binding Video.X264}"
@@ -485,7 +598,7 @@
                                         </DockPanel>
                                         <Button Content="Tüm NVENC ayarları…" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" HorizontalAlignment="Left"
                                                 Margin="130,2,0,6" Click="OnNvencAyrintili"/>
-                                        <TextBlock Style="{StaticResource Ipucu}" Margin="130,0,0,6" Visibility="{Binding Kayipsiz, Converter={StaticResource DogruysaGorunur}}"
+                                        <TextBlock x:Name="NvencKayipsizNotu" Style="{StaticResource Ipucu}" Margin="130,0,0,6" Visibility="{Binding Kayipsiz, Converter={StaticResource DogruysaGorunur}}"
                                                    Text="Kayıpsız: görüntü bit bit aynı kalır; kodlama modu, bit hızı ve uyarlamalı niceleme (AQ) kullanılmaz, dosya çok büyük olur. Profil her zaman High 4:4:4 Predictive olur."/>
                                         <TextBlock Style="{StaticResource Ipucu}" Margin="130,0,0,8" Text="NVIDIA ekran kartı ve güncel sürücü gerekir."/>
                                     </StackPanel>
@@ -672,6 +785,11 @@
 
         <!-- ===== Alt çubuk ===== -->
         <Border Grid.Row="2" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="16,10">
+            <DockPanel>
+            <StackPanel x:Name="KayitUyarisi" DockPanel.Dock="Top" Visibility="Collapsed" Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="Ayarlar diske kaydedilemedi. Değişiklikler bu oturumda geçerli." VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}"/>
+                <Button x:Name="BtnAyarlariTekrarKaydet" Content="Yeniden dene" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Height="28" Click="OnAyarlariTekrarKaydet"/>
+            </StackPanel>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -679,10 +797,17 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="VersionText" Text="Relios Export" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                <TextBlock x:Name="StatusText" Grid.Column="1" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"
+                <DockPanel Grid.Column="1" LastChildFill="True">
+                    <StackPanel x:Name="GeriAlBildirimi" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed" Margin="4,0,8,0">
+                        <TextBlock x:Name="TemizlemeMesaji" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}"/>
+                        <Button x:Name="BtnGeriAl" Content="Geri al" Style="{StaticResource GhostButton}" Height="28" Margin="4,0,0,0" Click="OnTemizlemeyiGeriAl"/>
+                    </StackPanel>
+                <TextBlock x:Name="StatusText" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"
                            Margin="16,0" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
                 <Button x:Name="BtnStart" Grid.Column="2" Content="Başlat" Style="{StaticResource PrimaryButton}" Height="34" MinWidth="132" Click="OnStartOrCancel"/>
             </Grid>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

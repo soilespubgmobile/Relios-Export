@@ -4,13 +4,13 @@ using ReliosExport.Core.Ayarlar;
 namespace ReliosExport.Core;
 
 /// <summary>Tahminin türü: bit hızı belli (CBR / ortalama) ya da yalnızca üst sınır belli (CRF + VBV gibi).</summary>
-public enum TahminTuru { Yaklasik, EnCok }
+public enum TahminTuru { Yaklasik, EnCok, Hedef }
 
 /// <summary>Çıktı dosyasının tahmini boyutu (bayt) ve türü.</summary>
 public sealed record BoyutTahmin(long Bayt, TahminTuru Tur)
 {
     /// <summary>"tahmini 245 MB" ya da "en çok 1,2 GB".</summary>
-    public string Metin => (Tur == TahminTuru.EnCok ? "en çok " : "tahmini ") + BoyutTahmini.Yaz(Bayt);
+    public string Metin => Tur == TahminTuru.Hedef ? $"Hedef ≤ {Bayt / 1_000_000} MB" : (Tur == TahminTuru.EnCok ? "en çok " : "tahmini ") + BoyutTahmini.Yaz(Bayt);
 }
 
 /// <summary>
@@ -23,13 +23,15 @@ public static class BoyutTahmini
 
     public static BoyutTahmin? Hesapla(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
     {
+        if (a.Video.HedefMb > 0) return new BoyutTahmin(a.Video.HedefMb * 1000000L, TahminTuru.Hedef);
+        if (a.Video.Kodlayici == VideoKodlayici.Kopyala) return null;
         if (m.DurationSeconds <= 0 || VideoBitHizi(a, m) is not { } video)
         {
             return null;
         }
 
         var sesKbps = SesBitHizi(a.Ses, ses);
-        var kbit = (video.Kbps + sesKbps) * m.DurationSeconds;
+        var kbit = video.Kbps * VideoSuresi(m) + sesKbps * SesSuresi(a, m, ses);
         if (video.Tur == TahminTuru.EnCok && TamponPayi(a, m) is { } pay)
         {
             // Üst sınırda kodlayıcının tamponu da sayılır: video başında tampondaki bitleri harcayabilir, kısa
@@ -38,6 +40,34 @@ public static class BoyutTahmini
         }
 
         return new BoyutTahmin((long)Math.Round(kbit * 1000.0 / 8), video.Tur);
+    }
+
+    /// <summary>
+    /// Çıktının kesin alt sınırı (bayt; ön kontrol boş alan bundan azsa dışa aktarmayı başlatmaz): yalnızca boyutu ayardan
+    /// kesin bilinen parça, %5 payla: WAV ses (örnek hızı × bit × kanal × süre). Görüntü hiçbir kodlayıcıda sayılmaz: CRF,
+    /// ortalama / değişken bit hızı, hedef boyut, NVENC, HEVC ve kopyada boyut görüntüye bağlı; x264'ün sabit bit hızı
+    /// (CBR) da kesin değil (0.23.9, Codex'in FFmpeg 9.0.3 ölçümü: 2000 kb/s, tampon 4000 kbit, ek parametresiz 1 sn'lik
+    /// kodlama 202 008 bayt, 0.23.8'in "alt sınırı" 237 500; ek parametrelerde filler=0 ile vbv-maxrate birlikte 12 sn'de
+    /// 18 129 bayt). Görüntüde ve AAC'de yetersiz alan yalnızca uyarıdır (<see cref="Hesapla"/>): yanlışlıkla reddedilmesin.
+    /// </summary>
+    public static long EnAz(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
+    {
+        if (a.Ses.Kodlayici != SesKodlayici.Wav || ses.Tur == SesSecimTuru.Yok)
+        {
+            return 0;
+        }
+
+        return (long)Math.Max(0, SesBitHizi(a.Ses, ses) * SesSuresi(a, m, ses) * 1000 / 8 * 0.95);
+    }
+
+    internal static double VideoSuresi(MediaInfo m) => m.VideoSuresi > 0 ? m.VideoSuresi : m.DurationSeconds;
+
+    internal static double SesSuresi(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
+    {
+        if (ses.Tur == SesSecimTuru.Yok) return 0;
+        if (ses.Tur == SesSecimTuru.Video && a.Ses.Gecikme == 0 &&
+            m.SesAkislari.ElementAtOrDefault(ses.Iz) is { Sure: > 0 } iz) return iz.Sure;
+        return ArgsBuilder.SesSuresi(m, ses);
     }
 
     /// <summary>
@@ -64,6 +94,11 @@ public static class BoyutTahmini
     public static (double Kbps, TahminTuru Tur)? VideoBitHizi(ProfilAyarlari a, MediaInfo? m = null)
     {
         var v = a.Video;
+        if (v.Hevc)
+        {
+            return v.EtkinHevc.Mod is HevcModu.BitHizi or HevcModu.IkiGecis or HevcModu.Cbr
+                ? (v.EtkinHevc.BitHizi, TahminTuru.Yaklasik) : null;
+        }
         if (v.Kodlayici == VideoKodlayici.Nvenc)
         {
             var n = v.Nvenc;
@@ -166,12 +201,12 @@ public static class BoyutTahmini
             : FdkUyumu.VbrBitHizi(mod, duzen) / 1000.0;
     }
 
-    /// <summary>Windows Gezgini gibi (1 MB = 1024 × 1024 bayt): "245 MB", "1,2 GB", "850 KB".</summary>
+    /// <summary>Ondalık birimler (1 MB = 1.000.000 bayt): "245 MB", "1,2 GB", "850 KB".</summary>
     public static string Yaz(long bayt)
     {
-        const double Kb = 1024, Mb = Kb * 1024, Gb = Mb * 1024;
+        const double Kb = 1000, Mb = Kb * 1000, Gb = Mb * 1000;
         return bayt >= Gb ? (bayt / Gb).ToString("0.0", Tr) + " GB"
             : bayt >= Mb ? (bayt / Mb).ToString(bayt >= 100 * Mb ? "0" : "0.0", Tr) + " MB"
-            : Math.Max(1, Math.Round(bayt / Kb)).ToString("0", Tr) + " KB";
+            : bayt >= Kb ? (bayt / Kb).ToString("0", Tr) + " KB" : bayt.ToString(Tr) + " bayt";
     }
 }

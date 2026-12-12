@@ -1,0 +1,30 @@
+<Window x:Class="ReliosExport.SahnePenceresi" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Sahne karşılaştırması" Width="820" Height="590" MinWidth="600" MinHeight="480"
+ WindowStartupLocation="CenterOwner" Background="{StaticResource BgBase}" Foreground="{StaticResource TextPrimary}" FontFamily="{StaticResource UiFont}">
+ <Grid Margin="20">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Grid.Row="0" Margin="0,0,0,12">
+   <TextBlock Text="Sahne başlangıcı" VerticalAlignment="Center" Margin="0,0,10,0"/>
+   <TextBox x:Name="Basla" Width="108" Text="0" Style="{StaticResource InputBox}" HorizontalAlignment="Left"
+            ToolTip="Saniye, dk:sn veya sa:dk:sn. Örnek: 42, 02:15, 01:12:35,500" AutomationProperties.Name="Sahne başlangıcı"/>
+   <TextBlock Text="sn / dk:sn / sa:dk:sn" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource TextSecondary}"/>
+   <TextBlock x:Name="Sure" VerticalAlignment="Center" Margin="12,0"/>
+  </DockPanel>
+  <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,12">
+    <StackPanel Margin="0,0,6,0"><TextBlock Text="A · Sol" Margin="0,0,0,4"/><ComboBox x:Name="Sol" DisplayMemberPath="Ad" SelectedValuePath="Deger"/>
+      <Button x:Name="SolAyar" Content="A ayarları…" Click="OnTarafAyari" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,6,0,0"/></StackPanel>
+    <StackPanel Margin="6,0,0,0"><TextBlock Text="B · Sağ" Margin="0,0,0,4"/><ComboBox x:Name="Sag" DisplayMemberPath="Ad" SelectedValuePath="Deger"/>
+      <Button x:Name="SagAyar" Content="B ayarları…" Click="OnTarafAyari" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,6,0,0"/></StackPanel>
+  </UniformGrid>
+  <Border Grid.Row="2" Background="Black" CornerRadius="5"><MediaElement x:Name="Oynatici" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" MediaEnded="Bitti" MediaFailed="MedyaHatasi"/></Border>
+  <TextBlock Grid.Row="3" x:Name="Bilgi" TextWrapping="Wrap" Margin="0,10" Text="Görüntü karşılaştırması aynı sahnenin en çok 10 saniyesini kullanır. Ses kapalıdır."/>
+  <WrapPanel Grid.Row="4">
+    <Button x:Name="Hazirla" Style="{StaticResource PrimaryButton}" Click="OnHazirla" Content="Karşılaştır" Margin="0,0,8,4"/>
+    <Button x:Name="Oynat" Style="{StaticResource SecondaryButton}" Click="OnOynat" IsEnabled="False" Content="Yeniden oynat" Margin="0,0,8,4"/>
+    <Button x:Name="KareIncele" Style="{StaticResource SecondaryButton}" Click="OnKareIncele" IsEnabled="False" Content="Kareyi %100 incele" Margin="0,0,8,4"/>
+    <Button x:Name="SecA" Style="{StaticResource SecondaryButton}" Click="OnSecA" IsEnabled="False" Content="A’yı kullan" Margin="0,0,8,4"/>
+    <Button x:Name="SecB" Style="{StaticResource SecondaryButton}" Click="OnSecB" IsEnabled="False" Content="B’yi kullan" Margin="0,0,8,4"/>
+    <Button Style="{StaticResource GhostButton}" Click="OnKapat" Content="Kapat"/>
+  </WrapPanel>
+ </Grid>
+</Window>
