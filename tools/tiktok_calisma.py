@@ -20,6 +20,7 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
+import math
 import json
 import os
 import re
@@ -131,6 +132,61 @@ def renk_donusumu_yok(log: str) -> None:
 ETIKET = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,"
 
 
+def kuyruk_olculeri(v: list[float], pencere: int) -> dict:
+    """Kare dizisinin kuyruğu: P5 (480 karede en düşükten 24. kare; eski vmaf_p5 tanımı), en düşük %5'in ortalaması ve
+    en kötü kayan pencerenin (pencere = 1 sn'lik kare sayısı) ortalaması. Kareler sunum sırasında (setpts=N)."""
+    s = sorted(v)
+    n5 = max(1, math.ceil(len(s) * 0.05))
+    w = max(1, min(pencere, len(v)))
+    t = sum(v[:w])
+    en = t
+    for i in range(w, len(v)):
+        t += v[i] - v[i - w]
+        en = min(en, t)
+    return {"p5": round(s[max(0, int(len(s) * 0.05) - 1)], 3), "alt5": round(sum(s[:n5]) / n5, 3),
+            "pencere": round(en / w, 3)}
+
+
+def vbv_degerleri(args: list[str]) -> tuple[float, float] | None:
+    """Kodlama komutundan en yüksek bit hızı ve tampon (kb/s, kb): x265 -maxrate / -bufsize, x264 vbv-maxrate / -bufsize."""
+    if "-maxrate" in args and "-bufsize" in args:
+        return (float(args[args.index("-maxrate") + 1].rstrip("k")), float(args[args.index("-bufsize") + 1].rstrip("k")))
+    if "-x264-params" in args:
+        p = args[args.index("-x264-params") + 1]
+        m, b = re.search(r"vbv-maxrate=(\d+)", p), re.search(r"vbv-bufsize=(\d+)", p)
+        if m and b:
+            return float(m.group(1)), float(b.group(1))
+    return None
+
+
+def vbv_benzetimi(yol: Path, maxrate: float, tampon: float, fps: float, baslangic: float = 0.9) -> dict:
+    """Kod çözme sırasında tampon benzetimi (doluluk başta tampon × 0,9; her kare sonrası maxrate / fps dolar, tampon
+    üstü kesilir; kare bitleri çıkınca doluluk < 0 ise taşma) ve sunum zamanına göre en yüksek 1 sn'lik bit toplamı."""
+    j = json.loads(komut([FP, "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=size,pts_time",
+                          "-of", "json", str(yol)]).stdout)
+    paketler = j.get("packets", [])
+    tb_bit, ek = tampon * 1000, maxrate * 1000 / fps
+    dolu = baslangic * tb_bit
+    en_az, tasma = dolu, 0
+    for pk in paketler:
+        dolu -= int(pk["size"]) * 8
+        if dolu < 0:
+            tasma += 1
+        en_az = min(en_az, dolu)
+        dolu = min(tb_bit, dolu + ek)
+    zs = sorted((float(pk["pts_time"]), int(pk["size"]) * 8) for pk in paketler
+                if pk.get("pts_time") not in (None, "N/A"))
+    bas, top, tepe = 0, 0, 0
+    for z, b in zs:
+        top += b
+        while zs[bas][0] <= z - 1.0 + 1e-9:
+            top -= zs[bas][1]
+            bas += 1
+        tepe = max(tepe, top)
+    return {"tasma": tasma, "en_az_kbit": round(en_az / 1000, 1), "tepe_1sn_kbit": round(tepe / 1000, 1),
+            "maxrate": maxrate, "tampon": tampon}
+
+
 def olc_vmaf(bozuk: Path, kaynak: Path, kaynak_fps: float, hedef_fps: float | None, olcek: tuple[int, int] | None,
              ad: str, gecici: Path, cambi: bool) -> dict:
     """Bozuk akışı kaynağa göre ölçer. Kare sırası zaman damgasından bağımsız (setpts=N)."""
@@ -164,9 +220,11 @@ def olc_vmaf(bozuk: Path, kaynak: Path, kaynak_fps: float, hedef_fps: float | No
             if v:
                 sonuc[yeni] = round(sum(v) / len(v), 4)
                 if anahtar == "vmaf":
-                    s = sorted(v)
-                    sonuc["vmaf_p5"] = round(s[max(0, int(len(s) * 0.05) - 1)], 3)
-                    sonuc["vmaf_min"] = round(s[0], 3)
+                    sonuc["vmaf_min"] = round(min(v), 3)
+                if anahtar in ("vmaf", "vmaf_neg", "psnr_y"):
+                    # 12 Aralık: eskiden yalnız standart VMAF'ın P5'i vardı (tablolarda yanlışlıkla "NEG p5" yazıldı)
+                    for k, deger in kuyruk_olculeri(v, round(hedef_fps or kaynak_fps)).items():
+                        sonuc[f"{yeni}_{k}"] = deger
         if cambi:
             log2 = gecici / f"{ad}.cambi.json"
             g2 = (d + r + f"[d][r]libvmaf=feature=name=cambi:n_subsample=5:n_threads={ISP}:"
@@ -368,10 +426,11 @@ def cmd_olc(a: argparse.Namespace) -> None:
                 yukleme = gecici / f"{v.replace('@', '_').replace(':', '_').replace('=', '-')}_{crf:g}.{'mp4' if x265 else 'mkv'}"
                 secenekler = x265_secenekleri(kaynak, v, crf, gecici) if x265 else None
                 t0 = time.time()
+                kod_args = secenekler if x265 else x264_komutu(kaynak, yukleme, v, crf, keyint)
                 if x265:
                     x265_kodla(kaynak, yukleme, secenekler)
                 else:
-                    komut(x264_komutu(kaynak, yukleme, v, crf, keyint))
+                    komut(kod_args)
                 kod_sure = time.time() - t0
                 if not surum_yazildi:
                     print(f"KODLAYICI|{kodlayici_surumu(yukleme)}", flush=True)
@@ -382,6 +441,9 @@ def cmd_olc(a: argparse.Namespace) -> None:
                      "kbps": round(bayt * 8 / sure / 1000, 1), "kod_sure": round(kod_sure, 1),
                      "kod_fps": round(kb["kare"] / kod_sure, 2)}
                 d["dogrudan"] = olc_vmaf(yukleme, kaynak, kb["fps"], None, None, "yukleme", gecici, cambi=True)
+                vbv = vbv_degerleri(kod_args)
+                if vbv:
+                    d["vbv"] = vbv_benzetimi(yukleme, vbv[0], vbv[1], kb["fps"])
                 d.update(olc_benzetimler(yukleme, kaynak, kb, "yukleme", gecici))
                 yaz("SONUC", d)
 
