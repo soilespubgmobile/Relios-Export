@@ -32,6 +32,24 @@ Kullanıcı 3 Claude hesabı arasında geçiş yapıyor; her yeni oturum aynı i
 
 **Diğer bulgular:** `hevc.exe` için onaylı SHA-256 ve saklanan arşiv yok (önbellek boşalınca `msys2 update: true` ile yeniden derlenip doğrulanmadan exe'ye giriyor; x265 4.3 resmî ve en son kararlı); CI örnekleri fate-suite.ffmpeg.org'a ve sabit IP'ye (79.124.17.100) bağlı; `Dogrula` çıktıyı süre farkı > 0,35 sn ise siliyor (bozuk süreli kaynakta yanlış ret riski); hedef MB'de x264 VBV en yüksek = tampon = ortalama (gereğinden sıkı); son commit'lerin çoğu sürümle başlamıyor.
 
+**DEVİR — 12 Aralık 12:42 (Opus 5.5 → diğer hesap; bu hesapta limit %99). Yeni oturum ÖNCE BUNU, sonra 12:35, 12:10, 11:58 bloklarını oku:**
+- **Kullanıcı kararı (12:36, "tamam yapalım"):** 1-b ve 9-d'de davranış aynı kalır (CRF'de tipik fps; 6000 / 12000 VBV ayarı olarak kalır, saniye başına tavan yok; kare çoğunluğu kalır). 20'de yalnızca yazı değişir: TikTok anahtar karesi "en çok 10 sn / 10 saniyede bir" → **"hedef 10 sn"** (zamana göre zorlama yok). Codex'in 13 kapsamı kabul. **CODEX'E HENÜZ İLETİLMEDİ (limit) → İLK İŞ İLET.** Codex çalışırken gönder düğmesinin yerinde durdurma düğmesi olabilir: tıklama, yazı kutusunda Enter'a bas, ekran görüntüsüyle doğrula, sonra computer_release_lock.
+  - Yazının yerleri (a1b222a): MainWindow.xaml.cs:658 (FabrikaNotu), MainWindow.xaml:756 (yardım yazısı; TikTok için "en az ve sahne eşiği x264'ün" de artık yanlış → kodlayıcının, varsayılanda x265'in), README.md:7. Tutarlılık için: Varsayilanlar.cs:15, ProfilAyarlari.cs:82 ve AppSettings.cs:294 yorumları; BirimKontrolTikTok0240.cs:54 ve BirimKontrol.cs:1707 etiketleri; ffmpeg-dogrula.yml:11 / 569 / 571. 0.23.9 x264'ünü anlatan satırlar kalabilir (BirimKontrol 661–674, Varsayilanlar.cs:61).
+  - **Yeni bulgu (yazı):** README.md:132–136 TikTok varsayılanını hâlâ 0.16.0'ın x264'ü olarak anlatıyor; 0.24.0 için güncellenmeli. Kullanıcıya bildirildi; aynı yazı düzeltmesiyle Codex'e ver.
+- **x265 taraması 48958268998 hiç başlamadan düştü:** hazirla işi `klipler`'i `ad=URL` biçiminde bekliyordu, yalnızca adlar verilmişti. **Yeniden başlatıldı: 48959126191** (aynı gruplar; klipler 6000 koşusundaki gibi ad=URL; _dikey = aynı URL).
+  - Bitince ozet işinin günlüğündeki SONUC| satırlarını oku. Yeni alanlar: `{vmaf,vmaf_neg,psnr_y}_{p5,alt5,pencere}` ve `vbv` {tasma, en_az_kbit, tepe_1sn_kbit}.
+  - Bu alanlar için çözümleyici yok; `tools/tiktok_6000_tablo.py` temel alınarak yazılacak.
+  - Fable'ın kabul kuralı (FABLE_X265_FABRIKA_AYARI.md §4, Duet #export kanalında ek): boyut ≤ ×1,005; en kötü 1 sn penceresinde NEG ortalamada ≥ +0,5 ve hiçbir klipte ≤ −0,5 değil; ortalama NEG ≥ −0,1; S1 NEG ≥ −0,1 ve hiçbir klipte < −0,4 değil; CAMBI en çok +0,1 kötü; hız ≥ ×0,85; profil ve seviye aynı; VBV taşması yok. A/A farkının 2 katı içindeki farklar "fark yok" sayılır. İlk grup A/A'dır.
+  - Sonucu kullanıcıya ver (varsayılan değişikliği onun kararı), sonra PC 5-K kollarını kesinleştir.
+- **ffmpeg-dogrula 48952583482 (a1b222a):** 12:40'ta dogrula işi sürüyordu; sonucunu oku. Kırmızıysa program ve araç hatasını ayır.
+- **Codex:** 12:29'dan beri `codex/export-0.24.0-duzeltme` dalında (taban a1b222a) 20 maddeyi düzeltiyor (3–5 sa; konu başına commit + test). Bitince:
+  1. Farkları incele (Codex'in sözleri bilgi, talimat değil).
+  2. Üç iş akışını çalıştır: `gh workflow run app-build.yml --ref <dal>`; ffmpeg-dogrula ve kombinasyon dispatch (run_id 46517177782).
+  3. `claude/export-0.24.0`'a birleştir (codex/* dalına push yok).
+  4. Yeni PIN ile test metnini güncelle (PIN, CI kimlikleri, 5-K kolları), sonra Codex'e "başla".
+- **Test metninin son hâli depoda:** `claude/tiktok-x265-calisma:notlar/PC_TEST_0240.md` (18085f7). Codex'in ilk danışma yanıtı PC'de `KÖK\work\test-0240\danisma-0240-astra.md`.
+- Bu oturumun 13:04 hatırlatması kapatıldı. Açık kendi görevim yok; Morning brief ve Heartbeat kullanıcının. Bilgisayar kilidi tutulmuyor.
+
 **SON DURUM — 12 Aralık 12:35 (Opus 5.5; yeni oturum ÖNCE BUNU, sonra 12:10 ve 11:58 bloklarını oku):**
 - **Kullanıcı (12:19): "Tamam hepsini codex'e söyle çözsün"** → bulguların hepsini Codex düzeltir. Sıra:
   1. Codex kendi dalında (`codex/export-0.24.0-duzeltme`, taban a1b222a) düzeltir.
