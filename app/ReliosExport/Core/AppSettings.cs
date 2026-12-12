@@ -164,8 +164,6 @@ public sealed partial class AppSettings
 
     private static string FilePath => Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json");
 
-    /// <summary>Okunamayan ayar dosyasının kopyası: program fabrika ayarlarıyla açılır, ilk kaydedişte dosyanın yerine
-    /// yenisini yazar; eski dosya bu adla durur (ör. sonraki bir sürümün yazdığı dosya, o sürüme dönülünce geri alınabilir).</summary>
     public static string OkunamayanDosya => Path.Combine(AppPaths.VeriKlasoru, "ayarlar.okunamayan.json");
 
     // ---------------------------------------------------------------- varsayılan
@@ -404,7 +402,7 @@ public sealed partial class AppSettings
     {
         try
         {
-            File.Copy(FilePath, OkunamayanDosya, overwrite: true);
+            OkunamayanYedegi.Sakla(FilePath, tasi: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

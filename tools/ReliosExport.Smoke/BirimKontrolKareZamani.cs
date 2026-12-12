@@ -331,8 +331,24 @@ internal static partial class BirimKontrol
                 try { sonuc = KuyrukKaydi.Oku(liste) is null ? "yok" : "okundu"; }
                 catch (System.Text.Json.JsonException) { sonuc = "reddedildi"; }
                 Kontrol("Görüntü ayarı boş (null) liste", "reddedildi", sonuc);
+                foreach (var tasi in new[] { true, false })
+                {
+                    var ad = tasi ? "kuyruk" : "ayarlar";
+                    var yol2 = Path.Combine(klasor, ad + ".json");
+                    var eski = Path.Combine(klasor, ad + ".okunamayan.json");
+                    File.WriteAllText(eski, "ilk");
+                    for (var n = 0; n < 7; n++)
+                    {
+                        File.WriteAllText(yol2, $"bozuk{n}");
+                        OkunamayanYedegi.Sakla(yol2, tasi);
+                        if (n == 1) Kontrol(ad + " iki ayrı yedek", "bozuk0 bozuk1",
+                            string.Join(" ", Directory.GetFiles(klasor, ad + ".okunamayan.*.json").Select(File.ReadAllText).Order()));
+                    }
+                    Kontrol(ad + " beş tarihli yedek ve eski dosya", $"5 ilk {!tasi}",
+                        $"{Directory.GetFiles(klasor, ad + ".okunamayan.*.json").Length} {File.ReadAllText(eski)} {File.Exists(yol2)}");
+                }
                 Kontrol("Okunamayan liste ayrı adla saklanır", "evet",
-                    KuyrukKaydi.OkunamayaniSakla(liste) && File.Exists(Path.Combine(klasor, "yarim-liste.okunamayan.json")) && !File.Exists(liste) ? "evet" : "hayır");
+                    KuyrukKaydi.OkunamayaniSakla(liste) && Directory.GetFiles(klasor, "yarim-liste.okunamayan.*.json").Length == 1 && !File.Exists(liste) ? "evet" : "hayır");
             }
             else
             {

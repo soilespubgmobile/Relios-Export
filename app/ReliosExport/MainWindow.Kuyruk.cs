@@ -59,7 +59,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException or NotSupportedException)
         {
-            // Okunamayan liste geri yüklenemez: kopyası saklanır (yarim-liste.okunamayan.json), yeni liste kaydı beklemez,
+            // Okunamayan liste geri yüklenemez: kopyası saklanır (tarihli yedek), yeni liste kaydı beklemez,
             // bildirim yalnızca bilgi verir (0.23.8'e kadar bildirim kapanana kadar liste kaydedilmiyordu).
             _bekleyenKuyruk = null;
             var saklandi = KuyrukKaydi.OkunamayaniSakla(_kuyrukYolu);

@@ -49,14 +49,14 @@ internal sealed record KuyrukKaydi(int Surum, string ProfilKimligi, string Profi
     }
 
     /// <summary>
-    /// Okunamayan listenin kopyası "yarim-liste.okunamayan.json" olarak saklanır (öncekinin yerine), liste kaldırılır:
+    /// Okunamayan listenin kopyası tarihli adla saklanır, liste kaldırılır:
     /// yeni liste kaydı beklemez. Taşınamazsa false (sonraki kayıt listenin yerine yazar).
     /// </summary>
     internal static bool OkunamayaniSakla(string yol)
     {
         try
         {
-            File.Move(yol, Path.ChangeExtension(yol, ".okunamayan.json"), overwrite: true);
+            OkunamayanYedegi.Sakla(yol, tasi: true);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
