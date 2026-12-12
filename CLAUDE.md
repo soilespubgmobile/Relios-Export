@@ -32,6 +32,34 @@ Kullanıcı 3 Claude hesabı arasında geçiş yapıyor; her yeni oturum aynı i
 
 **Diğer bulgular:** `hevc.exe` için onaylı SHA-256 ve saklanan arşiv yok (önbellek boşalınca `msys2 update: true` ile yeniden derlenip doğrulanmadan exe'ye giriyor; x265 4.3 resmî ve en son kararlı); CI örnekleri fate-suite.ffmpeg.org'a ve sabit IP'ye (79.124.17.100) bağlı; `Dogrula` çıktıyı süre farkı > 0,35 sn ise siliyor (bozuk süreli kaynakta yanlış ret riski); hedef MB'de x264 VBV en yüksek = tampon = ortalama (gereğinden sıkı); son commit'lerin çoğu sürümle başlamıyor.
 
+**SON DURUM — 12 Aralık 12:35 (Opus 5.5; yeni oturum ÖNCE BUNU, sonra 12:10 ve 11:58 bloklarını oku):**
+- **Kullanıcı (12:19): "Tamam hepsini codex'e söyle çözsün"** → bulguların hepsini Codex düzeltir. Sıra:
+  1. Codex kendi dalında (`codex/export-0.24.0-duzeltme`, taban a1b222a) düzeltir.
+  2. Claude inceler, üç iş akışını çalıştırır, `claude/export-0.24.0`'a birleştirir.
+  3. Yeni PIN'de Codex PC testini yapar.
+  - Düzeltme isteği: `claude/tiktok-x265-calisma:notlar/DUZELTME_0240.md` (2c73b9f). 20 madde: B1–B11 (Fable), H1–H6 (Claude), F0 / F2 / F6 (Codex), okunamayan yedeğin üzerine yazılması.
+  - Codex'e 12:25'te gönderildi; 12:29'da plan verdi: 3–5 sa, konu başına commit + hedefli test, video405 dahil.
+  - **Görüş maddeleri (davranış değiştirmeme önerisi; kullanıcıya 12:33'te soruldu, yanıt bekleniyor):**
+    - 1-b: CRF'de tipik fps; 6000 / 12000 VBV ayarı; her saniyeye 6000 tavanı ayrı karar.
+    - 9-d: şimdilik kare çoğunluğu; süre ağırlığı denemeyle karşılaştırılacak.
+    - 20: "10 sn hedef" yazısı daha doğru; zamana göre zorlama ayrı denenebilir.
+    - Önerim: davranış aynı kalsın, 20'de yalnız yazı "en çok 10 sn" → "hedef 10 sn".
+  - Codex'in 13 (açılışta kalıntı temizliği) önerisi: yalnız son kayıt yeri, geri yüklenen listenin çıktı klasörleri ve uygulamanın geçici alanında, sahipliği doğrulanabilen kalıntılar.
+- **Fable'ın x265 yanıtı (12:12; dosya `FABLE_X265_FABRIKA_AYARI.md`, kanalın yan panelinde):** şimdiki ayar kalsın.
+  - S1 benzetiminden sonra kayıpsız kaynak bile yalnız +0,81 NEG (tavan); x264 0.23.9 −1,30.
+  - x265 VBV'yi en çok 1 sn ileriye planlıyor, tamponu ≥ %50 dolu tutuyor (ratecontrol.cpp 2646 / 2693) → la60 = la250; 6 / 9 klip sınıra dayalı.
+  - Kare P5'i karar ölçüsü olmasın (A/A'da 2,0'a kadar oynuyor). Ölçüt: S1 ortalama NEG + dosyada en kötü 1 sn penceresi; A/A gürültü tabanı.
+  - PC kolları: x264 0.23.9 / la25 / la60 / psy-rd 1,5 / psy-rd 1,0 / CRF 25. aq-strength 0,8 yalnız tarama kazanç gösterirse.
+  - 1. tur BD-rate'i kendi hesabıyla −25 (slow / slower / veryslow aynı; benim −12 / −15 / −21'im yöntem farkı olabilir, doğrulanmadı).
+- **x265 taraması başladı: koşu 48958268998** (Fable'ın 45 işlik grubu, 9 klip, şimdiki ayarın üstünde):
+  - A/A, psy-rd 1,5 / 1,0 (CRF 24 / 25), min-vbv-fullness 35 / 20, pbratio 1,2, b-intra, rskip 0, qcomp 0,7, aq-strength 0,8 (CRF 24 / 25).
+  - Araç de36e4a: SONUC'ta `vmaf_neg_p5` / `_alt5` / `_pencere` (aynısı vmaf ve psnr_y için) ve `vbv` (tasma, en_az_kbit, tepe_1sn_kbit).
+  - Bitince Fable'ın kabul kuralıyla (§4) çözümle; PC kollarını kesinleştir.
+- **Test metni** `/home/claude/pc-test-0240/PC_TEST_0240.md`:
+  - eklenenler: §0 kural 9 (veri güvenliği), §5-F (Fable B1–B11 + 20 vaka), 5-K (Fable farkları + tarama).
+  - depodaki kopya 20f06e7 eski; PIN düzeltmelerden sonra değişecek.
+- **CI:** ffmpeg-dogrula 48952583482 yeniden koşuyor (12:28'de Tahmini boyut adımı).
+
 **SON DURUM — 12 Aralık 12:10 (Opus 5.5; yeni oturum ÖNCE BUNU, sonra hemen altındaki 11:58 bloğunu oku):**
 - **Kullanıcı (12:04): "pc'mdeki testleri codex yapıcak unutma ona yaptırıcaz"** → PC testini baştan sona Codex (GPT-6.3 Astra) yapar; Fable 5.2 yalnız danışman (önerileri metne eklenir).
 - **Codex'in x265 yanıtı (11:59; `KÖK\work\test-0240\danisma-0240-astra.md` "Ek G"; bu kapsayıcıda `/mnt/user-data/uploads/test-0240/danisma-0240-astra.md`, 37 437 B):** şimdiki TikTok fabrika ayarı kalsın. Rakamlarını 6000 turunun ham SONUC satırlarından yeniden hesapladım, birebir aynı (`/home/claude/dogrula6000/fark.py`). Aday − karşılaştırma, 9 klip (görüntü baytı / NEG ort. / standart P5 ort. / en kötü klip / S1 NEG / S1 P5 / en kötü klip):
