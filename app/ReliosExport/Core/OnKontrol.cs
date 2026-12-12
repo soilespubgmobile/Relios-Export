@@ -69,6 +69,13 @@ public sealed class OnKontrol
                     bilgi?.Invoke(mesaj); not?.Invoke(mesaj);
                 }
             }
+            else if (alan < BoyutTahmini.DusukAlanEsigi(a, m, ses))
+            {
+                var mesaj = $"Boş alan {BoyutTahmini.Yaz(alan)}. Çıktı boyutu bilinmiyor. " +
+                    (a.Video.Hevc ? "HEVC ara dosyası ve çıktı için " : "Çıktı için ") + "alan yetmeyebilir.";
+                bilgi?.Invoke(mesaj);
+                not?.Invoke("Uyarı: " + mesaj);
+            }
         }
 
         var v = deneme.Video;

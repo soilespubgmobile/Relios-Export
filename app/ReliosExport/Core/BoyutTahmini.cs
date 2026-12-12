@@ -60,6 +60,19 @@ public static class BoyutTahmini
         return (long)Math.Max(0, SesBitHizi(a.Ses, ses) * SesSuresi(a, m, ses) * 1000 / 8 * 0.95);
     }
 
+    // Boyut tahmini yoksa yalnız düşük alan uyarısı için bir eşik. Piksel/kare başına 0,1 bit
+    // (1080p60 için ~12,4 Mb/s) ve ses. Süre bilinmiyorsa en az 256 MiB çalışma alanını hatırlat.
+    // Bu sezgisel değer bekleyen satıra veya EnAz hesabına girmez.
+    internal static long DusukAlanEsigi(ProfilAyarlari a, MediaInfo m, SesSecimi ses)
+    {
+        var (w, h) = ArgsBuilder.CiktiBoyutu(a, m);
+        double fps = ArgsBuilder.CiktiKareHizi(a, m);
+        var video = (double)w * h * Math.Clamp(fps, 1, 240) * 0.1 / 8 * VideoSuresi(m);
+        var toplam = video * (a.Video.Hevc ? 2 : 1) + SesBitHizi(a.Ses, ses) * SesSuresi(a, m, ses) * 125d;
+        const long taban = 256L * 1024 * 1024;
+        return double.IsFinite(toplam) ? (long)Math.Clamp(toplam, taban, long.MaxValue / 2d) : taban;
+    }
+
     internal static double VideoSuresi(MediaInfo m) => m.VideoSuresi > 0 ? m.VideoSuresi : m.DurationSeconds;
 
     /// <summary>

@@ -240,6 +240,12 @@ internal static partial class BirimKontrol
 
         // Boş alan: HEVC'de görüntü ara dosyada da durur (TikTok varsayılanı 60 sn: 6000 kb/s × 60 = 45 000 000 bayt).
         var m = new MediaInfo(1080, 1920, 1, 1, 0, 60, true, 60, "bt709", "bt709", "tv");
+        var alanAyari = Varsayilanlar.TikTok();
+        alanAyari.Video.X265.MaksBitHizi = null;
+        var sessiz = new SesSecimi(SesSecimTuru.Yok);
+        var dortK = new MediaInfo(3840, 2160, 1, 1, 0, 60, true, 60, "bt709", "bt709", "tv");
+        Kontrol("Sınırsız 4K60 için ara dosya dahil yalnız alan uyarısı", "True 0 746496000",
+            $"{BoyutTahmini.Hesapla(alanAyari, dortK, sessiz) == null} {BoyutTahmini.EnAz(alanAyari, dortK, sessiz)} {BoyutTahmini.DusukAlanEsigi(alanAyari, dortK, sessiz)}");
         Kontrol("Görüntünün tahmini boyutu (TikTok x265, 60 sn)", "45000000",
             BoyutTahmini.GoruntuBayti(Varsayilanlar.TikTok(), m)?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "yok");
         var hedef = Varsayilanlar.TikTok();
