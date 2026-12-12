@@ -137,7 +137,7 @@ STANDART_HIZLAR = [(10, 1), (12, 1), (15, 1), (20, 1), (24000, 1001), (24, 1), (
 
 
 def kareleri_oku(ffprobe, yol):
-    p = subprocess.run([ffprobe, "-v", "error", "-select_streams", "V:0", "-show_entries",
+    p = subprocess.run([ffprobe, "-v", "error", "-threads", "auto", "-select_streams", "V:0", "-show_entries",
                         "frame=pts,duration:stream=time_base,duration_ts:format=format_name", "-of", "json", str(yol)],
                        capture_output=True, encoding="utf-8", errors="replace", timeout=600)
     return {} if p.returncode else json.loads(p.stdout)

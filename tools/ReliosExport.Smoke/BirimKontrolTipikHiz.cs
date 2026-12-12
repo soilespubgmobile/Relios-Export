@@ -12,6 +12,14 @@ internal static partial class BirimKontrol
         Console.WriteLine();
         Console.WriteLine("--- x265'e verilen kare hızı (0.24.0, KareIzgarasi.TipikKareHizi; beklenen: tools/kare_izgarasi.py --tipik)");
 
+        var kareKomutu = KareIzgarasi.KareArgumanlari("ornek.mp4").ToList();
+        int isParcacigi = kareKomutu.IndexOf("-threads");
+        Kontrol("VFR kare taramasında çözücü iş parçacıkları otomatik", "True",
+            (isParcacigi >= 0 && isParcacigi + 1 < kareKomutu.Count - 1 &&
+             kareKomutu[isParcacigi + 1] == "auto" && kareKomutu[^1] == "ornek.mp4").ToString());
+        Kontrol("Izgara paket taramasının komutu değişmez", "False",
+            KareIzgarasi.Argumanlar("ornek.mp4").Contains("-threads").ToString());
+
         const string Mp4 = "mov,mp4,m4a,3gp,3g2,mj2";
         List<(long? Pts, long? Dts, string Bayrak)> Liste(int n, Func<int, long> pts) =>
             Enumerable.Range(0, n).Select(k => P(pts(k))).ToList();

@@ -111,7 +111,7 @@ public static class KareIzgarasi
 
     internal static IReadOnlyList<string> KareArgumanlari(string yol) =>
     [
-        "-v", "error", "-select_streams", "V:0", "-show_entries",
+        "-v", "error", "-threads", "auto", "-select_streams", "V:0", "-show_entries",
         "frame=pts,duration:stream=time_base,duration_ts:format=format_name", "-of", "json", yol,
     ];
 
