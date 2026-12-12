@@ -45,6 +45,29 @@ public static class Tools
 
 public sealed class FfmpegRunner
 {
+    internal static ProcessStartInfo MotorKomutu(IReadOnlyList<string> args, string? motor, bool borudanOkur)
+    {
+        var psi = new ProcessStartInfo(motor ?? Tools.Ffmpeg)
+        {
+            RedirectStandardInput = borudanOkur,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        // Baştaki + yinelenen satırları birleştiren varsayılan bayrağı korur.
+        psi.ArgumentList.Add("-loglevel");
+        psi.ArgumentList.Add("+level+info");
+        foreach (var a in args)
+        {
+            psi.ArgumentList.Add(a);
+        }
+
+        return psi;
+    }
+
     /// <summary>
     /// ffmpeg'i çalıştırır. <paramref name="onProgress"/> 0..1 arası ilerleme bildirir: <paramref name="toplamKare"/>
     /// biliniyorsa kodlanan kare sayısından, değilse ffmpeg'in bildirdiği zamandan (geri gitmez). ffmpeg'in zamanı
@@ -61,24 +84,7 @@ public sealed class FfmpegRunner
         List<string>? tumCikti = null,
         double toplamKare = 0, string? motor = null, Stream? girdi = null)
     {
-        var psi = new ProcessStartInfo(motor ?? Tools.Ffmpeg)
-        {
-            RedirectStandardInput = girdi != null,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
-        // Yalnızca günlük satırlarının düzeyini görünür kıl. İlerleme pipe:1 üzerinden ayrı okunur.
-        psi.ArgumentList.Add("-loglevel");
-        psi.ArgumentList.Add("level+info");
-        foreach (var a in args)
-        {
-            psi.ArgumentList.Add(a);
-        }
-
+        var psi = MotorKomutu(args, motor, girdi != null);
         using var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
 
         // Hata günlüğü için ffmpeg'in çıktısı: ilk 200 satır (ayarlar, kodlayıcı açılışı) ve son 400 satır.

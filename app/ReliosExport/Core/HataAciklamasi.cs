@@ -106,7 +106,7 @@ public static class HataAciklamasi
             _ => "FFmpeg",
         };
 
-    // FFmpeg'in level+info işaretleri ve x264/x265'in kendi hata satırları.
+    // FFmpeg'in +level+info işaretleri ve x264/x265'in kendi hata satırları.
     internal static bool HataSatiri(string satir) =>
         satir.Contains("[error]", StringComparison.OrdinalIgnoreCase) ||
         satir.Contains("[fatal]", StringComparison.OrdinalIgnoreCase) ||

@@ -2410,6 +2410,12 @@ internal static partial class BirimKontrol
         Kontrol("Okuyucu çökmesinde dosyaya ilişkin öneri",
             "Video okuyucu (ffprobe) beklenmedik biçimde kapandı (kod 0xC000001D): video dosyası okunamadı; bozuk ya da desteklenmeyen bir dosya olabilir.",
             Ilk(MediaProbe.OkumaHatasi("", unchecked((int)0xC000001D)).Message));
+        foreach (var motor in new[] { "ffmpeg.exe", "hevc.exe" })
+        {
+            var komut = FfmpegRunner.MotorKomutu(["-i", "örnek.mp4"], motor, motor == "hevc.exe");
+            Kontrol(motor + " günlük düzeyini eklerken tekrarları birleştirir",
+                "-loglevel +level+info -i örnek.mp4", string.Join(" ", komut.ArgumentList));
+        }
         foreach (var isaret in new[] { "[error]", "[fatal]", "[panic]", "x265 [error]:", "Conversion failed!" })
             Kontrol("Motor hata satırı " + isaret, "True", HataAciklamasi.HataSatiri(isaret).ToString());
         Kontrol("Yalnız bilgi ve uyarı", "False", HataAciklamasi.HataSatiri("[info] 1 frame, [warning] ...").ToString());
