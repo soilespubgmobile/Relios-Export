@@ -27,8 +27,8 @@ mantıksız her şeyi denesin; 1 defa olacak, tekte bulabildiğimiz kadar hata b
    bak, günlüğün tamamını değil özetini oku. Tur sona ererken kalan süreyi ve sıradaki fazı yaz; kullanıcı ya da Claude "devam"
    deyince kaldığın yerden sür (tarifin 8. bölümündeki kurallar; danışmandaki a maddesi: PID + başlangıç zamanı + exe yoluyla eski işi tanı,
    canlı işi ikinci kez başlatma, eksik doğrulamayı yalnız doğrulama olarak sür, kanıtı eksik yarım kodlamayı yeni deneme dizininde baştan al).
-8. **Yerler:** çalışma LAB'ı `D:\Relios-LAB\0240-a1b222a-<benzersiz ek>` (kısa yol; `TEMP` / `TMP`, paket açma klasörü ve x265 ara dosyaları
-   da burada). Rapor, özetler ve küçük kanıtlar `KÖK\work\test-0240\pc-a1b222a-<tarih-saat>-astra\` (Claude buradan okur). D:'de 30 GiB boş alan
+8. **Yerler:** çalışma LAB'ı `D:\Relios-LAB\0240-9e8a123-<benzersiz ek>` (kısa yol; `TEMP` / `TMP`, paket açma klasörü ve x265 ara dosyaları
+   da burada). Rapor, özetler ve küçük kanıtlar `KÖK\work\test-0240\pc-9e8a123-<tarih-saat>-astra\` (Claude buradan okur). D:'de 30 GiB boş alan
    tamponunun altına inme; temizliği yalnız koşunun kendi envanterine göre yap.
 9. **Kullanıcı verisini koruma (Fable'ın notları §5.5):**
    - Teslim `ayarlar.json`'unda `kayit_yeri` = `C:\Users\relio\Downloads`: LAB kopyasında **ilk açılıştan önce** LAB'a çevir; bulandırılmış /
@@ -40,17 +40,19 @@ mantıksız her şeyi denesin; 1 defa olacak, tekte bulabildiğimiz kadar hata b
    - Test exe'si kullanıcının canlı kopyasıyla aynı yol ve sürümde olmasın (tek kopya denetimi açık olanı öne getirir); UI otomasyonu her tıklamadan
      önce pencerenin işlem numarasını doğrular.
    - Başta ve sonda SHA-256: `E:\Relios Export\ayarlar.json`, `KÖK\outputs\…\ayarlar.json`, varsa `%LOCALAPPDATA%\Relios Export\*`; fark = HATA (en yüksek önem).
-   - NVENC 273 / oturum sınırı ve güç / oturum denemelerinden önce kullanıcıya sor (OBS'te kayıt ya da yayın yapıyorsa bekle).
+   - NVENC 266 + 7 / oturum sınırı ve güç / oturum denemelerinden önce kullanıcıya sor (OBS'te kayıt ya da yayın yapıyorsa bekle).
    - `LongPathsEnabled`, güvenlik duvarı, bölge biçimi gibi değerleri **oku ve kaydet, değiştirme** (`LongPathsEnabled` değişirse F2 gizlenir).
 
 ## 1. Aday, kimlikler, beklenen değerler
 
 - `KÖK` = `C:\Users\relio\Documents\Codex\2026-12-09\i`
-- Depo `https://github.com/soilespubgmobile/Relios-Export`, dal `claude/export-0.24.0`, **PIN = `a1b222aa46e49b44543804d2f93ea82670318c02`**
-  (program `d4b07ef` ile aynı; a1b222a yalnızca CI aracı). Yalnızca bu commit sınanır; ürün sürümü `0.24.0+<PIN>`.
-- CI (PIN'de; Claude başlamadan önce yeşil olduğunu yazar): app-build `48952580941`, ffmpeg-dogrula `48952583482`, kombinasyon `48952585304`.
-  d4b07ef'teki sayılar: birim kontrol **1622 / 0**, teslim ayar dosyası **19 / 0**, `TESLIM_AYARLAR_SHA256=91c17d39f35b4646023f08739ccced3e25bde08f18b97f473783842571893a9c`,
-  uçtan uca **143 / 0**, arayüz taraması **2092 / 0**, kombinasyon **5139 deneme, 0 sorunlu, kapsamda 0 eksik**.
+- Depo `https://github.com/soilespubgmobile/Relios-Export`, dal `codex/export-0.24.0-duzeltme`, **PIN = `9e8a123ebb5809ae4bf2f95e5e3df31031f1866d`**
+  (5ebfccc ile uygulama kodu aynı, 9e8a123 denetim düzeltmesidir). Ürün sürümü 0.24.0+<PIN>.
+- Üç GitHub çalışması app-build 48965645547, ffmpeg-dogrula 48965647778, kombinasyon 48965649974.
+- Kabulü başlatmak için üçü de bu PIN'de başarılı olmalı.
+- TESLIM_AYARLAR_SHA256=91c17d39f35b4646023f08739ccced3e25bde08f18b97f473783842571893a9c
+- Kombinasyon sonucu 5139 deneme, 0 sorunlu, 0 çalışmadı ve kapsamda 0 eksik.
+- app-build geçti. Birim 1711, temiz ayar 19, uçtan uca 143, arayüz 2092 kontrol. Her grupta 0 fark.
 - Onaylı motorlar (`KÖK\work\test-0239\hedef-0239b\bundle\Relios Export\saiHadniTwtI\ffmpeg`): ffmpeg.exe `396ea8c553b04c917b9061c7fa88844bdcf2a1d151c78e4b5acc0ce730a99c86`,
   ffprobe.exe `3d2715596da8832c57706cf4d4219cbdf4c2f7ba41275280d2764c4a4fe7fa2a`, hevc.exe `6e47486e1b79576242774ef8e2765aa243842b84e919d23c7d38b5081e3e0765`.
   SDK `KÖK\work\sdk11\dotnet.exe` (11.0.101). Python `C:\Users\relio\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe`.
@@ -59,7 +61,7 @@ mantıksız her şeyi denesin; 1 defa olacak, tekte bulabildiğimiz kadar hata b
 
 **Kullanıcının onayladığı TikTok fabrika ayarı** (beklenen değerleri buradan al, programın çıktısından türetme):
 x265 HEVC **Main, 8 bit, 4:2:0, slow, CRF 24, en yüksek 6000 kb/s, tampon 12000 kb, rc-lookahead 60**, B-kare slow'un 4'ü, SAO açık +
-limit-sao, kare iş parçacığı x265'in, anahtar kare en çok 10 sn (CFR'de), kapalı GOP; boyut ve kare hızı kaynakla aynı; MOV `hvc1`, BT.709 tv;
+limit-sao, kare iş parçacığı x265'in, anahtar kare hedefi 10 sn, kapalı GOP; boyut ve kare hızı kaynakla aynı; MOV `hvc1`, BT.709 tv;
 ses FDK AAC-LC 128 kb/s CBR **48 kHz** stereo, **−14 LUFS iki yön** (kısık yükselir, yüksek kısılır), tepe ≤ −1 dBTP; dil `eng`.
 Komut: `-c:v libx265 -preset slow -profile:v main -pix_fmt yuv420p -crf 24 -maxrate 6000k -bufsize 12000k -g <10 sn> -x265-params rc-lookahead=60:limit-sao=1:open-gop=0`
 (kaynağın zamanları korunuyorsa sona `:fps=N/D`). Çıktının x265 SEI'sinde `crf=24.0`, `vbv-maxrate=6000`, `vbv-bufsize=12000`, `rc-lookahead=60`,
@@ -74,7 +76,7 @@ yığma: Ö1 bitince sıraya al, ama süre / bellek ölçen işleri yük ve stre
 |---|---|
 | **Ö0** | Tarif P0: iki temiz publish (bayt bayt aynı), Smoke, gömülü motorlar, boş LAB, girdi envanteri; kullanıcı dosyalarının SHA'ları (başta ve sonda); **F0** (video405); **F6** (önceden var olan klasör) |
 | **Ö1** | Tarif P1 (birim / teslim ayarı / v15 / eski yarım liste / arayüz kipleri / her kodlayıcıdan kısa CPU + iki fiziksel NVENC yolu); **F1–F5** (§5; §6'daki H1–H5'in ayrıntısı); HEVC hata ve iptal; kısa zaman / renk / ses vakaları (tarif P2'nin kısa kısımları); G5 (süreç ömrü) |
-| **Ö2** | Kalite: 3 gerçek kayıt × (0.23.9 x264 / x265 ileri bakış boş / x265 60) + dar x265 deney grubu (§5-K); HDR telefon; 4K60 bellek; G1 (araçlar `--gpu`, NVENC 273 gerçek kodlama, x265 ve HEVC NVENC ikili); G3a; G4a; tarif P3 (10 ve 28 dk) |
+| **Ö2** | Kalite: 3 gerçek kayıt × (0.23.9 x264 / x265 ileri bakış boş / x265 60) + dar x265 deney grubu (§5-K); HDR telefon; 4K60 bellek; G1 (araçlar `--gpu`, NVENC 266 + 7 gerçek kodlama, x265 ve HEVC NVENC ikili); G3a; G4a; tarif P3 (10 ve 28 dk) |
 | **Ö3** | G2 (ayar / liste bulandırma), G3b, G4b, G6 (200 iş, 500 satır, NVENC oturum doygunluğu), G7, G8, C (8K, egzotik kaplar, büyüyen dosya çeşitleri) |
 
 Planlama süresi (Codex): **6,5–13 sa** + dar kalite grubu 20–45 dk. İlk 20 GPU vakası ve ilk gerçek CPU kesitinden sonra kalan süreyi yeniden hesapla ve yaz.
@@ -88,12 +90,8 @@ kesinti sonrası sürdürme). Bu metin tariften farklı bir şey söylüyorsa bu
 Ekler ve açıklamalar:
 1. **Teslim ayar dosyası:** `ReliosExport.Smoke.exe --teslim-ayarlari <LAB>\teslim\ayarlar.json` çıktısının SHA-256'sı CI'dakiyle aynı olmalı.
    "TikTok fabrika" ön ayarında `"IleriBakis": 60`. Sonra tarifin "Temiz teslim" vakası.
-2. **VFR'de x265 kare hızı:** kaynağın zamanları korunuyorsa x265'e `fps=` = karelerin çoğunun hızı (8 aralıklık pencerelerin alt ortancası;
-   standart hıza ‰5 yakınsa o). Beklenen: ağır çekim 30/1, ekran kaydı (VUI 30, kareler 60) 60/1, 59,94 + duraklama 60000/1001,
-   120 fps patlama + boşluk 120/1, 8 sn 30 + 1 sn 120 + 10 sn 30 → 30/1. `KAYNAK_ZAMANI=`, `TIPIK_KARE_HIZI=`, `X265_KARE_HIZI=`, SEI kesri ve
-   gerçek kare zamanları ayrı ayrı yazılsın. (Ayrıca §6 H1.)
-3. **HEVC ara klasörü:** `hevc.mp4` ve çok geçişte `x265.stats*` çıktı klasöründe `<çıktı adı>.<işlem no>.part-hevc` içinde; bitişte, iptalde,
-   "Durdur ve kapat"ta ve motor hatasında silinmeli, motor kalmamalı. Yazılmakta olan dosyanın boyutunu açık tanıtıcıdan oku.
+2. **VFR ve kare hızı.** Korunan kaynakta x265 CRF, çözülmüş karelerin kararlı bölümlerindeki kare çoğunluğunu kullanır. Yeterli bölüm yoksa etkin hız devreye girer. Eşit veya eksik PTS durumunda motorun tahmini kalır. 09 örneğinde tipik hız yok, SEI 60/1 ve 192 kare beklenir. Bit bütçeli kiplerde kare sayısı / görüntü süresi kullanılır. Ağır çekim 30/1, ekran kaydı 60/1, 59,94 + duraklama 60000/1001, patlama + boşluk 120/1 ve karma hız 30/1. Program kararlarını, SEI'yi, PTS'leri ve süreyi ayrı ölç.
+3. **HEVC ara alanı.** Çıktı yanında relios-<PID>-<GUID>.part-hevc içinde hevc.mp4, LAB TEMP içinde Relios Export altında .part-stats içinde istatistikler beklenir. İptal, kapanma ve motor hatası sonrasında iki konumu denetle. Kullanıcıya ait ve çalışan başka bir sürecin dosyasını koru.
 4. **Boyut yazısı:** x265 CRF + en yüksek bit hızında "tahmini …"; aşılması tek başına hata değil. QpMax < 51 ya da üst sınır yokken tahmin yok.
 5. **Eski yarım liste (0.23.9 → 0.24.0):** liste x264 + 44,1 kHz ile bitmeli; liste bitip program kapatılıp açılınca değiştirilmemiş TikTok
    profili x265 + 48 kHz + iki yön + rc-lookahead 60'a geçmeli, `kuyruk_gecisleri` silinmeli; değiştirilmiş ve kişisel profil olduğu gibi.
@@ -115,6 +113,10 @@ Ekler ve açıklamalar:
 10. **zerolatency:** TikTok'ta x265 ince ayarı "zerolatency" seçilirse fabrikadan kalan `rc-lookahead=60` komutta kalır (bilinçli): komutta
     ve motor günlüğünde gör, hata sayma.
 
+### 12 Aralık güncellemesi
+
+Aşağıdaki B, F ve H başlıkları düzeltme öncesindeki riskleri yeniden üretmek için saklanıyor. Güncel davranışta §3 ve bu ek geçerlidir. Eski PID adları korunsun. Geçerli adları, sahipliği ve aktif PID durumunu ayrı denetle. Job Object ile süreçler kapatılır, açılışta sahipliği doğrulanmış kalıntıların temizliği sınırlı dizinlerde yapılır. F2 ve F6 için gerçek üretilen adları kullan. Hedef 10 saniye ve 6000/12000 VBV, birebir zaman veya saniyelik tavan garantisi vermez. Üç motorun çökme mesajlarını, genel okuyucu hatalarını ve hata satırı olmayan -1 / 1 kodlarını ayır. Kullanıcı masaüstü izni vermeden pencere açma.
+
 ## 4. Genişletme (kullanıcı "her şey" dedi)
 
 Her vakanın **genel kabulü**: program ya geçerli bir çıktı üretir (bağımsız denetimden geçer: `-xerror` tam çözme, boyut / renk BT.709 tv /
@@ -123,9 +125,9 @@ dil eng / kap, kare sayısı ve zamanları, ses yüksekliği ve tepe) ya da **an
 
 ### G1. Depo araçları RTX'te (Ö2)
 1. PIN'deki araçları `--gpu` ile çalıştır (her birinin kullanımını PIN'de oku): `kodlayici_kapsami.py` (x265 + HEVC NVENC, her alan),
-   `kodlayici_regresyonlari.py`, `kararlilik236.py`, `kararlilik237.py`, `kararlilik238.py`, `h264_kare_zamanlari.py`. Kaynaklar 0.23.9 RTX
+   `kodlayici_regresyonlari.py`, `kararlilik236.py`, `kararlilik237.py`, `kararlilik238.py`, `h264_kare_zamanlari.py`. 0.24.0 kaynak özetlerini denetle. Karşılaştırma için kaynaklar 0.23.9 RTX
    koşusundaki yerlerde (`C:\Users\relio\.codex\worktrees\rtx-0239-553b32b\Relios-Export\tools\kodlayici-ornekleri`, `KÖK\work\test-0239\kaynak-kanitlari.json`).
-2. **NVENC 273 birleşim gerçek kodlama:** `kombinasyon.py`'nin belgesinde `--gpu` yazıyor ama uygulanmamış; NVENC grubu (`uret` çıktısında
+2. **NVENC 266 + 7 birleşim gerçek kodlama:** PIN için üretilmiş 16612684274 numaralı arşivdeki 266 gerçek NVENC satırı ve 7 ek VFR, telefon, geç görüntü ve OBS vakası. Bu iki sayı raporda ayrı tutulur. `kombinasyon.py`'nin belgesinde `--gpu` yazıyor ama uygulanmamış; NVENC grubu (`uret` çıktısında
    `grup=nvenc`, `komut=True`) CI'da yalnız komut denetleniyor. LAB'da bir sarmalayıcı yaz: her durumu `--sadece-komut` olmadan çalıştır;
    kabul: `nvenc_dogrula` (komut) + tam çözme + h264_nvenc, profil / piksel biçimi / seviye ≥ gereken, HRD (CBR'de cbr_flag 1, VBR'de en yüksek /
    tampon; `tools/h264_basliklar.py`), B-kare düzeni (BKare, BRef, UyarlamaliB, ağırlıklı tahminde 0), referans / DPB, IDR aralığı (anahtar kare
@@ -247,25 +249,15 @@ Codex'in `KÖK\work\test-0240\danisma-0240-astra.md`'si bu metnin parçasıdır 
 - **Araçlar:** VMAF / NEG için `E:\Program Files (x86)\blur\lib\ffmpeg\ffmpeg.exe` (SHA-256 `8f3ea63c1d0b7f08f8067b1cec22a52a80d14f9e9648497c6111cc63d0d5d58a`;
   yalnız LAB kopyası; bilinen eşit ve bozulmuş karelerle sına, NEG modelinin açıldığını ve kare sayısını doğrula; çalışmazsa Gyan **release-full**,
   yayımlanan SHA-256 ile). MediaInfo 25.10. Windows'ta HEVC oynatma: küçük bir Media Foundation Source Reader ile NV12 / P010 çözülmüş örnek isteyip
-  HRESULT'ı yaz (eklenti kurma yok). Depoya araç eklenmez; NVENC 273 ve HEVC NVENC için LAB sarmalayıcısı, ayrı ve kodlayıcıya özgü dosya doğrulayıcısıyla
+  HRESULT'ı yaz (eklenti kurma yok). Depoya araç eklenmez; NVENC 266 + 7 ve HEVC NVENC için LAB sarmalayıcısı, ayrı ve kodlayıcıya özgü dosya doğrulayıcısıyla
   (komut / gerçek kodlama / beklenen ret / tam çözme / kanıt eksikliği sayaçları ayrı; meşru ret kodlanmış dosya sayısına eklenmez).
 
 ### 5-K. Dar x265 kalite deneyi (Codex Ek G4 + Fable; varsayılanı değiştirmez, karar kullanıcının) — Ö2, ana kabulden sonra
-**Fable'ın farkları (12 Aralık, `FABLE_X265_FABRIKA_AYARI.md`):** kollar x264 0.23.9 / ileri bakış 25 / 60 (şimdiki) / psy-rd 1,5 / psy-rd 1,0 /
-CRF 25 (boyut kolu); aq-strength 0,8 PC'ye **yalnız GitHub taraması kazanç gösterirse**; min-vbv-fullness 20 yalnız tarama kazanç + sıfır VBV ihlali
-gösterirse; aq-mode 3 yalnız karanlık sahnede gerileme varsa. 3 gerçek **60 sn** kesit (sakin / orta / yoğun; yoğun kesit çatışmadan ~10 sn önce başlar),
-üçüncüsü saklı doğrulama. **Karar ölçüsü kare P5 değil** (aynı ayarın iki koşusunda klip başına 2,0'a kadar oynuyor): S1 sonrası ortalama NEG + dosyada
-en kötü 1 sn'lik pencerenin NEG ortalaması + düşüş derinliği (ortanca − en kötü pencere); gürültü tabanı için şimdiki ayar iki kez kodlanır (A/A);
-fark A/A farkının iki katını aşmıyorsa "fark yok". psy-rd'de en kötü saniyeden 3 kare dosyada ve S1'den sonra yan yana (son söz gözde). GitHub taraması:
-koşu `48958268998` (Fable'ın 45 işlik grubu: A/A, psy-rd 1,5 / 1,0 CRF 24–25, min-vbv-fullness 35 / 20, pbratio 1,2, b-intra, rskip 0, qcomp 0,7,
-aq-strength 0,8 CRF 24–25; şimdiki ayarın üstünde) — **PC'ye girecek kolları Claude bu koşunun sonucuyla kesinleştirir**.
+Aynı üç gerçek 60 saniyelik kesiti kullan. Üçüncü kayıt saklı doğrulama. 48959126191 taramasında hiçbir aday tüm eşikleri geçmedi. Fabrika ayarı değişmez. Aktif adayın iki A/A ölçümü arasındaki farkın iki katını geçmeyen farklar için kazanç iddiasında bulunma. Doğrudan dosyada ve S1'de ölç. En düşük 1 saniyelik pencereyi, ortancadan düşüşü, S1 sonrası NEG ve CAMBI değişimini kaydet.
 1. Kayıtlar: hareketli PUBG `KÖK\work\test-0240\x265-hiz\hareketli\OBS-1080p60.mov` (aslı `D:\Mobil Videolar D\2026-12-04 17-25-14.mov`; açılış etkisi
    için asıl kaydın LAB kopyasında olaydan ≥ 5 sn önce başlayan aynı olay da), `D:\Mobil Videolar D\2026-09-10 19-36-27.mov` (hareket / parlaklık
    taramasıyla en zor 20 sn + farklı içerikli kontrol kesiti), **saklı doğrulama** `D:\Mobil Videolar D\2026-11-27 15-41-06.mov` (59,94; aday seçimine katılmaz).
-2. Kollar (fabrika x265'ten tek değişiklik): `Video.X265.PsyRd=1.5`, `Video.X265.PsyRd=1`, `Video.X265.AqGucu=0.8` → ilk iki kaydın zor 20'şer sn'si
-   (6 ek kodlama); etkin değeri SEI'den doğrula. İkisi kendi başına yarar gösterirse yalnız en iyi psy + AQ 0,8 birleşimi; gerileme karanlık sahneyle
-   sınırlıysa birleşim yerine `aq-mode 3` kontrolü. En iyi aday saklı kayda. Boyut öncelikliyse tek ek kontrol CRF 25 (+ ileri bakış 60).
-   CRF 26, slower, 120 / 250 ve büyük tamponlar tekrarlanmaz; 10 / 28 dk yalnız fabrika ayarıyla.
+2. Kollar yalnız 0.23.9 x264, x265 ileri bakış 25, fabrika 60, psy-rd 1,5, psy-rd 1,0 ve CRF 25. A/A tekrarı ayrı ölçüm. Özellikle psy-rd 1,0 için CAMBI farkını +0,1 eşiğiyle denetle. Etkin ayarları SEI'den doğrula.
 3. Ölçüm: aynı referans görüntü; PTS ve kare eşliği; aynı geometri, renk matrisi ve aralık (beklenmeyen otomatik dönüşüm günlükten elenir);
    kaynak → yükleme ve kaynak → S1 (aynı boyut x265 medium 2300k) ayrı; kare başına `vmaf` ve `vmaf_neg` dizileri; ikisinin P5'i ve en kötü %5'in
    ortalaması; CAMBI, PSNR-Y, kare / paket bitleri, anahtar kareler, çözülen süreler.
@@ -347,20 +339,19 @@ Vaka tarifleri §5'teki F1–F5'te (H1 ↔ F1, H2 ↔ F2, H3 ↔ F3, H4 ↔ F4, 
 - **H3 · Zorla sonlandırma:** Job Object yok; uygulama ölünce motorlar öksüz kalabilir, başlangıçta `*.part*` temizliği yok (G5-3).
 - **H4 · İzin:** alt klasör oluşturulamayan çıktı klasöründe HEVC ara klasörü (`Directory.CreateDirectory`) → hata Türkçe mi, H.264 aynı yerde çalışıyor mu.
 - **H5 · Büyüyen kaynak:** kayıt sürerken eklenen MKV / MOV: takılma yok; çıktı okunan kadar ya da anlaşılır hata; doğrulama sonucu kayda geçer.
-- **H6 · Değişken kare hızlı uzun kaynakta tarama süresi:** 0.24.0'dan beri değişken kare hızlı kaynakta da bütün paketler okunuyor; uzun telefon
-  videosunda (varsa ≥ 10 dk) "Kare zamanları okunuyor" süresi ve bellek; iptal edilebilir mi.
+- **H6 · Uzun değişken hızlı video.** 11 dakika 1080p VFR, 30.600 karelik aynı girdiyle ön tarama süresini, belleği ve iptali ölç. Önceki iki tekrarda ortalama 105,956 sn → 22,247 sn. Bu adayın yeni değerini ayrıca yaz.
 
 ## 7. Hata sayılmayacak bilinen sınırlar (ölç ve yaz)
 - NVENC'e (H.264 ve HEVC) değişken kare hızlı kaynakta FFmpeg'in tahmini kare hızı gider; kartın gerçek değeri okunamıyorsa "doğrudan ölçülemedi".
-- "En çok 10 sn" anahtar kare sözü değişken kare hızında kesin değil.
+- "Hedef 10 sn" anahtar kare süresi değişken kare hızında kesin değil.
 - x264 / x265 üst sınır + çok iş parçacığında aynı videonun iki kodlaması birkaç yüz bayt farklı olabilir: bayt değil ölçü karşılaştır.
 - x265 seviyeyi tampona bakmadan seçer (720p30'da 3.1'in CPB'si 10000 < 12000): bilgi.
 - zerolatency + rc-lookahead 60 (3. bölüm, 10).
 - "tahmini" boyutun aşılması tek başına hata değil.
 
 ## 8. Rapor
-- Rapor klasörü `KÖK\work\test-0240\pc-a1b222a-<tarih-saat>-astra\` (tarif §8): `SONUC.md` + `sonuc.json` + küçük kanıtlar ve özetler; büyük medya
-  ve ara çıktılar `D:\Relios-LAB\0240-a1b222a-<ek>` içinde kalır (raporda yolları yaz). Raporun ilk bölümü: gözlenen hatalar, tekrar sayısı,
+- Rapor klasörü `KÖK\work\test-0240\pc-9e8a123-<tarih-saat>-astra\` (tarif §8): `SONUC.md` + `sonuc.json` + küçük kanıtlar ve özetler; büyük medya
+  ve ara çıktılar `D:\Relios-LAB\0240-9e8a123-<ek>` içinde kalır (raporda yolları yaz). Raporun ilk bölümü: gözlenen hatalar, tekrar sayısı,
   kullanıcıya etkisi, kanıt yolları; erişilemeyen ortamlar ve kalan belirsizlikler ayrı.
 - Oturum sonunda sohbete kullanıcının Claude'a yapıştıracağı özet: (1) **teslimi etkileyen hatalar** (vaka, beklenen / ölçülen, kanıt yolu);
   (2) diğer bulgular (orta / düşük); (3) vaka sayıları (GEÇTİ / HATA / ÖLÇÜLEMEDİ / KULLANICI KONTROLÜ / BEKLİYOR); (4) kalite tablosu
