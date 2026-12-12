@@ -376,6 +376,34 @@ jobs:
           if ($hatali) { "`nVFR x265 kare hizi denetiminde sorun var."; exit 1 }
           "`nVFR x265: x265'e karelerin cogunun kare hizi; kare zamanlari kaynakla ayni."
 
+      - name: VFR x265 bit butcesi (540 kare, 12 saniye)
+        if: always()
+        run: |
+          $d = Join-Path $PWD 'vfr-butce'
+          New-Item -ItemType Directory $d -Force | Out-Null
+          $kaynak = Join-Path $d 'karma.mp4'
+          # 10 sn 30 fps + 2 sn 120 fps. CRF icin tipik 30, bit butcesi icin ortalama 45.
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=480x270:rate=120:duration=4.5" -vf "settb=1/120,setpts='if(lt(N,300),N*4,1200+N-300)'" -fps_mode passthrough -enc_time_base 1/120 -c:v libx264 -preset ultrafast -crf 16 -video_track_timescale 120 $kaynak
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $probe = Join-Path $env:FFBIN 'ffprobe.exe'
+          $es = & python -X utf8 -I tools/kare_izgarasi.py --ortalama $probe $kaynak
+          if ($LASTEXITCODE -ne 0 -or $es -notmatch 'ORTALAMA_KARE_HIZI=45/1$') { throw "Ortalama hesaplanamadı. $es" }
+          foreach ($kip in 'Kalite', 'IkiGecis', 'Cbr', 'HedefMb', 'BitHizi') {
+            $beklenen = if ($kip -eq 'Kalite') { '30/1' } else { '45/1' }
+            $ek = if ($kip -eq 'HedefMb') { @('--ayarla', 'Video.HedefMb=2') } else { @('--ayarla', "Video.X265.Mod=$kip", '--ayarla', 'Video.X265.BitHizi=1000') }
+            if ($kip -ne 'BitHizi') { $ek += '--sadece-komut' }
+            $log = & ./smoke/ReliosExport.Smoke.exe $kaynak $d @ek 2>&1 | ForEach-Object { "$_" }
+            if ($LASTEXITCODE -ne 0 -or $log -cnotcontains 'TIPIK_KARE_HIZI=30/1' -or $log -cnotcontains 'ORTALAMA_KARE_HIZI=45/1' -or $log -cnotcontains "X265_KARE_HIZI=$beklenen") {
+              $log
+              throw "x265 kare hızı uyuşmuyor. $kip"
+            }
+          }
+          $cikti = Join-Path $d 'karma_TikTok.mov'
+          python -X utf8 -I tools/vfr_x265_kontrol.py $probe $kaynak $cikti '45/1'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $bit = & $probe -v error -select_streams V:0 -show_entries stream=bit_rate -of default=nw=1:nk=1 $cikti
+          if ($LASTEXITCODE -ne 0 -or [long]$bit -lt 850000 -or [long]$bit -gt 1150000) { throw "1000 kb/s denemesinde görüntü bit hızı $bit bit/s" }
+
       - name: HEVC ara klasoru (0.24.0; ara dosya ciktinin yaninda; iptalde ve kodlayici cokunce silinir, motorlar kapanir)
         if: always()
         run: |

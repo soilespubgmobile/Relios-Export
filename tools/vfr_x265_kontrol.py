@@ -1,10 +1,10 @@
 """Değişken kare hızlı kaynakta x265'in kare hızı (0.24.0; programın HevcSecenekleri.KaynakKareHizi'si).
 
 x265'in hız denetimi değişken kare hızını bilmez: her karenin süresini 1 / fps sayar. Kaynağın zamanları korunuyorsa
-(passthrough) program x265'e karelerin çoğunun kare hızını verir (KareIzgarasi.TipikKareHizi; bağımsız eşi
-kare_izgarasi.tipik_kare_hizi). Bu araç programın çıktısını denetler:
+(passthrough) CRF için tipik hız, bit bütçesinde kare sayısı / görüntü süresi kullanılır.
+Bu araç programın çıktısını denetler.
 
-- x265'in bilgi notundaki (SEI) "fps=" beklenenle aynı (korunan zamanda tipik kare hızı, ızgarada kaynağın kare hızı);
+- x265 bilgi notundaki (SEI) "fps=" beklenenle aynı.
 - kare sayısı ve her karenin zamanı kaynağınkiyle aynı (kare_izgarasi.zaman_denetimi; 1/48000 sn içinde);
 - seviye, en yüksek 1 sn'deki bit ve ortalama bit hızı yalnızca bilgi.
 
@@ -37,7 +37,7 @@ def kare_zamanlari(ffprobe, yol):
 
 def paketler(ffprobe, yol):
     cikti = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
-                            "packet=pts_time,size:stream=level,profile,codec_tag_string", "-of", "json", yol],
+                            "packet=pts_time,size:stream=level,profile,codec_tag_string,duration", "-of", "json", yol],
                            capture_output=True, encoding="utf-8", errors="replace", timeout=900)
     if cikti.returncode:
         raise RuntimeError(cikti.stderr[-800:])
@@ -63,11 +63,13 @@ def main():
         sorunlar.append(str(ex))
     iz, pk = paketler(ffprobe, cikti)
     en1 = max(sum(s for t, s in pk if q <= t < q + 1.0) for q, _ in pk) * 8 / 1000 if pk else 0
-    sure = (pk[-1][0] - pk[0][0]) if len(pk) > 1 else 0
+    # Son kareyi de içeren görüntü süresi. İlk ve son PTS farkı bu kareyi dışarıda bırakır.
+    sure = float(iz["duration"]) if iz.get("duration") not in (None, "N/A") else 0
     ort = sum(s for _, s in pk) * 8 / 1000 / sure if sure > 0 else 0
+    ort_metin = f"{ort:.0f} kb/s" if sure > 0 else "bilinmiyor"
     bilgi = (f"{iz.get('codec_tag_string')} {iz.get('profile')} seviye {int(iz.get('level', 0)) / 30:.1f}, "
              f"x265 fps={fps}, kare {len(pk)}, zaman: {sonuc['kip'] if sonuc else '?'}, "
-             f"en yüksek 1 sn {en1:.0f} kbit, ortalama {ort:.0f} kb/s")
+             f"en yüksek 1 sn {en1:.0f} kbit, ortalama {ort_metin}")
     print(("FARK " if sorunlar else "OK ") + os.path.basename(cikti) + ": " + bilgi)
     for s in sorunlar:
         print("  " + s)
