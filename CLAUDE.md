@@ -32,6 +32,15 @@ Kullanıcı 3 Claude hesabı arasında geçiş yapıyor; her yeni oturum aynı i
 
 **Diğer bulgular:** `hevc.exe` için onaylı SHA-256 ve saklanan arşiv yok (önbellek boşalınca `msys2 update: true` ile yeniden derlenip doğrulanmadan exe'ye giriyor; x265 4.3 resmî ve en son kararlı); CI örnekleri fate-suite.ffmpeg.org'a ve sabit IP'ye (79.124.17.100) bağlı; `Dogrula` çıktıyı süre farkı > 0,35 sn ise siliyor (bozuk süreli kaynakta yanlış ret riski); hedef MB'de x264 VBV en yüksek = tampon = ortalama (gereğinden sıkı); son commit'lerin çoğu sürümle başlamıyor.
 
+**SON — 12 Aralık 13:55: CLAUDE'DA İŞ KALMADI** (kullanıcı 13:50: "senlik bişey kaldı mı birleştir", "bunu codexe haber et"; 13:51: "herşey senden çıksın senlik bişey kalmasın").
+- **0.23.9 main'e birleştirildi: main = 0dd402e** (ebeveynler 400d77b + 716537c). Yalnızca CLAUDE.md farklı (main'deki korundu). FFmpeg derlemesi tetiklenmedi. app-build 48965471506 başladı: sonucunu Codex okuyacak.
+- Kullanıcı 0.24.0'ın da main'e birleştirilmesini onayladı. Codex birleştirecek: üç iş akışı yeşil olunca ve PC kabul testi bitip bulgular kullanıcıya bildirilince. CLAUDE.md çakışırsa main'deki kalır. Push'tan önce ffmpeg-build/ farkı denetlenir.
+- Codex'e haber verildi. Devir belgesi güncel: `claude/tiktok-x265-calisma:notlar/DEVIR_CODEX_0240.md` (baf8947).
+- Claude'da açık iş, zamanlanmış görev ya da bilgisayar kilidi yok. Bütün çalışması GitHub'da:
+  - `claude/export-0.24.0` (a1b222a): Codex dalının tabanı.
+  - `claude/tiktok-x265-calisma`: notlar ve araçlar.
+  - `claude/export-0.23.9`: artık main'de.
+
 **DEVİR — 12 Aralık 13:50: İŞLER CODEX'E DEVREDİLDİ (kullanıcı 13:41: "artık işleri codexe devir edelim tamamen kaldığımız yerleri bilsin kaldığımız yerden devam edelim artık işlere o devam edicek").** 0.24.0'ı artık Codex (ChatGPT "Relios Export" sohbeti, GPT-6.3 Astra) yürütüyor: a / b / c düzeltmeleri (kullanıcı 13:41 "codex yapsın"), üç iş akışı, PC test metni ve kabul testi, bulguların toplu bildirimi, teslim. Devir belgesi (Codex'e sohbette tam metin gönderildi): `claude/tiktok-x265-calisma:notlar/DEVIR_CODEX_0240.md` (9ffe8b6); a / b / c ayrıca `notlar/DUZELTME_0240_EK2.md`. Claude izlemeyi bıraktı (kendi 14:30 kontrolü kapatıldı). Yeni bir Claude oturumu açılırsa: kullanıcı istemedikçe işi geri alma; durumu `codex/export-0.24.0-duzeltme` dalından, GitHub koşularından ve (kullanıcı izin verirse) ChatGPT penceresinden oku; aşağıdaki bloklar geçmiş.
 
 **SON DURUM — 12 Aralık 13:45 (Opus 5.5; yeni oturum ÖNCE BUNU, sonra 13:16 ve 13:10 bloklarını oku):**
