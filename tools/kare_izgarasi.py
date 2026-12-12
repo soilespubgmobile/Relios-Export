@@ -138,33 +138,48 @@ STANDART_HIZLAR = [(10, 1), (12, 1), (15, 1), (20, 1), (24000, 1001), (24, 1), (
                    (144, 1), (240, 1)]
 
 
-def tipik_kare_hizi(veri):
-    """(pay, payda) ya da None. Hesaplanmaz: kesintiye izin veren kap, görüntü izi ya da taban yok, zaman damgası eksik,
-    kod çözme sırasında geri giden zaman, ikiden az kare. Atılan (D) paketler sayılmaz."""
-    bicim = veri.get("format", {})
-    if set(str(bicim.get("format_name", "")).split(",")) & KESINTILI:
+def kareleri_oku(ffprobe, yol):
+    p = subprocess.run([ffprobe, "-v", "error", "-select_streams", "V:0", "-show_entries",
+                        "frame=pts,duration:stream=time_base,duration_ts:format=format_name", "-of", "json", str(yol)],
+                       capture_output=True, encoding="utf-8", errors="replace", timeout=600)
+    return {} if p.returncode else json.loads(p.stdout)
+
+
+def sunum(veri):
+    if set(veri.get("format", {}).get("format_name", "").split(",")) & KESINTILI:
         return None
-    izler = veri.get("streams") or []
-    if len(izler) != 1:
+    izler, kareler = veri.get("streams") or [], veri.get("frames") or []
+    if len(izler) != 1 or len(kareler) < 2:
         return None
     tb = kesir(izler[0].get("time_base"))
-    paketler = veri.get("packets")
-    if tb is None or not isinstance(paketler, list):
+    z = [f.get("pts") for f in kareler]
+    if not tb or None in z or any(a >= b for a, b in zip(z, z[1:])):
         return None
-    zamanlar, onceki_dts = [], None
-    for p in paketler:
-        if "D" in str(p.get("flags", "")):
-            continue
-        if "pts" not in p:
-            return None
-        if "dts" in p:
-            if onceki_dts is not None and p["dts"] < onceki_dts:
-                return None
-            onceki_dts = p["dts"]
-        zamanlar.append(p["pts"])
-    if len(zamanlar) < 2:
+    return z, tb
+
+
+def ortalama_kare_hizi(veri):
+    s = sunum(veri)
+    if not s:
         return None
-    zamanlar.sort()
+    z, tb = s
+    son = veri["frames"][-1].get("duration", 0)
+    sure = z[-1] - z[0] + son if son > 0 else veri["streams"][0].get("duration_ts", 0)
+    if sure <= z[-1] - z[0]:
+        return None
+    h = Fraction(len(z), sure) / Fraction(*tb)
+    if h >= TIPIK_EN_COK:
+        return None
+    if max(h.numerator, h.denominator) > 2**31 - 1:
+        h = Fraction(yuvarla(h.numerator * 1000, h.denominator), 1000)
+    return (h.numerator, h.denominator) if h else None
+
+
+def tipik_kare_hizi(veri):
+    s = sunum(veri)
+    if not s:
+        return None
+    zamanlar, tb = s
     k = min(TIPIK_PENCERE, len(zamanlar) - 1)
     taban = Fraction(*tb)
     hizlar = sorted(Fraction(k) / ((zamanlar[i + k] - zamanlar[i]) * taban)
@@ -185,9 +200,13 @@ def tipik_kare_hizi(veri):
     return (h.numerator, h.denominator)
 
 
-def program_tipik(veri):
+def program_tipik(veri, ffprobe=None, yol=None, ortalama=False):
     """Programın tipik kare hızı (Smoke'un TIPIK_KARE_HIZI satırı): yalnızca kaynağın zamanları korunuyorsa."""
-    return tipik_kare_hizi(veri) if program_karari(veri)["korunur"] else None
+    k = program_karari(veri)
+    if not k["korunur"] or k["neden"] in ("kesintili kap", "zaman geri gidiyor", "zaman damgası eksik", "zamanlar okunamadı"):
+        return None
+    kareler = kareleri_oku(ffprobe, yol) if ffprobe else veri
+    return ortalama_kare_hizi(kareler) if ortalama else tipik_kare_hizi(kareler)
 
 
 def tipik_satir(tipik):
@@ -285,9 +304,14 @@ def satir(sonuc):
 
 if __name__ == "__main__":
     tipik = len(sys.argv) > 1 and sys.argv[1] == "--tipik"
-    arg = sys.argv[2:] if tipik else sys.argv[1:]
+    ortalama = len(sys.argv) > 1 and sys.argv[1] == "--ortalama"
+    arg = sys.argv[2:] if tipik or ortalama else sys.argv[1:]
     if len(arg) < 2:
         sys.exit(__doc__)
     for yol in arg[1:]:
         veri = oku(arg[0], yol)
-        print(yol + ": " + (tipik_satir(program_tipik(veri)) if tipik else satir(program_karari(veri))))
+        if tipik or ortalama:
+            sonuc = tipik_satir(program_tipik(veri, arg[0], yol, ortalama))
+            print(yol + ": " + (sonuc.replace("TIPIK_", "ORTALAMA_") if ortalama else sonuc))
+        else:
+            print(yol + ": " + satir(program_karari(veri)))

@@ -13,7 +13,9 @@ internal static partial class BirimKontrol
     private static string KareJson(string tb, string r, string ort, string? bas, IEnumerable<(long? Pts, long? Dts, string Bayrak)> paketler,
         string bicim = "matroska,webm")
     {
-        var sb = new StringBuilder("{\"packets\":[");
+        // Bu örneklerde paket ve kare bire bir. Alan/alt-ref örneklerinde kareler ayrıca verilir.
+        var kareler = paketler.Where(p => !p.Bayrak.Contains('D')).OrderBy(p => p.Pts).Select(p => new { pts = p.Pts });
+        var sb = new StringBuilder("{\"frames\":").Append(System.Text.Json.JsonSerializer.Serialize(kareler)).Append(",\"packets\":[");
         var ilk = true;
         foreach (var (pts, dts, bayrak) in paketler)
         {

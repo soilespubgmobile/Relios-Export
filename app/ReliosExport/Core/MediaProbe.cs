@@ -610,23 +610,20 @@ public static class MediaProbe
     }
 
     /// <summary>
-    /// Kaynak kare hızında görüntünün zaman çizgisi (<see cref="KareIzgarasi"/>): görüntü izinin bütün paketlerinin zamanları
-    /// okunur (çözme yok; büyük dosyada birkaç saniye). Değişken kare hızlı kaynakta (ortalama ≠ r) zamanlar zaten korunur;
-    /// 0.24.0'dan beri yine okunur: karelerin çoğunun kare hızı (<see cref="KaynakZamani.TipikKareHizi"/>, x265 için).
-    /// Okunamazsa kaynağın zamanları korunur (tipik kare hızı yok: x265 FFmpeg'in tahminini kullanır).
+    /// Izgara kararı için gerekiyorsa paketleri tara. Değişken olduğu bilinen kaynakta tarama gerekmez.
+    /// Yalnızca zamanları korunan x265 işinde ek olarak çözülen karelerin hızlarını oku.
     /// </summary>
-    public static async Task<MediaInfo> KaynakZamaniniOku(string ffprobe, string yol, MediaInfo m, CancellationToken ct)
+    public static async Task<MediaInfo> KaynakZamaniniOku(string ffprobe, string yol, MediaInfo m, CancellationToken ct, bool x265 = false)
     {
-        KaynakZamani karar;
+        var karar = m.DegiskenKareHizi ? KareIzgarasi.Degisken : KareIzgarasi.Okunamadi;
         try
         {
-            karar = KareIzgarasi.Karar(await RunProbeAsync(ffprobe, KareIzgarasi.Argumanlar(yol), ct), m.DegiskenKareHizi);
+            if (!m.DegiskenKareHizi)
+                karar = KareIzgarasi.Karar(await RunProbeAsync(ffprobe, KareIzgarasi.Argumanlar(yol), ct));
+            if (x265 && karar.Korunur && karar.Ayrinti != "kesintili kap")
+                karar = KareIzgarasi.KareHizlariniEkle(karar, await RunProbeAsync(ffprobe, KareIzgarasi.KareArgumanlari(yol), ct));
         }
-        catch (FfmpegHatasi)
-        {
-            karar = m.DegiskenKareHizi ? KareIzgarasi.Degisken : KareIzgarasi.Okunamadi;
-        }
-
+        catch (FfmpegHatasi) { } // Karar korunur. Hız okunamadıysa motorun tahmini kullanılır.
         return m with { KaynakZamani = karar };
     }
 

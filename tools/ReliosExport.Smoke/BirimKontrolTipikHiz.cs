@@ -81,7 +81,7 @@ internal static partial class BirimKontrol
         ];
         foreach (var (ad, json, degisken, karar, tipik) in durumlar)
         {
-            var z = KareIzgarasi.Karar(json, degisken);
+            var z = KareIzgarasi.KareHizlariniEkle(KareIzgarasi.Karar(json, degisken), json);
             Kontrol(ad + " (karar)", karar, z.Satir);
             Kontrol(ad, tipik, z.TipikSatir);
         }
@@ -127,6 +127,29 @@ internal static partial class BirimKontrol
         nvidia.Video.Kodlayici = VideoKodlayici.HevcNvenc;
         Kontrol("HEVC NVIDIA: x265 kare hızı yok", "-", HevcSecenekleri.KaynakKareHizi(nvidia, korunan) ?? "-");
         Kontrol("H.264 (x264): x265 kare hızı yok", "-", HevcSecenekleri.KaynakKareHizi(Varsayilanlar.TikTok0230(), korunan) ?? "-");
+        var karisik = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            streams = new[] { new { time_base = "1/120" } },
+            packets = Enumerable.Range(0, 1080).Select(i => new { pts = i }),
+            frames = Enumerable.Range(0, 540).Select(i => new { pts = 60 + (i < 300 ? 4*i : 1200+i-300), duration = i < 300 ? 4 : 1 })
+        });
+        var hizlar = KareIzgarasi.KareHizlariniEkle(KareIzgarasi.Degisken, karisik);
+        Kontrol("1080 alan paketi, 540 kare, 0,5 sn geç başlar ve 12 sn sürer", "30/1 45/1",
+            $"{hizlar.TipikKareHizi} {hizlar.OrtalamaKareHizi}");
+        var karisikMedya = korunan with { KaynakZamani = hizlar };
+        foreach (var mod in new[] { HevcModu.BitHizi, HevcModu.IkiGecis, HevcModu.Cbr, HevcModu.Kalite })
+        {
+            var ayar = Varsayilanlar.TikTok();
+            ayar.Video.X265.Mod = mod;
+            Kontrol("x265 VFR " + mod, mod == HevcModu.Kalite ? "30/1" : "45/1",
+                HevcSecenekleri.KaynakKareHizi(ayar, karisikMedya) ?? "-");
+        }
+        var hedefli = Varsayilanlar.TikTok();
+        hedefli.Video.HedefMb = 5;
+        Kontrol("x265 hedef MB ortalama hızı kullanır", "45/1", HevcSecenekleri.KaynakKareHizi(hedefli, karisikMedya) ?? "-");
+        var atla = MediaProbe.KaynakZamaniniOku("olmayan-motor", "x", korunan, CancellationToken.None).GetAwaiter().GetResult();
+        Kontrol("Bilinen VFR, x265 dışı: motor çalışmadan karar", KareIzgarasi.Degisken.Satir, atla.KaynakZamani!.Satir);
+
         // Anahtar kare aralığı değişmez: CiktiKareHizi'nden (ortalama kare hızı), x265'in kare hızından değil.
         Iceriyor("Anahtar kare aralığı CiktiKareHizi'nden (60 fps × 10 sn)", x, " -g 600 ");
     }

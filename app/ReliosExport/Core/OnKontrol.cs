@@ -83,7 +83,7 @@ public sealed class OnKontrol
         double fps = ArgsBuilder.CiktiKareHizi(deneme, m);
         var (w, h) = ArgsBuilder.CiktiBoyutu(deneme, m);
         string kaynak = FormattableString.Invariant($"color=s={w}x{h}:r={fps:0.########}");
-        var secenekler = v.Hevc ? HevcSecenekleri.Olustur(deneme, fps, hedefKbps) : ArgsBuilder.H264OnKontrolSecenekleri(deneme, m);
+        var secenekler = v.Hevc ? HevcSecenekleri.Olustur(deneme, fps, hedefKbps, HevcSecenekleri.KaynakKareHizi(deneme, m)) : ArgsBuilder.H264OnKontrolSecenekleri(deneme, m);
         var anahtar = kaynak + " " + ArgsBuilder.KomutMetni(secenekler);
         if (_denenen.Contains(anahtar)) return;
         bilgi?.Invoke($"Ön kontrol · {v.KodlayiciOzeti} · {w}×{h}");

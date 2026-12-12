@@ -381,10 +381,9 @@ public static class Exporter
                 media = await MediaProbe.SonKareyiOku(Tools.Ffprobe, input, media, ct);
             if (ArgsBuilder.KareIzgarasiGerekli(a))
             {
-                // Kaynak kare hızında kareler kaynağın kare hızı ızgarasına mı oturur, kaynağın zamanları mı korunur
-                // (KareIzgarasi): görüntünün bütün paketlerinin zamanları okunur (çözme yok).
-                onInfo?.Invoke("Kare zamanları okunuyor");
-                media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, input, media, ct);
+                bool x265 = a.Video.Kodlayici == VideoKodlayici.X265;
+                if (x265 || !media.DegiskenKareHizi) onInfo?.Invoke("Kare zamanları okunuyor");
+                media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, input, media, ct, x265);
                 DenemeIzi?.Invoke(media.KaynakZamani?.Satir ?? KareIzgarasi.Okunamadi.Satir);
             }
         }

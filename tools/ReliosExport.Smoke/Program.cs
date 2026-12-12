@@ -139,10 +139,12 @@ if (!Tools.Available)
 var media = await MediaProbe.ProbeAsync(Tools.Ffprobe, input, CancellationToken.None);
 // Kaynak kare hızında kare zamanları (0.23.9, KareIzgarasi): dışa aktarma da okur; komutlar bu kararla yazılır. Doğrulama
 // satırı tools/kare_izgarasi.py'nin satırıyla karşılaştırır.
-media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, input, media, CancellationToken.None);
+media = await MediaProbe.KaynakZamaniniOku(Tools.Ffprobe, input, media, CancellationToken.None,
+    ayarlar.Video.Kodlayici == VideoKodlayici.X265 && ArgsBuilder.KareIzgarasiGerekli(ayarlar));
 Console.WriteLine(media.KaynakZamani!.Satir);
 // Kaynağın zamanları korunuyorsa karelerin çoğunun kare hızı (0.24.0; x265'e verilir): tools/kare_izgarasi.py --tipik ile aynı satır.
 Console.WriteLine(media.KaynakZamani.TipikSatir);
+Console.WriteLine("ORTALAMA_KARE_HIZI=" + (media.KaynakZamani.OrtalamaKareHizi ?? "-"));
 // x265'e verilecek kare hızı (HevcSecenekleri.KaynakKareHizi; x265 değilse, ızgarada ya da sabit kare hızında "-").
 Console.WriteLine("X265_KARE_HIZI=" + (HevcSecenekleri.KaynakKareHizi(ayarlar, media) ?? "-"));
 var ses = await ArgsBuilder.SesSecAsync(Tools.Ffprobe, ayarlar.Ses, media, input, CancellationToken.None, hariciSes);
