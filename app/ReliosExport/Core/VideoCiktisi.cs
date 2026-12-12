@@ -185,12 +185,27 @@ internal static class VideoCiktisi
         using var kaynak = new Process { StartInfo = psi };
         using var grup = MotorGrubu.Baslat(kaynak);
         var hata = kaynak.StandardError.ReadToEndAsync();
+        // Boruya yazan kaynak -loglevel error ile başlatılır.
+        FfmpegHatasi KaynakHatasi(string cikti) =>
+            new(HataAciklamasi.MotorMesaji(psi.FileName, kaynak.ExitCode, cikti, !string.IsNullOrWhiteSpace(cikti))
+                + Environment.NewLine + cikti, cikti, kaynak.ExitCode);
+        static bool KaynakKapandi(int? kod, string cikti) =>
+            kod is int k && (HataAciklamasi.CokmeMi(k) || (k is -1 or 1 && string.IsNullOrWhiteSpace(cikti)));
         try
         {
             await FfmpegRunner.RunAsync(args, sure, progress, ct,
                 toplamKare: kare, motor: motor, girdi: kaynak.StandardOutput.BaseStream);
             await kaynak.WaitForExitAsync(ct);
-            if (kaynak.ExitCode != 0) throw new FfmpegHatasi("HEVC için kaynak görüntü okunamadı. " + await hata, await hata);
+            if (kaynak.ExitCode != 0) throw KaynakHatasi(await hata);
+        }
+        catch (FfmpegHatasi ex) when (kaynak.HasExited && kaynak.ExitCode != 0 && !ct.IsCancellationRequested)
+        {
+            // Kaynak motoru kapandığında ikinci motor yalnızca boş boru görebilir.
+            // Ters yönde, kodlayıcı kapanınca kaynağın kırık boru iletisi asıl hatayı gizlemesin.
+            var cikti = await hata;
+            if (KaynakKapandi(kaynak.ExitCode, cikti) && !KaynakKapandi(ex.CikisKodu, ex.Gunluk))
+                throw KaynakHatasi(cikti);
+            throw;
         }
         finally
         {

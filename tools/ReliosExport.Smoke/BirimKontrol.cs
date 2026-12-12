@@ -2383,7 +2383,33 @@ internal static partial class BirimKontrol
         Kontrol("Bozuk video: günlüğe tam çıktı", "True", bozuk.Gunluk.Contains("Invalid data found", StringComparison.Ordinal).ToString());
         var yok = MediaProbe.OkumaHatasi("C:\\yok.mp4: No such file or directory", 1);
         Kontrol("Silinmiş video: Türkçe açıklama", "Dosya ya da klasör bulunamadı: silinmiş, taşınmış ya da adı değişmiş olabilir.", Ilk(yok.Message));
-        Kontrol("Bilinmeyen okuma hatası", "Video dosyası okunamadı (kod 5).", Ilk(MediaProbe.OkumaHatasi("garip bir hata", 5).Message));
+        Kontrol("Bilinmeyen okuma hatasında okuyucunun adı", "Video okuyucu (ffprobe) hata verdi (kod 5).", Ilk(MediaProbe.OkumaHatasi("garip bir hata", 5).Message));
+        foreach (var (dosya, ad) in new[]
+        {
+            (@"C:\Motorlar\ffmpeg.exe", "FFmpeg"), ("araç/HEVC.EXE", "HEVC kodlayıcı (hevc.exe)"),
+            ("ffprobe", "Video okuyucu (ffprobe)"),
+        })
+        {
+            foreach (var kod in new[] { -1, 1 })
+            {
+                var bilgi = HataAciklamasi.MotorMesaji(dosya, kod, "x265 [info]: Main profile", false);
+                Iceriyor($"Dışarıdan kapanma {ad} {kod}", bilgi, $"{ad} dışarıdan kapatılmış olabilir (kod {kod})");
+                Iceriyor("Yeniden deneme önerisi " + ad, bilgi, "Yeniden deneyin.");
+                Kontrol($"Kendi hata satırı var {ad} {kod}", $"{ad} hata verdi (kod {kod}).",
+                    HataAciklamasi.MotorMesaji(dosya, kod, "[error] özel hata", true));
+            }
+            Iceriyor("Çökme mesajı " + ad, HataAciklamasi.MotorMesaji(dosya, -1073741819, "", false),
+                $"{ad} beklenmedik biçimde kapandı (kod 0xC0000005");
+        }
+        foreach (var isaret in new[] { "[error]", "[fatal]", "[panic]", "x265 [error]:", "Conversion failed!" })
+            Kontrol("Motor hata satırı " + isaret, "True", HataAciklamasi.HataSatiri(isaret).ToString());
+        Kontrol("Yalnız bilgi ve uyarı", "False", HataAciklamasi.HataSatiri("[info] 1 frame, [warning] ...").ToString());
+        Kontrol("Kısaltılmış günlükteki hata dış kapanma sayılmaz", "FFmpeg hata verdi (kod 1).",
+            HataAciklamasi.MotorMesaji("ffmpeg.exe", 1, "baş ... son", true));
+        Iceriyor("Okuyucu dışarıdan kapatıldı", MediaProbe.OkumaHatasi("", 1).Message, "Video okuyucu (ffprobe) dışarıdan");
+        Icermiyor("Okuyucunun kendi hatası", MediaProbe.OkumaHatasi("bozuk veri", 1).Message, "dışarıdan");
+        Kontrol("Kod 1 için bilinen hata öncelikli", HataAciklamasi.Bul("Permission denied")!,
+            HataAciklamasi.MotorMesaji("hevc.exe", 1, "Permission denied", false));
         Kontrol("Yazma izni yok", "Kayıt yerine yazılamadı: yazma izni yok. Başka bir kayıt yeri seçin.",
             Ilk(HataAciklamasi.Metin(new UnauthorizedAccessException("Access to the path 'C:\\x' is denied."))));
         Kontrol("Kayıt yeri yok", "Kayıt yeri bulunamadı: klasör ya da sürücü yok (disk çıkarılmış olabilir). Başka bir kayıt yeri seçin.",

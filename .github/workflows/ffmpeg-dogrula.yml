@@ -470,7 +470,9 @@ jobs:
           if (-not $veri) { $s2 += "ara klasörde hevc.mp4 verisi görülmedi (klasör: '$($ara.Name)')" }
           if (-not $oldurulen.Count) { $s2 += 'sonlandırılacak hevc bulunamadı' }
           if ($rc2 -ne 5) { $s2 += "Smoke kodu $rc2 (hata: 5)" }
-          if ($log2 -notmatch '(?m)^HATA: ') { $s2 += 'HATA satırı yok' }
+          if ($log2 -notmatch '(?m)^HATA: HEVC kodlayıcı \(hevc\.exe\) dışarıdan kapatılmış olabilir \(kod (?:-1|1)\)\.[^\r\n]*Yeniden deneyin\.') {
+            $s2 += 'HEVC motorunun adı, dışarıdan kapanma açıklaması veya yeniden deneme önerisi eksik'
+          }
           if ($kalan2 -cne 'PARCA_KALAN=') { $s2 += "hatadan sonra kalan: '$kalan2'" }
           $icerik2 = @(Get-ChildItem -LiteralPath $c2 -Force -ErrorAction SilentlyContinue)
           if ($icerik2.Count) { $s2 += "çıktı klasörü boş değil: $($icerik2.Name -join ', ')" }

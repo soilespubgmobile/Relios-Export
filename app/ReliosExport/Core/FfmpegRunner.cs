@@ -71,6 +71,9 @@ public sealed class FfmpegRunner
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+        // Yalnızca günlük satırlarının düzeyini görünür kıl. İlerleme pipe:1 üzerinden ayrı okunur.
+        psi.ArgumentList.Add("-loglevel");
+        psi.ArgumentList.Add("level+info");
         foreach (var a in args)
         {
             psi.ArgumentList.Add(a);
@@ -82,6 +85,7 @@ public sealed class FfmpegRunner
         var errHead = new List<string>();
         var errTail = new Queue<string>();
         var atlanan = 0;
+        bool hataSatiriVar = false;
         p.ErrorDataReceived += (_, e) =>
         {
             if (e.Data is null)
@@ -91,6 +95,8 @@ public sealed class FfmpegRunner
 
             lock (errTail)
             {
+                // Günlüğün ortası kısaltılsa bile hata görüldüğü bilgisi kaybolmasın.
+                hataSatiriVar |= HataAciklamasi.HataSatiri(e.Data);
                 tumCikti?.Add(e.Data);
                 if (errHead.Count < 200)
                 {
@@ -194,11 +200,10 @@ public sealed class FfmpegRunner
                 son = errHead.Concat(errTail).Where(l => !string.IsNullOrWhiteSpace(l)).TakeLast(8).ToList();
             }
 
-            var aciklama = HataAciklamasi.Bul(gunluk)
-                           ?? (HataAciklamasi.CokmeMi(p.ExitCode) ? HataAciklamasi.CokmeAciklamasi(p.ExitCode) : $"ffmpeg hata verdi (kod {p.ExitCode}).");
+            var aciklama = HataAciklamasi.MotorMesaji(psi.FileName, p.ExitCode, gunluk, hataSatiriVar);
             throw new FfmpegHatasi(aciklama + Environment.NewLine + string.Join(Environment.NewLine, son), gunluk, p.ExitCode)
             {
-                CalistirilanKomut = $"\"{psi.FileName}\" " + ArgsBuilder.KomutMetni(args)
+                CalistirilanKomut = $"\"{psi.FileName}\" " + ArgsBuilder.KomutMetni(psi.ArgumentList)
             };
         }
 

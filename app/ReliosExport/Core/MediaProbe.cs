@@ -240,12 +240,13 @@ public static class MediaProbe
     private static bool Bilinmiyor(string? s) => s is null or "" or "unknown" or "unspecified" or "reserved";
 
     /// <summary>ffprobe çıkış kodu 0 değilse fırlatılan hata: Türkçe açıklama ilk satırda, ardından son 8 satır.</summary>
-    public static FfmpegHatasi OkumaHatasi(string stderr, int kod)
+    public static FfmpegHatasi OkumaHatasi(string stderr, int kod, string motor = "ffprobe")
     {
         var cikti = stderr.Trim();
-        var aciklama = HataAciklamasi.Bul(cikti) ?? $"Video dosyası okunamadı (kod {kod}).";
+        // Okuyucu -v error ile çağrılır, dolayısıyla boş olmayan her satır hata bildirir.
+        var aciklama = HataAciklamasi.MotorMesaji(motor, kod, cikti, cikti.Length != 0);
         var son = cikti.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => !string.IsNullOrWhiteSpace(l)).TakeLast(8);
-        return new FfmpegHatasi(aciklama + Environment.NewLine + string.Join(Environment.NewLine, son), cikti);
+        return new FfmpegHatasi(aciklama + Environment.NewLine + string.Join(Environment.NewLine, son), cikti, kod);
     }
 
     internal static async Task<string> RunProbeAsync(string ffprobePath, IReadOnlyList<string> argumanlar, CancellationToken ct)
@@ -280,7 +281,7 @@ public static class MediaProbe
         var err = await stderrTask;
         if (p.ExitCode != 0)
         {
-            throw OkumaHatasi(err, p.ExitCode);
+            throw OkumaHatasi(err, p.ExitCode, psi.FileName);
         }
 
         return json;

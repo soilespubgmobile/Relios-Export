@@ -95,10 +95,36 @@ public static class HataAciklamasi
     /// </summary>
     public static bool CokmeMi(int kod) => (uint)kod is >= 0xC0000000u and <= 0xC0FFFFFFu;
 
-    /// <summary>Çöken ffmpeg için Türkçe açıklama.</summary>
-    public static string CokmeAciklamasi(int kod) =>
-        $"FFmpeg beklenmedik biçimde kapandı (kod 0x{(uint)kod:X8}{((uint)kod == 0xC0000005u ? ", erişim ihlali" : (uint)kod == 0xC0000409u ? ", iç denetim" : string.Empty)}): "
-        + "bu ayar birleşimi kodlayıcıda bir hataya yol açıyor. Ayarları değiştirip (ör. nicemleme matrisi, geçmeli kodlama, iş parçacığı) yeniden deneyin.";
+    private static string MotorAdi(string yol) =>
+        Path.GetFileNameWithoutExtension(yol.Replace('\\', '/')).ToLowerInvariant() switch
+        {
+            "hevc" => "HEVC kodlayıcı (hevc.exe)",
+            "ffprobe" => "Video okuyucu (ffprobe)",
+            _ => "FFmpeg",
+        };
+
+    // FFmpeg'in level+info işaretleri ve x264/x265'in kendi hata satırları.
+    internal static bool HataSatiri(string satir) =>
+        satir.Contains("[error]", StringComparison.OrdinalIgnoreCase) ||
+        satir.Contains("[fatal]", StringComparison.OrdinalIgnoreCase) ||
+        satir.Contains("[panic]", StringComparison.OrdinalIgnoreCase) ||
+        satir.Contains("Conversion failed!", StringComparison.OrdinalIgnoreCase);
+
+    internal static string MotorMesaji(string yol, int kod, string gunluk, bool hataSatiriVar)
+    {
+        if (Bul(gunluk) is { } bilinen) return bilinen;
+        if (CokmeMi(kod)) return CokmeAciklamasi(kod, yol);
+
+        // Windows'ta Stop-Process -1, taskkill /F ise 1 döndürebilir.
+        // Motorun kendi hatası da 1 olabilir. Kod tek başına kanıt değildir.
+        var ad = MotorAdi(yol);
+        if (kod is -1 or 1 && !hataSatiriVar)
+            return $"{ad} dışarıdan kapatılmış olabilir (kod {kod}). Görev Yöneticisi veya güvenlik yazılımı işlemi durdurmuş olabilir. Yeniden deneyin.";
+        return $"{ad} hata verdi (kod {kod}).";
+    }
+
+    public static string CokmeAciklamasi(int kod, string yol = "ffmpeg") =>
+        $"{MotorAdi(yol)} beklenmedik biçimde kapandı (kod 0x{(uint)kod:X8}{((uint)kod == 0xC0000005u ? ", erişim ihlali" : (uint)kod == 0xC0000409u ? ", iç denetim" : string.Empty)}). Yeniden deneyin.";
 
     /// <summary>Bilinen bir hata ise Türkçe açıklaması, değilse null.</summary>
     public static string? Bul(string ffmpegCiktisi)
