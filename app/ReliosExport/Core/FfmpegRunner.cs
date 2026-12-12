@@ -230,18 +230,9 @@ public static class Exporter
         return path;
     }
 
-    /// <summary>
-    /// Kodlama sürerken yazılan yarım dosyanın adı: "&lt;çıktı&gt;.&lt;işlem numarası&gt;.part&lt;uzantı&gt;". Ad, programın
-    /// çalışan kopyasına özeldir (işlem numarası çalışan işlemler arasında tektir; bir kopya aynı anda tek video işler):
-    /// başka bir kopya aynı anda aynı adlı videoyu aynı klasöre aktarsa da iki FFmpeg aynı dosyaya yazamaz. 0.16.0'a
-    /// kadar ad "&lt;çıktı&gt;.part&lt;uzantı&gt;" idi: iki kopya aynı yarım dosyaya yazıp çıktıyı bozabiliyordu.
-    /// </summary>
-    public static string YarimDosyaAdi(string output, string uzanti)
-    {
-        string ad = $"{Path.GetFileName(output)}.{Environment.ProcessId:x}.part{uzanti}";
-        if (ad.Length > 255) ad = $"relios-{Guid.NewGuid():N}.part{uzanti}";
-        return Path.Combine(Path.GetDirectoryName(output) ?? "", ad);
-    }
+    // Sabit uzunluk: çıktı adı 255 birim olsa bile hem yarım dosya hem "-hevc" bileşeni sığar.
+    public static string YarimDosyaAdi(string output, string uzanti) =>
+        Path.Combine(Path.GetDirectoryName(output) ?? "", $"relios-{Environment.ProcessId:x}-{Guid.NewGuid():N}.part{uzanti}");
 
     /// <summary>
     /// Biten yarım dosyayı çıktının adına taşır ve taşındığı adı döndürür. Çıktının adı dışa aktarmanın başında seçilir;
@@ -519,6 +510,21 @@ public static class Exporter
         Action<EsitlemeRaporu>? onEsitleme,
         Action<string>? onNot, double butcePayi = 1)
     {
+        var uzanti = ArgsBuilder.Uzanti(a, ses);
+        var output = OutputPathFor(input, outputFolder, profile, uzanti);
+        var temp = YarimDosyaAdi(output, uzanti);
+        await using var alan = new KodlamaAlani(temp, mesaj => UyariYaz(input, mesaj, onNot));
+        try
+        {
+            // Klasör oluşturma izni, dosya oluşturma izninden ayrı olabilir. Ses ölçümünden önce dene.
+            alan.Hazirla(a, uzanti);
+        }
+        catch (FfmpegHatasi ex)
+        {
+            ex.GunlukDosyasi = HataAciklamasi.GunlukYaz(input, GunlukMetni(ex, input, profile, media, a, ses, null, []));
+            throw;
+        }
+
         var ekler = new List<string>();
         foreach (var bastaki in Notlar(media, a, ses))
         {
@@ -845,26 +851,9 @@ public static class Exporter
             }
         }
 
-        Directory.CreateDirectory(outputFolder);
-        var uzanti = ArgsBuilder.Uzanti(a, ses);
-        var output = OutputPathFor(input, outputFolder, profile, uzanti);
-        var temp = YarimDosyaAdi(output, uzanti);
-        // HEVC (0.24.0): ara görüntü dosyası (hevc.mp4, x265 istatistikleri) çıktının yanında, bu işe özel klasörde
-        // (HevcAraKlasoru): büyük ara dosya çıktının sürücüsüne yazılır, geçici klasörün sürücüsünü doldurmaz (Codex, 11 Aralık;
-        // boş alan denetimi ikisini birlikte sayar: OnKontrol). İş bitince, iptalde ve hatada silinir. H.264'te geçiş
-        // dosyaları (küçük) geçici klasörde kalır.
-        var gecisKlasoru = a.Video.Hevc
-            ? HevcAraKlasoru(temp, uzanti)
-            : Path.Combine(Path.GetTempPath(), "Relios Export", Guid.NewGuid().ToString("N"));
-        if (a.Video.Hevc)
-        {
-            // Aynı işlem numarasıyla çökmüş eski bir işin kalıntısı (adı bu işe özel): önce silinir.
-            await AraKlasoruSil(gecisKlasoru);
-        }
-
-        Directory.CreateDirectory(gecisKlasoru);
-        var hazirVideo = a.Video.Hevc ? Path.Combine(gecisKlasoru, "hevc.mp4") : null;
-        KomutPlani Plan() => ArgsBuilder.Olustur(a, media, input, ses, temp, Path.Combine(gecisKlasoru, "gecis"), olcum,
+        var hazirVideo = alan.HazirVideo;
+        var gecis = alan.GecisKlasoru == null ? null : Path.Combine(alan.GecisKlasoru, "gecis");
+        KomutPlani Plan() => ArgsBuilder.Olustur(a, media, input, ses, temp, gecis, olcum,
             duzeltme.Telafi, duzeltme.TasmaPayi, duzeltme.Sinirla, hazirVideo);
         var plan = new KomutPlani([], uzanti);
         try
@@ -877,7 +866,7 @@ public static class Exporter
                 var motor = Path.Combine(Tools.Folder, "hevc.exe");
                 if (!File.Exists(motor)) throw new FileNotFoundException("HEVC motoru eksik.", motor);
                 var bildirim = progress is null ? null : new Progress<double>(p => progress.Report(p * 0.9));
-                await VideoCiktisi.HevcYaz(a, media, input, hazirVideo, kbps, motor, bildirim, ct);
+                await VideoCiktisi.HevcYaz(a, media, input, hazirVideo, kbps, motor, bildirim, ct, alan.GecisKlasoru);
             }
             var n = plan.Gecisler.Count;
             var duzeltmeler = 0;
@@ -940,7 +929,6 @@ public static class Exporter
         finally
         {
             DeleteQuietly(temp);
-            await AraKlasoruSil(gecisKlasoru);
         }
 
         if (rapor is { Uygulandi: true } or { TepeZorla: true } or { TasmaPayi: > 0 })
@@ -1038,30 +1026,35 @@ public static class Exporter
         return sb.ToString();
     }
 
-    /// <summary>
-    /// HEVC'nin ara dosyalarının klasörü (0.24.0): yarım dosyanın adıyla, çıktının yanında
-    /// ("video_TikTok.mov.92c.part-hevc"; <see cref="YarimDosyaAdi"/>): işleme ve çıktıya özel, "*.part*" ile bulunur.
-    /// </summary>
+    internal static void UyariYaz(string input, string mesaj, Action<string>? onNot)
+    {
+        var gunluk = HataAciklamasi.GunlukYaz(input, input + Environment.NewLine + mesaj);
+        onNot?.Invoke("Uyarı: " + mesaj + (gunluk == null ? "" : " · Günlük: " + gunluk));
+    }
+
     public static string HevcAraKlasoru(string yarimDosya, string uzanti) => yarimDosya[..^uzanti.Length] + "-hevc";
 
-    /// <summary>
-    /// Klasörü içindekilerle siler; dosyası henüz bırakılmadıysa (kodlayıcı yeni kapandı) 10 kez 200 ms arayla yeniden dener.
-    /// Silinemezse sessizce kalır (geçici klasörde sonra silinir; çıktı klasöründe adı "*.part*").
-    /// </summary>
-    internal static async Task AraKlasoruSil(string klasor)
+    internal static async Task<bool> AraKlasoruSil(string klasor, int deneme = 10)
     {
-        for (var i = 0; i < 10 && Directory.Exists(klasor); i++)
+        for (int i = 0; i < deneme; i++)
         {
             try
             {
-                Directory.Delete(klasor, recursive: true);
-                return;
+                if ((File.GetAttributes(klasor) & FileAttributes.ReparsePoint) != 0) return false;
+                var dosyalar = Directory.GetFileSystemEntries(klasor);
+                if (dosyalar.Any(d => !KodlamaAlani.BilinenDosya(Path.GetFileName(d)) ||
+                        (File.GetAttributes(d) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)) return false;
+                foreach (var dosya in dosyalar) File.Delete(dosya);
+                Directory.Delete(klasor);
+                return true;
             }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return true; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                await Task.Delay(200);
+                if (i + 1 < deneme) await Task.Delay(200);
             }
         }
+        return false;
     }
 
     /// <summary>

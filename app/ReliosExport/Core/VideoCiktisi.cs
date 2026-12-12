@@ -127,12 +127,12 @@ internal static class VideoCiktisi
     }
 
     public static async Task HevcYaz(ProfilAyarlari a, MediaInfo m, string input, string output, int? kbps,
-        string motor, IProgress<double>? progress, CancellationToken ct)
+        string motor, IProgress<double>? progress, CancellationToken ct, string? gecisKlasoru)
     {
         bool ikiGecis = a.Video.Kodlayici == VideoKodlayici.X265 && a.Video.X265.Mod == HevcModu.IkiGecis;
         var secenekler = HevcSecenekleri.Olustur(a, ArgsBuilder.CiktiKareHizi(a, m), kbps, HevcSecenekleri.KaynakKareHizi(a, m));
-        // output her denemeye özgü geçici klasördedir. İstatistik ve cutree dosyaları da onunla silinir.
-        var istatistik = Path.Combine(Path.GetDirectoryName(output)!, "x265.stats");
+        // İki geçişin küçük dosyaları kısa bir yolda, büyük görüntü ise çıktının yanında.
+        var istatistik = ikiGecis ? Path.Combine(gecisKlasoru!, "x265.stats") : "";
         int toplam = ikiGecis ? 2 : 1;
         for (int gecis = 1; gecis <= toplam; gecis++)
         {

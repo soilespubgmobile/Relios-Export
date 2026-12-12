@@ -121,7 +121,7 @@ public static class HataAciklamasi
     /// </summary>
     public static string? GunlukYaz(string kaynak, string icerik)
     {
-        var ad = $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {Temizle(Path.GetFileNameWithoutExtension(kaynak))}.txt";
+        var ad = $"{DateTime.Now:yyyy-MM-dd HH-mm-ss-fffffff} {Guid.NewGuid():N} {Temizle(Path.GetFileNameWithoutExtension(kaynak))}.txt";
         foreach (var klasor in new[]
                  {
                      Path.Combine(AppPaths.VeriKlasoru, "Günlük"),

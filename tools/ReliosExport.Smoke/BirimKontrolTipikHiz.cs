@@ -154,13 +154,53 @@ internal static partial class BirimKontrol
         var ara = Exporter.HevcAraKlasoru(yarim, ".mov");
         Kontrol("Ara klasör çıktının klasöründe", Path.GetDirectoryName(cikti) ?? "", Path.GetDirectoryName(ara) ?? "");
         Kontrol("Ara klasörün adı yarım dosyanınki + \"-hevc\"",
-            $"klip_TikTok.mov.{Environment.ProcessId:x}.part-hevc", Path.GetFileName(ara));
+            Path.GetFileNameWithoutExtension(yarim) + "-hevc", Path.GetFileName(ara));
         Kontrol("Ara klasör \"*.part*\" ile bulunur (iptal / iki kopya denetimleri)", "True",
             System.IO.Enumeration.FileSystemName.MatchesSimpleExpression("*.part*", Path.GetFileName(ara)).ToString());
         var uzun = Exporter.YarimDosyaAdi(Path.Combine(Path.GetTempPath(), new string('a', 250) + ".mov"), ".mov");
         Kontrol("Çok uzun adda yarım dosya relios-<guid>: ara klasör de", "True",
             (Path.GetFileName(Exporter.HevcAraKlasoru(uzun, ".mov")).StartsWith("relios-", StringComparison.Ordinal)
              && Exporter.HevcAraKlasoru(uzun, ".mov").EndsWith(".part-hevc", StringComparison.Ordinal)).ToString());
+
+        foreach (int boy in new[] { 254, 255, 256 })
+        {
+            var govde = new string('a', boy - $".mov.{Environment.ProcessId:x}.part.mov".Length);
+            var parca = Exporter.YarimDosyaAdi(Path.Combine(Path.GetTempPath(), govde + ".mov"), ".mov");
+            Kontrol($"Eski ad {boy} birimken iki bileşen sığar", "True",
+                (Path.GetFileName(parca).Length <= 255 && Path.GetFileName(Exporter.HevcAraKlasoru(parca, ".mov")).Length <= 255).ToString());
+        }
+
+        var kok = Directory.CreateTempSubdirectory("relios-ara-").FullName;
+        var ornek = Exporter.YarimDosyaAdi(Path.Combine(kok, "a.mov"), ".mov");
+        var yer = Exporter.HevcAraKlasoru(ornek, ".mov");
+        var notlar = new List<string>();
+        var alan = new KodlamaAlani(ornek, notlar.Add);
+        var a2 = Varsayilanlar.TikTok();
+        a2.Video.X265.Mod = HevcModu.IkiGecis;
+        alan.Hazirla(a2, ".mov");
+        Kontrol("İstatistik TEMP içinde, görüntü çıktı sürücüsünde", "True",
+            (alan.GecisKlasoru!.StartsWith(KodlamaAlani.GeciciKok, StringComparison.Ordinal)
+             && alan.HazirVideo == Path.Combine(yer, "hevc.mp4")).ToString());
+        File.WriteAllText(Path.Combine(yer, "yabanci.txt"), "koru");
+        var ikinciAlan = new KodlamaAlani(ornek, notlar.Add);
+        try { ikinciAlan.Hazirla(a2, ".mov"); Kontrol("Klasör çakışması", "ret", "kabul"); }
+        catch (FfmpegHatasi ex)
+        {
+            Kontrol("Ara klasör hatası Türkçe ve günlükte yol var", "True",
+                (ex.Message.Contains("oluşturulamadı") && ex.Gunluk.Contains(yer)).ToString());
+        }
+        ikinciAlan.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        alan.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        Kontrol("Yabancı dosya korundu ve yolu bildirildi", "True",
+            (File.ReadAllText(Path.Combine(yer, "yabanci.txt")) == "koru" && notlar.Single().Contains(yer)).ToString());
+        File.Delete(Path.Combine(yer, "yabanci.txt"));
+        if (OperatingSystem.IsWindows())
+        {
+            using var kilit = new FileStream(Path.Combine(yer, "hevc.mp4"), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            Kontrol("Kilitli görüntüde silme başarısız", "False", Exporter.AraKlasoruSil(yer, 1).GetAwaiter().GetResult().ToString());
+        }
+        Exporter.AraKlasoruSil(yer).GetAwaiter().GetResult();
+        Directory.Delete(kok);
 
         // Silme: içindekilerle (hevc.mp4, x265.stats), yoksa sessiz.
         var klasor = Path.Combine(Path.GetTempPath(), "relios-birim-ara-" + Guid.NewGuid().ToString("N"));

@@ -2458,8 +2458,9 @@ internal static partial class BirimKontrol
             var cikti = Sonraki();
             Kontrol("Çıktının adı (klasör boş)", "video_TikTok.mov", Path.GetFileName(cikti));
             var yarim = Exporter.YarimDosyaAdi(cikti, ".mov");
-            Kontrol("Yarım dosyanın adı: çıktı + işlem numarası + .part + uzantı",
-                $"video_TikTok.mov.{Environment.ProcessId:x}.part.mov", Path.GetFileName(yarim));
+            Kontrol("Yarım dosya işlem ve işe özgüdür", "True",
+                (Path.GetFileName(yarim).StartsWith($"relios-{Environment.ProcessId:x}-", StringComparison.Ordinal)
+                 && yarim != Exporter.YarimDosyaAdi(cikti, ".mov")).ToString());
             Kontrol("Yarım dosya çıktıyla aynı klasörde", klasor, Path.GetDirectoryName(yarim) ?? string.Empty);
             Kontrol("Yarım dosyanın adı .part + uzantıyla biter (ffmpeg kabı uzantıdan seçer)", "True",
                 yarim.EndsWith(".part.mov", StringComparison.Ordinal).ToString());

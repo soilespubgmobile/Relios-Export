@@ -1483,10 +1483,12 @@ public partial class MainWindow : Window
                     ShowOverall(index, queue.Count, v, item.Kalan);
                 });
 
+                var notlar = new List<string>();
+                string[] Uyarilar() => notlar.Where(n => n.StartsWith("Uyarı: ", StringComparison.Ordinal)).ToArray();
+                string UyariSatiri() => Uyarilar().FirstOrDefault() is { } u ? " · " + u.Split(" · Günlük: ")[0] : "";
                 try
                 {
                     EsitlemeRaporu? esitleme = null;
-                    var notlar = new List<string>();
                     var girdi = Girdi(item, ayarlar, ayarMetni);
                     var output = await Exporter.ExportAsync(
                         item.Path,
@@ -1506,7 +1508,7 @@ public partial class MainWindow : Window
                     item.Status = "Hazır · " + Path.GetFileName(output)
                                   + (item.Gecen is { } sure ? " · " + FileItem.SureMetni(sure) : string.Empty)
                                   + DosyaBoyutu(output)
-                                  + (esitleme?.SatirMetni is { } sesSonucu ? " · " + sesSonucu : string.Empty);
+                                  + (esitleme?.SatirMetni is { } sesSonucu ? " · " + sesSonucu : string.Empty) + UyariSatiri();
                     // Programın ayarlarda yaptığı değişiklikler (ör. FDK'nin açmadığı birleşimde en yakın ayar) ipucunda kalır.
                     item.Detail = output
                                   + (notlar.Count > 0 ? "\n\nAyarlanan:\n" + string.Join("\n", notlar.Select(n => "• " + n)) : string.Empty)
@@ -1514,6 +1516,11 @@ public partial class MainWindow : Window
                     item.Sonuclar[profile.Kimlik] = new(girdi, output, FileItem.DosyaDamgasi.Oku(output), item.Status, item.Detail);
                     item.SonDenemeler.Remove(profile.Kimlik);
                     ok++;
+                }
+                catch (OperationCanceledException)
+                {
+                    item.Detail = Uyarilar().Length > 0 ? string.Join("\n", Uyarilar()) : null;
+                    throw;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException && KlasorHatasiMi(ex))
                 {
@@ -1525,7 +1532,8 @@ public partial class MainWindow : Window
                 {
                     item.State = ItemState.Failed;
                     var metin = HataAciklamasi.Metin(ex);
-                    item.Status = "Hata: " + FirstLine(metin);
+                    item.Status = "Hata: " + FirstLine(metin) + UyariSatiri();
+                    if (Uyarilar().Length > 0) metin += "\n" + string.Join("\n", Uyarilar());
                     item.GunlukYolu = (ex as FfmpegHatasi)?.GunlukDosyasi;
                     item.Detail = metin + (item.GunlukYolu is { } g ? "\n\nAyrıntılı günlük: " + g : string.Empty);
                     item.Progress = 0;
@@ -1538,7 +1546,9 @@ public partial class MainWindow : Window
         {
             etkin.State = ItemState.Canceled;
             etkin.Status = etkin.Sonuclar.ContainsKey(profile.Kimlik) ? "Son işlem iptal edildi" : "İptal edildi";
-            etkin.Detail = null;
+            if (etkin.Detail?.StartsWith("Uyarı: ", StringComparison.Ordinal) == true)
+                etkin.Status += " · " + etkin.Detail.Split(" · Günlük: ")[0];
+            else etkin.Detail = null;
             etkin.Progress = 0;
             SonDenemeyiSakla(etkin, profile.Kimlik);
             canceled = true;
