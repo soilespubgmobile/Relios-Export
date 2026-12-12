@@ -12,7 +12,7 @@ public static class Varsayilanlar
     /// TikTok (0.24.0; 11 Aralık 2026, kullanıcının seçimi: "en iyi kalite en düşük dosya boyutu", üst sınır 6000 / 12000,
     /// limit-sao, ses 48 kHz, eşitleme iki yön): x265 slow, CRF 24, en yüksek bit hızı 6000 kb/s (tampon 12000 kb, 2 sn),
     /// SAO açık (x265'in kendi değeri) + limit-sao, 8 bit Main, seviye x265'in (1080p60'ta 4.1), kare iş parçacığı x265'in
-    /// (işlemciye göre), MOV (hvc1). Anahtar kare en çok 10 saniyede bir (0.16.0'daki gibi). Ses FDK AAC-LC 128 kb/s 48 kHz
+    /// (işlemciye göre), MOV (hvc1). Anahtar kare aralığında hedef 10 sn. Ses FDK AAC-LC 128 kb/s 48 kHz
     /// stereo (<see cref="TikTokSesi"/>), LUFS -14 iki yönde (kısık ses yükseltilir, yüksek ses kısılır), tepe -1 dB.
     /// Kodlayıcı x264'e çevrilirse 0.16.0–0.23.9'un x264 ayarları (veryslow, CRF 24, 8000 / 12000), NVENC'e çevrilirse
     /// 0.10.0'ın NVENC ayarları kullanılır (alt bloklar <see cref="TikTok0230"/>'unki).

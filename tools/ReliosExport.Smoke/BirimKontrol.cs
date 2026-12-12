@@ -1471,7 +1471,7 @@ internal static partial class BirimKontrol
 
         // x264 / NVENC penceresinin komut notundaki örnek profilin kendi anahtar karesinden (kare hızı kaynakla aynıyken).
         static string Ornek(ProfilAyarlari a, double fps, bool nvenc = false) => AnahtarKareHesabi.OrnekMetni(a.AnahtarKare, fps, nvenc) ?? "yok";
-        Kontrol("Komut notu örneği: TikTok varsayılanı, 60 fps (10 sn)", "600", Ornek(Varsayilanlar.TikTok(), 60));
+        Kontrol("Komut notu örneği: TikTok varsayılanı, 60 fps (hedef 10 sn)", "600", Ornek(Varsayilanlar.TikTok(), 60));
         Kontrol("Komut notu örneği: TikTok varsayılanı, 29,97 fps", "300", Ornek(Varsayilanlar.TikTok(), 30000.0 / 1001));
         Kontrol("Komut notu örneği: YouTube varsayılanı, 60 fps", "100 / 51", Ornek(Varsayilanlar.YouTube(), 60));
         Kontrol("Komut notu örneği: YouTube varsayılanı, NVENC (yalnızca en fazla)", "100", Ornek(Varsayilanlar.YouTube(), 60, nvenc: true));
@@ -1704,7 +1704,7 @@ internal static partial class BirimKontrol
             $"{Bos(x264Eski.VbvMaks)} {Bos(x264Eski.VbvTampon)} {Json(Varsayilanlar.TikTok0110().Video.Nvenc)}");
         Kontrol("TikTok varsayılanı: boyut ve kare hızı kaynakla aynı, MOV", "Kaynak Kaynak Mov",
             $"{yeniTt.Video.Cozunurluk} {yeniTt.Video.KareHiziModu} {yeniTt.Video.Kap}");
-        Kontrol("TikTok varsayılanı: anahtar kare en çok 10 sn (en az ve sahne eşiği x264'ün)", "Saniye 10 boş boş",
+        Kontrol("TikTok varsayılanında anahtar kare aralığı için hedef 10 sn (en az ve sahne eşiği kodlayıcının)", "Saniye 10 boş boş",
             $"{yeniTt.AnahtarKare.Birim} {yeniTt.AnahtarKare.EnBuyuk} {Bos(yeniTt.AnahtarKare.EnKucuk)} {Bos(yeniTt.AnahtarKare.SahneDegisimi)}");
         Kontrol("TikTok varsayılanı: NVENC'e geçilirse 0.10.0'ın ayarı (CBR 34375)", "Cbr 34375", $"{yeniTt.Video.Nvenc.Mod} {yeniTt.Video.Nvenc.BitHizi}");
         Kontrol("TikTok varsayılanı: LUFS eşitleme açık, -14", "True -14",

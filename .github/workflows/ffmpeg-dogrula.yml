@@ -8,7 +8,7 @@ name: FFmpeg dogrulama (Windows)
 #    (tools/saglamlik_kontrol.py: sure, kare sayisi, senkron, dondurme, renk, kirpma) karsilastirilir.
 #    Programin urettigi komut, XviD4PSP ile dogrulanan 0.3.0'in komutuyla harf harf karsilastirilir.
 # 3) Diger ayarlar da denenir: YouTube ve TikTok varsayilani (0.24.0: x265 slow CRF 24, en cok 6000 kb/s (tampon 12000),
-#    SAO + limit-sao, kapali GOP, anahtar kare en cok 10 sn, MOV hvc1; FDK AAC 128 kb/s 48 kHz, LUFS iki yon; HEVC motoru
+#    SAO + limit-sao, kapali GOP, anahtar kare hedefi 10 sn, MOV hvc1; FDK AAC 128 kb/s 48 kHz, LUFS iki yon; HEVC motoru
 #    onayli hevc.exe), 0.23.9'un TikTok varsayilani (--profil tiktok-0239 = "TikTok x264 (onceki)": x264 veryslow CRF 24,
 #    8000 / 12000, 16 referans kare; FDK AAC 128 kb/s 44,1 kHz), 2 / 3 gecisli x264, WAV sesli MOV, siyah kenar, sessiz,
 #    ses seviyesi / gecikme, HE-AAC, NVENC komutu (0.10.0'in TikTok varsayilani; tools/ayar_kontrol.py).
@@ -566,9 +566,9 @@ jobs:
             # 0.24.0 TikTok varsayilani: gercek kodlama hevc.exe (NUT borusu) ile. Seviyeyi x265 kendisi secer (level.cpp):
             # 1080p60 + en yuksek 6000 kb/s -> 4.1, 1080x1920 29,97 -> 4.0 (yerelde x265 3.5 ile denendi). Ayar satiri (SEI)
             # x265'in gercekten uyguladigini gosterir: CRF, VBV, anahtar kare, ileri bakis 60 (B-kare slow'un 4'u), SAO acik + limit-sao, kapali GOP.
-            @{ ad = 'TikTok varsayilani (0.24.0): 1080p60 yatay HEVC Main@4.1 hvc1 (x265 slow CRF 24, en cok 6000 kb/s / tampon 12000, ileri bakis 60, SAO + limit-sao, kapali GOP, anahtar kare 10 sn = 600; FDK AAC 128 kb/s 48 kHz)'; k = '01_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
+            @{ ad = 'TikTok varsayilani (0.24.0): 1080p60 yatay HEVC Main@4.1 hvc1 (x265 slow CRF 24, en cok 6000 kb/s / tampon 12000, ileri bakis 60, SAO + limit-sao, kapali GOP, anahtar kare icin hedef 10 sn = 600 kare; FDK AAC 128 kb/s 48 kHz)'; k = '01_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
                ayar = @('kap=mov', 'vcodec=hevc', 'etiket=hvc1', 'profil=Main', 'pix=yuv420p', 'seviye=4.1', 'x265:crf=24.0', 'x265:vbv-maxrate=6000', 'x265:vbv-bufsize=12000', 'x265:keyint=600', 'x265:rc-lookahead=60', 'x265:bframes=4', 'x265:sao=1', 'x265:limit-sao=1', 'x265:open-gop=0', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=48000', 'ac=2') },
-            @{ ad = 'TikTok varsayilani (0.24.0): 1080x1920 29.97 fps HEVC Main@4.0 (anahtar kare 300 kare = 10 sn)'; k = '02_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
+            @{ ad = 'TikTok varsayilani (0.24.0): 1080x1920 29.97 fps HEVC Main@4.0 (anahtar kare icin hedef 10 sn, 300 kare)'; k = '02_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
                ayar = @('kap=mov', 'vcodec=hevc', 'etiket=hvc1', 'profil=Main', 'pix=yuv420p', 'seviye=4.0', 'x265:crf=24.0', 'x265:vbv-maxrate=6000', 'x265:vbv-bufsize=12000', 'x265:keyint=300', 'x265:rc-lookahead=60', 'x265:bframes=4', 'x265:sao=1', 'x265:limit-sao=1', 'x265:open-gop=0', 'acodec=aac', 'aprofil=LC', 'abit=128000±5%', 'ar=48000', 'ac=2') },
             @{ ad = 'TikTok varsayilani (0.24.0): telefon (dondurulmus HEVC 10 bit) -> HEVC Main 8 bit 1080x1920 30 fps (seviye 4.0)'; k = '03_'; arg = @(); sag = @('--boyut', 'kaynak', '--fps', 'kaynak')
                ayar = @('kap=mov', 'vcodec=hevc', 'etiket=hvc1', 'profil=Main', 'pix=yuv420p', 'boyut=1080x1920', 'seviye=4.0', 'x265:rc-lookahead=60', 'x265:limit-sao=1', 'acodec=aac', 'ar=48000', 'ac=2') },
@@ -1191,7 +1191,7 @@ jobs:
           # Gercekci (sikistirilabilir) goruntu, 30 sn. (Saf parazitte x264'un qpmax 33 siniri bit hizini asar; bu
           # uc durum tahminin ipucunda yazar.)
           ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=30 -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 30 -pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 18 -c:a aac -ac 2 -y $src
-          # Zor goruntu (gurultulu 1080p60, 10 sn): TikTok varsayilaninin CRF 24'u 8000 kb/s ust sinirini asar, sinir tutmali.
+          # Zor goruntu (gurultulu 1080p60, 10 sn): 0.23.9 x264 TikTok ayarinda 8000 kb/s VBV denetimi.
           $zor = Join-Path $PWD 'boyut_zor.mov'
           ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=60 -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 10 -vf "noise=alls=25:allf=t+u" -pix_fmt yuv420p -c:v libx264 -preset veryfast -crf 12 -c:a aac -ac 2 -y $zor
           # Uzun, hareketli goruntu (0.24.0, Codex): 60 sn 720p60, kayan desen + orta gurultu.

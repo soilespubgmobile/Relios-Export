@@ -4,11 +4,17 @@ Windows için çevrimdışı video dışa aktarma programı. TikTok, Instagram v
 
 ## 0.24.0
 
-TikTok'un fabrika ayarı HEVC (x265) oldu: slow, CRF 24, en yüksek bit hızı 6000 kb/s (tampon 12000 kb), ileri bakış 60 kare, SAO açık ve sınırlı (limit-sao, yeni ayar), iş parçacığı sayısı x265'in; anahtar kare en çok 10 saniyede bir, kapalı GOP; boyut ve kare hızı kaynakla aynı; MOV (hvc1). Ses FDK AAC 128 kb/s 48 kHz; ses yüksekliği -14 LUFS'a iki yönde getirilir (kısık ses yükseltilir, yüksek ses kısılır). Ayarlar oyun kayıtlarında ve TikTok'un yeniden kodlamasının benzetiminde ölçülerek seçildi: eski x264 TikTok ayarına göre dosya oyun kliplerinde yaklaşık %22, gerçek bir OBS kaydında %11 küçük; 6000 sınırında ileri bakış 60 aynı boyutta en zor karelerin kalitesini artırıyor (CRF 25 / 26, daha büyük tampon ve slower bu ölçütte daha kötü). Instagram ve YouTube'un fabrika ayarları değişmedi.
+TikTok'un fabrika ayarı artık **HEVC / x265 slow, 8 bit Main, CRF 24**. VBV ayarı 6000 kb/s, tampon 12000 kb. İleri bakış 60 kare. SAO açık ve sınırlı (`limit-sao`). İş parçacığı sayısını x265 seçer. Kapalı GOP kullanılır. Anahtar kare aralığında hedef 10 sn. Çözünürlük ve kare hızı kaynaktan alınır. Çıktı MOV (hvc1), ses FDK AAC-LC 128 kb/s 48 kHz stereodur. Kısık ses yükseltilir, yüksek ses kısılır. Hedef −14 LUFS.
 
-Ayar geçişi: hiç değiştirilmemiş 0.16.0–0.23.9 TikTok ayarı (görüntü ve ses ayrı ayrı) yeni fabrika ayarına geçer; değiştirilmiş ayar, ön ayarlar, kendi varsayılan, kayıtlı fabrika ayarı ve kişisel profiller olduğu gibi kalır. Eski sürümün yarım listesi geri yüklenirse liste kendi ayarıyla biter; profil, liste bitip program yeniden açılınca yeni sürüme geçer.
+Önceki x264 TikTok ayarına göre dosyalar oyun kliplerinde yaklaşık %22, bir OBS kaydında %11 küçüldü. Oyun kliplerinde 60 kare ileri bakış, dosya boyutu hemen hemen aynı kalırken en zor karelerin kalitesini ortalamada artırdı. Instagram ve YouTube'un fabrika ayarları değişmedi.
 
-Değişken kare hızlı kaynakta x265'e karelerin çoğunun kare hızı verilir: kalite ve bit hızı sınırı kare süresine göre doğru hesaplanır. x265'te bekleyen satırda “tahmini” boyut yazar (en yüksek bit hızına göre; kesin sınır değildir). HEVC'nin ara dosyası çıktının yanında, işe özel klasörde durur; iş bitince, iptalde ve hatada silinir; boş alan uyarısı onu da sayar. Kodlayıcı adları: “H.264 · x264 (işlemci)”, “H.264 · NVENC (NVIDIA)”, “HEVC / H.265 · x265 (işlemci)”, “HEVC / H.265 · NVENC (NVIDIA)”.
+0.16.0–0.23.9 TikTok profilinin görüntü ve ses ayarları ayrı ayrı karşılaştırılır. Yalnızca önceki fabrika ayarıyla birebir eşleşen bölüm güncellenir. Ön ayarlar, kendi varsayılanlarınız, kayıtlı fabrika ayarları ve kişisel profiller korunur. Eski yarım liste kendi ayarıyla geri yüklenir. Bekleyen liste, profilin açılıştaki geçişini engellemez. Elle değişiklik veya ön ayar seçimi bu geçişten önceliklidir.
+
+Değişken kare hızında x265, CRF için karelerin çoğunluğuna göre belirlenen tipik hızı kullanır. Bit hızı, iki geçiş, CBR ve hedef MB için çözülen kare sayısı görüntü süresine bölünür. Zamanları korunan kaynaklarda bu işlem ek okuma gerektirebilir. VBV her bir saniyeye kesin bir boyut sınırı koymaz. Bekleyen satırda tahmini dosya boyutu gösterilir.
+
+HEVC ara görüntüsü çıktının yanında işe özel bir klasörde tutulur. İki geçişin küçük istatistik dosyaları geçici klasöre yazılır. İş bitince, iptalde veya hatada klasörler temizlenir. Temizlik başarısız olursa ya da işlem sırasında kaynak değişirse uyarı ve günlük oluşturulur. Boş alan denetimi HEVC ara görüntüsünü de hesaba katar.
+
+Kodlayıcı seçenekleri “H.264 · x264 (işlemci)”, “H.264 · NVENC (NVIDIA)”, “HEVC / H.265 · x265 (işlemci)” ve “HEVC / H.265 · NVENC (NVIDIA)” adlarıyla gösterilir.
 
 Bilgi: HEVC MOV dosyasını Windows'un kendi oynatıcısında açmak için “HEVC Video Uzantıları” gerekir. 0.24.0'ın ayar dosyası 0.23.9 ile açılırsa 0.23.9 bu sürümde kaydedilen ayarları fabrika ayarına döndürür: eski sürüme dönülecekse o sürüm kendi klasöründeki ayar dosyasıyla açılmalı. 0.17.1 x265'i bilmez; TikTok'u x264 ayarıyla açar.
 
@@ -126,18 +132,18 @@ GitHub Actions, onaylı 9.0.3 ana motorunun SHA-256 değerlerini doğrular. Gör
 - `app/ReliosExport/` : Program (.NET 11 WPF, tek exe; FFmpeg içinde). Arayüz Relios Vision / Relios Color /
   Relios Audio ile aynı tasarım dilinde.
   - Her profilin (TikTok, Instagram, YouTube) kendi ayarları vardır; sağdaki ayar panelinde üç bölüm:
-    Video (çözünürlük, kare hızı, x264 / NVENC), Ses (kaynak, gecikme, seviye, örnekleme, kanal,
+    Video (çözünürlük, kare hızı, x264 / x265 / NVENC), Ses (kaynak, gecikme, seviye, örnekleme, kanal,
     FDK AAC / WAV) ve Anahtar kare. x264, NVENC ve FDK AAC'nin bütün ayarları XviD4PSP'deki gibi
     sekmeli pencerelerde. Ayarlar adıyla ön ayar olarak kaydedilebilir.
-  - TikTok varsayılanı (0.16.0): x264 veryslow, CRF 24, en yüksek bit hızı 8000 kb/s (tampon 12000 kb = 1,5 saniye),
-    High profil, 16 referans kare, önden bakış 250 (diğer x264 ayarları hız ayarının: 8 B-kare, B-piramit, umh, subme 10,
-    trellis 2, 8x8 DCT); anahtar kare en çok 10 saniyede bir (en az ve sahne eşiği x264'ün); çözünürlük, kare hızı
-    (60 fps korunur) ve seviye kaynakla aynı (16 referans kare yetmezse yükselir: 1080p'de 5.1); ses FDK AAC-LC 128 kb/s
-    44,1 kHz stereo; MOV. 60 saniyelik video en çok ~62 MB (bekleyen satırda "en çok" yazar). TikTok yüklenen videoyu
+  - **TikTok varsayılanı (0.24.0)** HEVC / x265 slow, 8 bit Main, CRF 24, VBV 6000 kb/s ve 12000 kb tampon kullanır.
+    İleri bakış 60 kare, SAO açık ve sınırlıdır. GOP kapalıdır. Anahtar kare aralığında hedef 10 sn.
+    Aralık kare sayısına çevrilir. Değişken kare hızında geçen süre farklı olabilir. Boyut ve kare hızı kaynakla aynıdır.
+    MOV (hvc1) dosyasında ses FDK AAC-LC 128 kb/s, 48 kHz stereodur. Ses yüksekliği iki yönde −14 LUFS'a ayarlanır.
+    60 saniye için tahmini boyut yaklaşık 46 MB'dır. TikTok yüklenen videoyu
     kendisi yeniden kodlar: TikTok'un kendi sayfalarındaki video bilgisine göre 1080p sürümü H.265, dikey 1080×1920
     60 fps PUBG videolarında 2,2–2,4 Mb/s (bütün 1080p 60 fps örneklerde 1,6–3,4 Mb/s); 60 fps yalnızca 1080p sürümde
     kalıyor, 720p ve 540p 30 fps.
-    Neden üst sınır (0.14.0'da 6000, 0.16.0'da 8000; `tools/tiktok_calisma.py`, `tiktok-calisma.yml`): yedi 1080p60 oyun videosu (Xiph'in
+    **Önceki x264 sürümlerindeki ölçümler** (0.14.0'da 6000, 0.16.0'da 8000, `tools/tiktok_calisma.py`, `tiktok-calisma.yml`): yedi 1080p60 oyun videosu (Xiph'in
     herkese açık oyun kayıtları) ve kullanıcının PUBG kaydı her ayarla kodlanıp bu dönüşümün benzetiminden (x265,
     1080p60 2,3 Mb/s; 720p30 1,2 Mb/s) geçirildi, kalite kaynağa göre VMAF (telefon modeli dahil), PSNR, SSIM ve
     bantlanma (CAMBI) ile ölçüldü. Zor sahnelerde CRF 24'ün 12–20 Mb/s'i boşa gidiyor: 6000 kb/s üst sınırla dosya
@@ -151,7 +157,7 @@ GitHub Actions, onaylı 9.0.3 ana motorunun SHA-256 değerlerini doğrular. Gör
     kaydının tamamında (SSIM, dosya / TikTok benzetimi sonrası): sınırsız 28,6 MB 0,9626 / 0,8729; 8000 / 12000 22,1 MB
     0,9513 / 0,8719; 8000 / 16000 22,6 MB 0,9523 / 0,8713; 6000 / 12000 17,2 MB 0,9374 / 0,8692. 8000 / 12000 TikTok
     sonrası 8000 / 16000 ile aynı, dosya %2 küçük; tampon 0.14.0'daki gibi 12000.
-    Son kullanılan ayar 0.10.0'ın, 0.11.0–0.13.1'in ya da 0.14.0–0.15.0'ın değiştirilmemiş TikTok ayarıysa kendiliğinden yenisine geçer;
+    0.16.0'a geçişte son kullanılan ayar 0.10.0'ın, 0.11.0–0.13.1'in ya da 0.14.0–0.15.0'ın değiştirilmemiş TikTok ayarıysa kendiliğinden yenisine geçer;
     kullanıcının değiştirdiği kısım, LUFS eşitleme seçimi ve ön ayarlar olduğu gibi kalır.
   - TikTok'ta NVENC seçilirse 0.10.0'ın varsayılanı kullanılır: ekran kartıyla (NVENC H.264) CBR 34375 kb/s, tampon 1
     saniye; H.264 profili ve seviyesi kaynakla aynı; B-kare yok, 3 referans kare. NVENC seviyeyi katı denetler: kaynağın seviyesi çıktının boyutuna, kare hızına,

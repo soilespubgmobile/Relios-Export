@@ -51,7 +51,7 @@ internal static partial class BirimKontrol
             Yaz(eski), Yaz(yalnizFark));
         Kontrol("TikTok: boyut ve kare hızı kaynakla aynı, MOV", "Kaynak Kaynak Mov .mov",
             $"{tt.Video.Cozunurluk} {tt.Video.KareHiziModu} {tt.Video.Kap} {tt.Uzanti}");
-        Kontrol("TikTok: anahtar kare en çok 10 sn, en az ve sahne eşiği x265'in, kapalı GOP", "Saniye 10 boş boş False",
+        Kontrol("TikTok anahtar kare aralığında hedef 10 sn, en az ve sahne eşiği x265'in, kapalı GOP", "Saniye 10 boş boş False",
             $"{tt.AnahtarKare.Birim} {tt.AnahtarKare.EnBuyuk} {Bos(tt.AnahtarKare.EnKucuk)} {Bos(tt.AnahtarKare.SahneDegisimi)} {tt.AnahtarKare.AcikGop}");
 
         // 2) Ses: FDK AAC-LC 128 kb/s 48 kHz, eşitleme -14 iki yön, tepe -1.

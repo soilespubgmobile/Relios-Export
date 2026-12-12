@@ -292,8 +292,8 @@ public sealed partial class AppSettings
             if (!onAyar && id == ExportProfileId.TikTok && a.Surum < 12)
             {
                 // 0.10.0'a kadarki TikTok varsayılanı (NVENC CBR 34375 kb/s, 30 karede bir anahtar kare, WAV 16 bit
-                // 48 kHz): değiştirilmemiş kısımlar yeni varsayılana geçer (x264 veryslow CRF 24, en çok 10 saniyede bir
-                // anahtar kare, FDK AAC 128 kb/s 44,1 kHz). Kullanıcının değiştirdiği kısım, LUFS eşitleme seçimi ve ön
+                // 48 kHz): değiştirilmemiş kısımlar yeni varsayılana geçer (x264 veryslow CRF 24,
+                // anahtar kare aralığında hedef 10 sn, FDK AAC 128 kb/s 44,1 kHz). Kullanıcının değiştirdiği kısım, LUFS eşitleme seçimi ve ön
                 // ayarlar olduğu gibi kalır.
                 // Hedef 0.11.0–0.23.9'un varsayılanı (dondurulmuş); 0.24.0'ın değişikliği aşağıdaki sürüm 15 adımında.
                 var eski = Varsayilanlar.TikTokNvenc();
