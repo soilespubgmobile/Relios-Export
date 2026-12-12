@@ -32,9 +32,7 @@ internal static class KuyrukTaramasi
         static void Bas(ButtonBase b) => MainWindow.KontrolTikla(b);
         void EskiListeGecisiniDene()
         {
-            // 0.24.0: 0.23.9'un yarım listesi (TikTok x264, ayar sürümü 14) kendi ayarıyla geri yüklenir; liste beklerken TikTok
-            // o ayarda kalır; liste bitip (burada: silinip) program yeniden açılınca değiştirilmemiş TikTok profili yeni fabrika
-            // ayarına (x265, 48 kHz, iki yön) geçer, işaret silinir (AppSettings.KuyrukGecisleri).
+            // Bekleyen v14 listesi x264 ayarını saklar. Hazır profil açılışta bağımsız olarak v15'e geçer.
             string eskiYol = Path.Combine(alan, "eski-yarim-liste.json");
             var eski = Varsayilanlar.TikTok0230();
             eski.Surum = 14;

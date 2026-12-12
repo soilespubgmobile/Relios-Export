@@ -287,15 +287,16 @@ GitHub Actions, onaylı 9.0.3 ana motorunun SHA-256 değerlerini doğrular. Gör
     geri açılır). İki pencere aynı `ayarlar.json`'ı birbirinin üstüne yazmaz, aynı video iki kez işlenmez. Yalnızca
     Windows'un oturuma özel adlandırılmış nesneleri kullanılır (ağ, dosya, kayıt defteri yok); açık kopya 5 saniyede
     yanıt vermezse ya da denetim yapılamazsa program her zamanki gibi açılır. Başka klasördeki kopya ya da başka sürüm
-    ayrıca açılabilir; o durumda da çıktılar çakışmaz: kodlama sürerken yazılan yarım dosyanın adı kopyaya özeldir
-    (`<çıktı>.<işlem numarası>.part<uzantı>`; 0.16.0'a kadar `<çıktı>.part<uzantı>` idi, iki kopya aynı adlı videoyu
-    aynı klasöre aktarırsa aynı dosyaya yazıp çıktıyı bozabiliyordu), biten dosya ad bu sırada alındıysa sıradaki boş
-    ada (`_2`, `_3` …) taşınır.
+    ayrıca açılabilir. Yarım dosya adı her iş için benzersizdir (`relios-<işlem numarası>-<iş kimliği>.part<uzantı>`).
+    Biten dosyanın adı kodlama sırasında alınırsa sıradaki boş ad kullanılır (`_2`, `_3` …).
+    Sonraki açılışta yalnızca son kayıt yeri, yarım listenin çıktı konumu ve programın kendi geçici alanı taranır.
+    Çalışan işlerin dosyaları, tanınmayan adlar ve yabancı içerik bulunan klasörler korunur.
   - Ayarlar program klasöründeki `ayarlar.json` dosyasında, hata günlükleri `Günlük` klasöründe durur
     (kurulum yok). 0.17.0'ın yazdığı dosyayı 0.16.1 ve öncesi de okur: Instagram'ın ayarları, ön ayarları ve kendi
     varsayılanlar eski sürümlerin bilmediği alanlarda durur (eski sürüm onları yok sayar, TikTok ve YouTube'unkileri
-    okur; eski sürüm kaydedince o alanlar düşer). Okunamayan bir ayar dosyası `ayarlar.okunamayan.json` adıyla
-    saklanır, program fabrika ayarlarıyla açılır. Program bir arşivin içinden (WinRAR, 7-Zip, zip) açılırsa arşiv programı exe'yi geçici bir
+    okur; eski sürüm kaydedince o alanlar düşer). Okunamayan ayar ve yarım liste dosyaları tarih ve benzersiz kimlikle yedeklenir.
+    Her biri için son beş yedek saklanır. Eski tarihsiz yedekler korunur. Ayarlar okunamazsa program fabrika ayarlarıyla açılır.
+    Program bir arşivin içinden (WinRAR, 7-Zip, zip) açılırsa arşiv programı exe'yi geçici bir
     klasöre açar ve kapanınca siler; o durumda ayarlar ve günlükler `%LOCALAPPDATA%\Relios Export` klasörüne yazılır.
 - `ffmpeg-build/` : FFmpeg'in (libfdk_aac dahil, ağ desteği kapalı) Windows 64-bit derlemesi.
   GitHub Actions'ta en son kararlı sürümlerle derlenir. Programın içine gömülen onaylı derleme `ONAYLI_DERLEME`'de

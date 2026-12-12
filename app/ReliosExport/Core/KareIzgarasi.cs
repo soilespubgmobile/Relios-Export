@@ -19,10 +19,11 @@ public sealed record KaynakZamani(bool Korunur, string Ayrinti, double KareHizi 
 
     /// <summary>
     /// Kaynağın zamanları korunuyorsa karelerin çoğunun kare hızı ("30000/1001"; <see cref="KareIzgarasi.KareHizlariniEkle"/>):
-    /// x265'e bu verilir (<see cref="HevcSecenekleri.KaynakKareHizi"/>). Izgarada ya da hesaplanamadıysa null (x265,
+    /// x265'e CRF modunda bu verilir (<see cref="HevcSecenekleri.KaynakKareHizi"/>). Izgarada ya da hesaplanamadıysa null (x265,
     /// FFmpeg'in tahminini kullanır: 0.24.0'ın ilk hâli).
     /// </summary>
     public string? TipikKareHizi { get; init; }
+    /// <summary>Bit bütçesi için çözülen kare sayısı / görüntü süresi. Standart hıza yuvarlanmaz.</summary>
     public string? OrtalamaKareHizi { get; init; }
 
     /// <summary>Tanı satırı ("TIPIK_KARE_HIZI=30/1", yoksa "-"; tools/kare_izgarasi.py --tipik aynı satırı üretir).</summary>

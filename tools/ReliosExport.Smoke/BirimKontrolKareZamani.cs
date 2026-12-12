@@ -346,6 +346,10 @@ internal static partial class BirimKontrol
                         if (n == 1) Kontrol(ad + " iki ayrı yedek", "bozuk0 bozuk1",
                             string.Join(" ", Directory.GetFiles(klasor, ad + ".okunamayan.*.json").Select(File.ReadAllText).Order()));
                     }
+                    Kontrol(ad + " tarih ve benzersiz kimlik", "True",
+                        Directory.GetFiles(klasor, ad + ".okunamayan.*.json").All(d =>
+                            System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d),
+                                "^" + ad + @"\.okunamayan\.[0-9]{8}-[0-9]{6}-[0-9]{7}-[a-f0-9]{32}\.json$")).ToString());
                     Kontrol(ad + " beş tarihli yedek ve eski dosya", $"5 ilk {!tasi}",
                         $"{Directory.GetFiles(klasor, ad + ".okunamayan.*.json").Length} {File.ReadAllText(eski)} {File.Exists(yol2)}");
                 }

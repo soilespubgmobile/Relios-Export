@@ -395,6 +395,6 @@ internal static partial class BirimKontrol
         Kontrol("Bilinmeyen profilin ön ayarı: dosya okunamaz", "okunamadı",
             AppSettings.Oku("""{ "on_ayarlar": [ { "ad": "x", "profil": "Snapchat", "ayarlar": {} } ] }""") is null ? "okunamadı" : "okundu");
         Kontrol("Bozuk JSON: okunamaz", "okunamadı", AppSettings.Oku("{ \"profiller\": ") is null ? "okunamadı" : "okundu");
-        Kontrol("Okunamayan dosyanın kopyasının adı", "ayarlar.okunamayan.json", Path.GetFileName(AppSettings.OkunamayanDosya));
+        // Yedek adları ve saklama sınırı disk üzerinde BirimKontrolKareZamani içinde doğrulanır.
     }
 }

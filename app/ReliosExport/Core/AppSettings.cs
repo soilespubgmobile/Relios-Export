@@ -164,8 +164,6 @@ public sealed partial class AppSettings
 
     private static string FilePath => Path.Combine(AppPaths.VeriKlasoru, "ayarlar.json");
 
-    public static string OkunamayanDosya => Path.Combine(AppPaths.VeriKlasoru, "ayarlar.okunamayan.json");
-
     // ---------------------------------------------------------------- varsayılan
 
     /// <summary>
