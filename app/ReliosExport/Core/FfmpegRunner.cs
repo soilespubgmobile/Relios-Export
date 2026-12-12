@@ -371,6 +371,7 @@ public static class Exporter
         YerelYol.Denetle(input);
         YerelYol.Denetle(outputFolder);
         if (elleSes != null) YerelYol.Denetle(elleSes);
+        using var izleyici = new KaynakIzleyici(input, mesaj => UyariYaz(input, mesaj, onNot));
         var a = ayarlar.Kopya();
         MediaInfo media;
         try

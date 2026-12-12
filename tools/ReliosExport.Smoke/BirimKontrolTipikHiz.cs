@@ -171,6 +171,16 @@ internal static partial class BirimKontrol
         }
 
         var kok = Directory.CreateTempSubdirectory("relios-ara-").FullName;
+        var kaynakDosya = Path.Combine(kok, "buyuyen.mov");
+        File.WriteAllText(kaynakDosya, "a");
+        var degisim = new List<string>();
+        using (new KaynakIzleyici(kaynakDosya, degisim.Add)) { }
+        Kontrol("Sabit kaynak uyarısız", "0", degisim.Count.ToString());
+        using (new KaynakIzleyici(kaynakDosya, degisim.Add)) File.AppendAllText(kaynakDosya, "b");
+        using (new KaynakIzleyici(kaynakDosya, degisim.Add)) File.SetLastWriteTimeUtc(kaynakDosya, DateTime.UtcNow.AddMinutes(-10));
+        using (new KaynakIzleyici(kaynakDosya, degisim.Add)) File.Delete(kaynakDosya);
+        Kontrol("Büyüme, zaman değişikliği ve kaybolma uyarısı", "3 True",
+            $"{degisim.Count} {degisim[0].Contains("2 bayt")}");
         var ornek = Exporter.YarimDosyaAdi(Path.Combine(kok, "a.mov"), ".mov");
         var yer = Exporter.HevcAraKlasoru(ornek, ".mov");
         var notlar = new List<string>();
