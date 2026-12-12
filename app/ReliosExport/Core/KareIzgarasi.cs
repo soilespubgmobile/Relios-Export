@@ -157,27 +157,68 @@ public static class KareIzgarasi
             return null;
         }
 
-        var sirali = zamanlar.Order().ToList();
-        int k = Math.Min(TipikPencere, sirali.Count - 1);
-        var sureler = new List<Int128>();
-        for (int i = 0; i + k < sirali.Count; i++)
+        // Kararlı bölümleri ayır. Aynı hızdaki 16/17 ms gibi komşu süreler tek bölüm.
+        // Uzun boşluğu veya bölüm sınırını aşan bir pencere sahte bir hız üretmesin.
+        int n = zamanlar.Count - 1;
+        var bolumler = new List<(Int128 Sure, long Adet, int Agirlik)>();
+        int agirlik = 0;
+        for (int bas = 0; bas < n;)
         {
-            Int128 sure = (Int128)sirali[i + k] - sirali[i];
-            if (sure > 0)
+            int son = bas + 1;
+            Int128 az = (Int128)zamanlar[son] - zamanlar[bas], cok = az;
+            while (son < n)
             {
-                sureler.Add(sure);
+                Int128 sure = (Int128)zamanlar[son + 1] - zamanlar[son];
+                az = Int128.Min(az, sure);
+                cok = Int128.Max(cok, sure);
+                if (cok - az > Int128.Max(az >= 3 ? 1 : 0, az / 20)) break;
+                son++;
             }
+
+            int adet = son - bas;
+            if (adet >= (n < 2 * TipikPencere ? 2 : TipikPencere))
+            {
+                // Bölümün iki yarısı arasındaki çok sayıda uzun farkı birleştir.
+                // Böylece ilk/son ms yuvarlaması 30 ile 30000/1001 seçimini tek başına belirlemez.
+                int adim = adet < 8 ? adet : adet / 4 * 2;
+                Int128 toplam = 0;
+                for (int i = bas; i + adim <= son; i++)
+                    toplam += (Int128)zamanlar[i + adim] - zamanlar[i];
+                // Her aralık başındaki kareyi temsil eder. Son karenin ardından aralık yoktur.
+                int kare = adet + (son == n ? 1 : 0);
+                bolumler.Add((toplam, (long)adim * (adet - adim + 1), kare));
+                agirlik += kare;
+            }
+            bas = son;
         }
 
-        if (sureler.Count == 0)
+        Int128 pay, payda;
+        if (agirlik > 0 && agirlik * 2 >= n)
         {
-            return null;
+            bolumler.Sort((a, b) => (a.Sure * b.Adet).CompareTo(b.Sure * a.Adet));
+            int orta = agirlik / 2;
+            int j = 0;
+            while (orta >= bolumler[j].Agirlik) orta -= bolumler[j++].Agirlik;
+            var secim = bolumler[j];
+            pay = (Int128)secim.Adet * tb.Payda;
+            payda = secim.Sure * tb.Pay;
         }
-
-        sureler.Sort();
-        // Artan sürelerde üst ortanca = alt ortanca hız (tek sayıda tam orta).
-        var orta = sureler[sureler.Count / 2];
-        Int128 pay = (Int128)k * tb.Payda, payda = orta * tb.Pay;
+        else
+        {
+            // Düzenli kare düşmesi (ör. her beşte bir) veya sürekli titreşim: etkin hız.
+            int k = Math.Min(TipikPencere, n);
+            var sureler = new List<Int128>();
+            for (int i = 0; i + k <= n; i++)
+            {
+                Int128 sure = (Int128)zamanlar[i + k] - zamanlar[i];
+                if (sure > 0) sureler.Add(sure);
+            }
+            if (sureler.Count == 0) return null;
+            sureler.Sort();
+            pay = (Int128)k * tb.Payda;
+            payda = sureler[sureler.Count / 2] * tb.Pay;
+        }
+        if (payda <= 0) return null;
         if (pay < payda)
         {
             return "1/1";
@@ -189,7 +230,7 @@ public static class KareIzgarasi
         }
 
         (long Pay, long Payda)? enYakin = null;
-        Int128 enAzFark = 0, enAzPayda = 1;
+        Int128 enAzFark = 0;
         foreach (var s in StandartHizlar)
         {
             // |pay/payda - s.Pay/s.Payda| <= s.Pay/s.Payda · 0,005  ⇔  |pay·s.Payda - s.Pay·payda| · 200 <= s.Pay·payda
@@ -199,13 +240,11 @@ public static class KareIzgarasi
                 continue;
             }
 
-            // En yakın standart: fark / (payda · s.Payda) karşılaştırılır.
-            Int128 olcek = payda * s.Payda;
-            if (enYakin is null || fark * enAzPayda < enAzFark * olcek)
+            // Payda ortak, çarpmada yok et.
+            if (enYakin is null || fark * enYakin.Value.Payda < enAzFark * s.Payda)
             {
                 enYakin = s;
                 enAzFark = fark;
-                enAzPayda = olcek;
             }
         }
 

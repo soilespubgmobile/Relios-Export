@@ -14,7 +14,7 @@ Kaynağın zamanları korunur: kesintiye izin veren kap (mpegts, mpeg, flv, ogg 
 bir kare iki yuvanın tam ortasında (FFmpeg'in yuvarlama hassasiyeti içinde), max(d) - min(d) > 0,5 kare. Atılan (D)
 paketler sayılmaz.
 
-Kullanım: python kare_izgarasi.py [--tipik] <ffprobe> <video> [<video> …]
+Kullanım: python kare_izgarasi.py [--tipik | --ortalama] <ffprobe> <video> [<video> …]
 (--tipik: kaynağın zamanları korunuyorsa x265'e verilen tipik kare hızı, 0.24.0)
 """
 from decimal import Decimal
@@ -128,9 +128,7 @@ def program_karari(veri):
 
 
 # Tipik kare hızı (0.24.0; programın KareIzgarasi.TipikKareHizi'sinin eşi, tam kesirle): kaynağın zamanları korunuyorsa
-# x265'e verilen kare hızı. Sunum sırasında her PENCERE ardışık aralığın hızı = aralık sayısı / süre; hızların alt ortancası
-# (süresi 0 olan pencere sayılmaz); standart hıza ‰5 yakınsa o (eşit uzaklıkta listede önce gelen), değilse tam kesir
-# (32 bite sığmazsa 1/1000 hassasiyet, yarımlar sıfırdan uzağa); 1'den küçükse 1/1; EN_COK ve üstü None.
+# Kararlı bölümlerin kare sayısıyla ağırlıklı alt ortancası. Düzenli düşen karelerde 8 aralık kullanılır.
 TIPIK_PENCERE = 8
 TIPIK_EN_COK = 1000
 STANDART_HIZLAR = [(10, 1), (12, 1), (15, 1), (20, 1), (24000, 1001), (24, 1), (25, 1), (30000, 1001), (30, 1), (48000, 1001),
@@ -180,13 +178,37 @@ def tipik_kare_hizi(veri):
     if not s:
         return None
     zamanlar, tb = s
-    k = min(TIPIK_PENCERE, len(zamanlar) - 1)
-    taban = Fraction(*tb)
-    hizlar = sorted(Fraction(k) / ((zamanlar[i + k] - zamanlar[i]) * taban)
-                    for i in range(len(zamanlar) - k) if zamanlar[i + k] > zamanlar[i])
-    if not hizlar:
-        return None
-    h = hizlar[(len(hizlar) - 1) // 2]
+    n, bas, bolumler = len(zamanlar) - 1, 0, []
+    while bas < n:
+        son = bas + 1
+        az = cok = zamanlar[son] - zamanlar[bas]
+        while son < n:
+            d = zamanlar[son + 1] - zamanlar[son]
+            az, cok = min(az, d), max(cok, d)
+            if cok - az > max(int(az >= 3), az // 20):
+                break
+            son += 1
+        adet = son - bas
+        if adet >= (2 if n < 2 * TIPIK_PENCERE else TIPIK_PENCERE):
+            adim = adet if adet < 8 else adet // 4 * 2
+            toplam = sum(zamanlar[i + adim] - zamanlar[i] for i in range(bas, son - adim + 1))
+            bolumler.append((Fraction(adim * (adet - adim + 1), toplam), adet + int(son == n)))
+        bas = son
+    agirlik = sum(w for _, w in bolumler)
+    if agirlik and agirlik * 2 >= n:
+        orta = (agirlik - 1) // 2
+        for hiz, w in sorted(bolumler):
+            if orta < w:
+                h = hiz / Fraction(*tb)
+                break
+            orta -= w
+    else:
+        k = min(TIPIK_PENCERE, n)
+        hizlar = sorted(Fraction(k) / ((zamanlar[i + k] - zamanlar[i]) * Fraction(*tb))
+                        for i in range(n + 1 - k) if zamanlar[i + k] > zamanlar[i])
+        if not hizlar:
+            return None
+        h = hizlar[(len(hizlar) - 1) // 2]
     if h < 1:
         return (1, 1)
     if h >= TIPIK_EN_COK:

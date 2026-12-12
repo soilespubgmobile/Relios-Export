@@ -27,6 +27,7 @@ internal static partial class BirimKontrol
         var ayni = Liste(10, _ => 500);
         var cift = new long[] { 0, 4, 8, 12, 16, 20, 24, 28, 32, 34 }.Select(t => P(t)).ToList();
         var buyuk = Liste(20, k => k * 1000000007L);
+        // Her ikisi de 30/1'in ms'ye yuvarlanmış zamanları. 8 aralıkla yanlışlıkla 30000/1001 bulunuyordu.
         var bkare = new long[] { 0, 100, 33, 67, 233, 167, 133, 200, 367, 300, 267, 333 }.Select(t => P(t)).ToList();
         var atilan = new[] { P(-33, -33, "_D_"), P(0, 0, "K__"), P(33, 33) }
             .Concat(Enumerable.Range(2, 28).Select(k => P((long)Math.Round(k * 1000.0 / 30)))).ToList();
@@ -63,9 +64,9 @@ internal static partial class BirimKontrol
             ("32 bite sığmayan kesir → 1/1000 hassasiyet", KareJson("1/4294967291", "4/1", "5/1", "0.000000", buyuk, Mp4), true,
                 "KAYNAK_ZAMANI=korunur NEDEN=değişken kare hızı", "TIPIK_KARE_HIZI=859/200"),
             ("B-kare sırası (gösterim sırasına dizilir)", KareJson("1/1000", "30/1", "25/1", "0.000000", bkare), true,
-                "KAYNAK_ZAMANI=korunur NEDEN=değişken kare hızı", "TIPIK_KARE_HIZI=30000/1001"),
+                "KAYNAK_ZAMANI=korunur NEDEN=değişken kare hızı", "TIPIK_KARE_HIZI=30/1"),
             ("Atılan (D) paket sayılmaz", KareJson("1/1000", "30/1", "25/1", "0.000000", atilan), true,
-                "KAYNAK_ZAMANI=korunur NEDEN=değişken kare hızı", "TIPIK_KARE_HIZI=30000/1001"),
+                "KAYNAK_ZAMANI=korunur NEDEN=değişken kare hızı", "TIPIK_KARE_HIZI=30/1"),
             ("Kod çözme zamanı geri gidiyor", KareJson("1/1000", "30/1", "30/1", "0.000000", geri), false,
                 "KAYNAK_ZAMANI=korunur NEDEN=zaman geri gidiyor", "TIPIK_KARE_HIZI=-"),
             ("Zaman damgası eksik", KareJson("1/1000", "30/1", "30/1", "0.000000", eksik), false,
@@ -85,6 +86,22 @@ internal static partial class BirimKontrol
             Kontrol(ad + " (karar)", karar, z.Satir);
             Kontrol(ad, tipik, z.TipikSatir);
         }
+
+        foreach (var (pay, payda) in new[] { (24, 1), (30, 1), (30000, 1001), (48, 1), (60, 1), (60000, 1001), (120, 1), (144, 1), (240, 1) })
+        {
+            var zamanlar = Enumerable.Range(0, 600).Select(i => (i * 1000L * payda + pay / 2) / pay + (i >= 300 ? 2000L : 0L)).ToList();
+            Kontrol($"Milisaniye tabanında duraklamalı {pay}/{payda}", $"{pay}/{payda}",
+                KareIzgarasi.TipikKareHizi(zamanlar, (1, 1000)) ?? "-");
+        }
+        Kontrol("Kısa 60 fps görüntüde uzun boşluk", "60/1",
+            KareIzgarasi.TipikKareHizi([0, 2, 4, 6, 8, 1200, 1202, 1204, 1206], (1, 120)) ?? "-");
+        foreach (bool ters in new[] { false, true })
+        {
+            var z = Enumerable.Range(0, 600).Select(i => (long)(Math.Min(300, i) * (ters ? 1 : 4) + Math.Max(0, i-300) * (ters ? 4 : 1))).ToList();
+            Kontrol($"Eşit 30 ve 120 fps bölümleri, ters={ters}", "30/1", KareIzgarasi.TipikKareHizi(z, (1, 120)) ?? "-");
+        }
+        Kontrol("Süre eşit, kare çoğunluğu korunur", "120/1",
+            KareIzgarasi.TipikKareHizi(Enumerable.Range(0, 450).Select(i => (long)(i < 90 ? i * 4 : 360 + i - 90)).ToList(), (1, 120)) ?? "-");
 
         // Değişken kare hızlı kaynakta karar 0.23.9'unkiyle aynı (taramadan önce, nedeni "değişken kare hızı"), ızgaraya
         // oturan kaynakta da: tarama yalnızca tipik kare hızı ekler.
