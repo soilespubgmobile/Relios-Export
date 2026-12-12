@@ -2383,7 +2383,14 @@ internal static partial class BirimKontrol
         Kontrol("Bozuk video: günlüğe tam çıktı", "True", bozuk.Gunluk.Contains("Invalid data found", StringComparison.Ordinal).ToString());
         var yok = MediaProbe.OkumaHatasi("C:\\yok.mp4: No such file or directory", 1);
         Kontrol("Silinmiş video: Türkçe açıklama", "Dosya ya da klasör bulunamadı: silinmiş, taşınmış ya da adı değişmiş olabilir.", Ilk(yok.Message));
-        Kontrol("Bilinmeyen okuma hatasında okuyucunun adı", "Video okuyucu (ffprobe) hata verdi (kod 5).", Ilk(MediaProbe.OkumaHatasi("garip bir hata", 5).Message));
+        Kontrol("Bilinmeyen okuma hatası", "Video dosyası okunamadı (kod 5).", Ilk(MediaProbe.OkumaHatasi("garip bir hata", 5).Message));
+        Kontrol("Kod 1 ve dolu okuyucu günlüğü", "Video dosyası okunamadı (kod 1).", Ilk(MediaProbe.OkumaHatasi("garip bir hata", 1).Message));
+        var kaynakHatali = VideoCiktisi.KaynakOkumaHatasi("ffmpeg.exe", 1, "tanınmayan hata");
+        Kontrol("HEVC kaynak hatası ve stderr", "HEVC için kaynak görüntü okunamadı (kod 1)." + Environment.NewLine + "tanınmayan hata", kaynakHatali.Message);
+        Kontrol("HEVC kaynağının tam günlüğü", "tanınmayan hata", kaynakHatali.Gunluk);
+        Kontrol("HEVC kaynağında bilinen hata", Ilk(yok.Message), Ilk(VideoCiktisi.KaynakOkumaHatasi("ffmpeg.exe", 1, "No such file or directory").Message));
+        Iceriyor("HEVC kaynak motoru dışarıdan kapatıldı", VideoCiktisi.KaynakOkumaHatasi("ffmpeg.exe", -1, "").Message, "FFmpeg dışarıdan");
+        Iceriyor("HEVC kaynak motoru çöktü", VideoCiktisi.KaynakOkumaHatasi("ffmpeg.exe", -1073741819, "bilgi").Message, "FFmpeg beklenmedik biçimde kapandı");
         foreach (var (dosya, ad) in new[]
         {
             (@"C:\Motorlar\ffmpeg.exe", "FFmpeg"), ("araç/HEVC.EXE", "HEVC kodlayıcı (hevc.exe)"),

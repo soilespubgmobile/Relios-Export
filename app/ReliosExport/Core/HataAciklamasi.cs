@@ -113,7 +113,7 @@ public static class HataAciklamasi
         satir.Contains("[panic]", StringComparison.OrdinalIgnoreCase) ||
         satir.Contains("Conversion failed!", StringComparison.OrdinalIgnoreCase);
 
-    internal static string MotorMesaji(string yol, int kod, string gunluk, bool hataSatiriVar)
+    internal static string MotorMesaji(string yol, int kod, string gunluk, bool hataSatiriVar, string? genelMetin = null)
     {
         if (Bul(gunluk) is { } bilinen) return bilinen;
         if (CokmeMi(kod)) return CokmeAciklamasi(kod, yol);
@@ -123,7 +123,7 @@ public static class HataAciklamasi
         var ad = MotorAdi(yol);
         if (kod is -1 or 1 && !hataSatiriVar)
             return $"{ad} dışarıdan kapatılmış olabilir (kod {kod}). Görev Yöneticisi veya güvenlik yazılımı işlemi durdurmuş olabilir. Yeniden deneyin.";
-        return $"{ad} hata verdi (kod {kod}).";
+        return genelMetin ?? $"{ad} hata verdi (kod {kod}).";
     }
 
     public static string CokmeAciklamasi(int kod, string yol = "ffmpeg")

@@ -12,6 +12,13 @@ internal sealed class BoyutAsildi(long bayt) : IOException("Çıktı hedef boyut
 
 internal static class VideoCiktisi
 {
+    internal static FfmpegHatasi KaynakOkumaHatasi(string motor, int kod, string cikti)
+    {
+        var aciklama = HataAciklamasi.MotorMesaji(motor, kod, cikti, !string.IsNullOrWhiteSpace(cikti),
+            $"HEVC için kaynak görüntü okunamadı (kod {kod}).");
+        return new FfmpegHatasi(aciklama + Environment.NewLine + cikti, cikti, kod);
+    }
+
     internal static bool HedefKayipsizCakisiyor(ProfilAyarlari a, MediaInfo? m) =>
         a.Video.HedefMb > 0 && (a.Video.Kodlayici switch
         {
@@ -186,9 +193,7 @@ internal static class VideoCiktisi
         using var grup = MotorGrubu.Baslat(kaynak);
         var hata = kaynak.StandardError.ReadToEndAsync();
         // Boruya yazan kaynak -loglevel error ile başlatılır.
-        FfmpegHatasi KaynakHatasi(string cikti) =>
-            new(HataAciklamasi.MotorMesaji(psi.FileName, kaynak.ExitCode, cikti, !string.IsNullOrWhiteSpace(cikti))
-                + Environment.NewLine + cikti, cikti, kaynak.ExitCode);
+        FfmpegHatasi KaynakHatasi(string cikti) => KaynakOkumaHatasi(psi.FileName, kaynak.ExitCode, cikti);
         static bool KaynakKapandi(int? kod, string cikti) =>
             kod is int k && (HataAciklamasi.CokmeMi(k) || (k is -1 or 1 && string.IsNullOrWhiteSpace(cikti)));
         try

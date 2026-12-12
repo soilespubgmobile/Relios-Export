@@ -244,7 +244,8 @@ public static class MediaProbe
     {
         var cikti = stderr.Trim();
         // Okuyucu -v error ile çağrılır, dolayısıyla boş olmayan her satır hata bildirir.
-        var aciklama = HataAciklamasi.MotorMesaji(motor, kod, cikti, cikti.Length != 0);
+        var aciklama = HataAciklamasi.MotorMesaji(motor, kod, cikti, cikti.Length != 0,
+            $"Video dosyası okunamadı (kod {kod}).");
         var son = cikti.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => !string.IsNullOrWhiteSpace(l)).TakeLast(8);
         return new FfmpegHatasi(aciklama + Environment.NewLine + string.Join(Environment.NewLine, son), cikti, kod);
     }
