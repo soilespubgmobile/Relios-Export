@@ -250,7 +250,15 @@ Codex'in `KÖK\work\test-0240\danisma-0240-astra.md`'si bu metnin parçasıdır 
   HRESULT'ı yaz (eklenti kurma yok). Depoya araç eklenmez; NVENC 273 ve HEVC NVENC için LAB sarmalayıcısı, ayrı ve kodlayıcıya özgü dosya doğrulayıcısıyla
   (komut / gerçek kodlama / beklenen ret / tam çözme / kanıt eksikliği sayaçları ayrı; meşru ret kodlanmış dosya sayısına eklenmez).
 
-### 5-K. Dar x265 kalite deneyi (Codex Ek G4; varsayılanı değiştirmez, karar kullanıcının) — Ö2, ana kabulden sonra
+### 5-K. Dar x265 kalite deneyi (Codex Ek G4 + Fable; varsayılanı değiştirmez, karar kullanıcının) — Ö2, ana kabulden sonra
+**Fable'ın farkları (12 Aralık, `FABLE_X265_FABRIKA_AYARI.md`):** kollar x264 0.23.9 / ileri bakış 25 / 60 (şimdiki) / psy-rd 1,5 / psy-rd 1,0 /
+CRF 25 (boyut kolu); aq-strength 0,8 PC'ye **yalnız GitHub taraması kazanç gösterirse**; min-vbv-fullness 20 yalnız tarama kazanç + sıfır VBV ihlali
+gösterirse; aq-mode 3 yalnız karanlık sahnede gerileme varsa. 3 gerçek **60 sn** kesit (sakin / orta / yoğun; yoğun kesit çatışmadan ~10 sn önce başlar),
+üçüncüsü saklı doğrulama. **Karar ölçüsü kare P5 değil** (aynı ayarın iki koşusunda klip başına 2,0'a kadar oynuyor): S1 sonrası ortalama NEG + dosyada
+en kötü 1 sn'lik pencerenin NEG ortalaması + düşüş derinliği (ortanca − en kötü pencere); gürültü tabanı için şimdiki ayar iki kez kodlanır (A/A);
+fark A/A farkının iki katını aşmıyorsa "fark yok". psy-rd'de en kötü saniyeden 3 kare dosyada ve S1'den sonra yan yana (son söz gözde). GitHub taraması:
+koşu `48958268998` (Fable'ın 45 işlik grubu: A/A, psy-rd 1,5 / 1,0 CRF 24–25, min-vbv-fullness 35 / 20, pbratio 1,2, b-intra, rskip 0, qcomp 0,7,
+aq-strength 0,8 CRF 24–25; şimdiki ayarın üstünde) — **PC'ye girecek kolları Claude bu koşunun sonucuyla kesinleştirir**.
 1. Kayıtlar: hareketli PUBG `KÖK\work\test-0240\x265-hiz\hareketli\OBS-1080p60.mov` (aslı `D:\Mobil Videolar D\2026-12-04 17-25-14.mov`; açılış etkisi
    için asıl kaydın LAB kopyasında olaydan ≥ 5 sn önce başlayan aynı olay da), `D:\Mobil Videolar D\2026-09-10 19-36-27.mov` (hareket / parlaklık
    taramasıyla en zor 20 sn + farklı içerikli kontrol kesiti), **saklı doğrulama** `D:\Mobil Videolar D\2026-11-27 15-41-06.mov` (59,94; aday seçimine katılmaz).
